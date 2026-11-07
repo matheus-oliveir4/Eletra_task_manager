@@ -19,9 +19,8 @@ import {
 import { recordAudit } from "@/server/audit/audit";
 import { auth } from "@/server/auth/auth";
 import {
-  assertCanAttemptPasswordChange,
   clearPasswordChangeAttempts,
-  recordFailedPasswordChange,
+  reservePasswordChangeAttempt,
 } from "@/server/auth/password-attempts";
 import { requireUser } from "@/server/auth/session";
 import { db } from "@/server/db";
@@ -98,7 +97,7 @@ export async function changeOwnPasswordAction(
   );
   if (!parsed.success) return validationError(parsed.error);
   try {
-    await assertCanAttemptPasswordChange(actor.id);
+    await reservePasswordChangeAttempt(actor.id); // já conta como tentativa
     await auth.api.changePassword({
       body: {
         currentPassword: parsed.data.currentPassword,
@@ -110,7 +109,6 @@ export async function changeOwnPasswordAction(
   } catch (error) {
     if (error instanceof APIError) {
       if (error.body?.code === "INVALID_PASSWORD") {
-        await recordFailedPasswordChange(actor.id);
         return {
           status: "error",
           message: "Revise os campos destacados.",
@@ -121,7 +119,15 @@ export async function changeOwnPasswordAction(
     }
     return toErrorState(error);
   }
-  await clearPasswordChangeAttempts(actor.id);
+  // A senha já foi trocada: falhas nos passos abaixo não podem esconder o sucesso,
+  // e cada passo é independente para que um não impeça o outro.
+  try {
+    await clearPasswordChangeAttempts(actor.id);
+  } catch {
+    console.error("Falha ao limpar tentativas de troca de senha", {
+      userId: actor.id,
+    });
+  }
   try {
     await recordAudit(db, {
       organizationId: actor.organizationId,
@@ -131,7 +137,6 @@ export async function changeOwnPasswordAction(
       entityId: actor.id,
     });
   } catch {
-    // A senha já foi trocada; falha de auditoria não pode esconder o sucesso.
     console.error("Falha ao auditar troca de senha", { userId: actor.id });
   }
   return {

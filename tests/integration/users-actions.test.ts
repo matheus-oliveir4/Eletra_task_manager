@@ -496,6 +496,50 @@ describe("changeOwnPasswordAction", () => {
     change.mockRestore();
   });
 
+  it("requisições paralelas não ultrapassam o limite de tentativas", async () => {
+    await loginAs("MEMBER");
+    const change = vi
+      .spyOn(auth.api, "changePassword")
+      .mockImplementation(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        throw invalidPassword();
+      });
+    const results = await Promise.all(
+      Array.from({ length: 10 }, () =>
+        changeOwnPasswordAction(IDLE, form(input)),
+      ),
+    );
+    expect(change.mock.calls.length).toBeLessThanOrEqual(5);
+    const blocked = results.filter(
+      (r) => r.status === "error" && r.message.includes("Muitas tentativas"),
+    );
+    expect(blocked.length).toBeGreaterThanOrEqual(5);
+    change.mockRestore();
+  });
+
+  it("falha ao limpar o contador não esconde a troca de senha bem-sucedida", async () => {
+    const { user } = await loginAs("MEMBER");
+    const change = vi
+      .spyOn(auth.api, "changePassword")
+      .mockResolvedValue({} as never);
+    const clear = vi
+      .spyOn(db.rateLimit, "deleteMany")
+      .mockRejectedValue(new Error("boom"));
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(await changeOwnPasswordAction(IDLE, form(input))).toMatchObject({
+      status: "success",
+    });
+    expect(log).toHaveBeenCalledWith(
+      "Falha ao limpar tentativas de troca de senha",
+      {
+        userId: user.id,
+      },
+    );
+    clear.mockRestore();
+    log.mockRestore();
+    change.mockRestore();
+  });
+
   it("falha na auditoria não esconde a troca de senha bem-sucedida", async () => {
     await loginAs("MEMBER");
     const change = vi

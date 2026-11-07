@@ -1,28 +1,31 @@
 import { describe, expect, it } from "vitest";
 import { db } from "@/server/db";
 import {
-  assertCanAttemptPasswordChange,
   clearPasswordChangeAttempts,
-  recordFailedPasswordChange,
+  reservePasswordChangeAttempt,
 } from "@/server/auth/password-attempts";
 
 const KEY = "change-password:u1";
 
 describe("limite de tentativas de troca de senha", () => {
-  it("bloqueia após 5 falhas", async () => {
-    for (let i = 0; i < 5; i += 1) {
-      await assertCanAttemptPasswordChange("u1");
-      await recordFailedPasswordChange("u1");
-    }
-    await expect(assertCanAttemptPasswordChange("u1")).rejects.toMatchObject({
+  it("permite 5 reservas e bloqueia a 6ª na janela", async () => {
+    for (let i = 0; i < 5; i += 1) await reservePasswordChangeAttempt("u1");
+    await expect(reservePasswordChangeAttempt("u1")).rejects.toMatchObject({
       code: "FORBIDDEN",
       message:
         "Muitas tentativas de troca de senha. Aguarde 15 minutos e tente de novo.",
     });
-    await expect(assertCanAttemptPasswordChange("u2")).resolves.toBeUndefined();
+    await expect(reservePasswordChangeAttempt("u2")).resolves.toBeUndefined();
   });
 
-  it("janela expirada conta como zero e reinicia em 1", async () => {
+  it("reservas simultâneas nunca passam de 5", async () => {
+    const results = await Promise.allSettled(
+      Array.from({ length: 12 }, () => reservePasswordChangeAttempt("u1")),
+    );
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(5);
+  });
+
+  it("janela expirada reinicia em 1", async () => {
     await db.rateLimit.create({
       data: {
         key: KEY,
@@ -30,17 +33,18 @@ describe("limite de tentativas de troca de senha", () => {
         lastRequest: BigInt(Date.now() - 16 * 60_000),
       },
     });
-    await expect(assertCanAttemptPasswordChange("u1")).resolves.toBeUndefined();
-    await recordFailedPasswordChange("u1");
+    await expect(reservePasswordChangeAttempt("u1")).resolves.toBeUndefined();
     expect(
       (await db.rateLimit.findUniqueOrThrow({ where: { key: KEY } })).count,
     ).toBe(1);
   });
 
   it("limpar zera o contador", async () => {
-    for (let i = 0; i < 5; i += 1) await recordFailedPasswordChange("u1");
+    for (let i = 0; i < 5; i += 1) await reservePasswordChangeAttempt("u1");
     await clearPasswordChangeAttempts("u1");
-    await expect(assertCanAttemptPasswordChange("u1")).resolves.toBeUndefined();
-    expect(await db.rateLimit.count({ where: { key: KEY } })).toBe(0);
+    await expect(reservePasswordChangeAttempt("u1")).resolves.toBeUndefined();
+    expect(
+      (await db.rateLimit.findUniqueOrThrow({ where: { key: KEY } })).count,
+    ).toBe(1);
   });
 });

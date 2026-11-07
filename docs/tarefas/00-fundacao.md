@@ -19,7 +19,7 @@
 | 8. Serviços de usuário | Concluída, revisada e publicada | `c037471`, `de50386`, `0b0ce58` |
 | 9. Links de convite e redefinição | Concluída, revisada e publicada | `3484fc3`, `b4bd941`, `4d74165` |
 | 10. Perfil e listagem de usuários | Concluída, revisada e publicada | `41032b1`, `8cef0c5` |
-| 11. Server Actions | Implementada (`87c0c3a`, 253 testes); **revisão de segurança em andamento**, ainda não publicada | `87c0c3a` |
+| 11. Server Actions | Concluída, revisada e publicada (275 testes) | `87c0c3a`, `3e236cb`, `3c6e3af` |
 | 12 a 17 | Não iniciadas | — |
 
 ## Como retomar (fluxo de trabalho)
@@ -32,10 +32,13 @@
 - O controlador (sessão principal) publica após aprovação:
   `git -c credential.helper= -c credential.helper='!"/c/Program Files/GitHub CLI/gh.exe" auth git-credential' push origin homologacao`.
 - Ao mudar comportamento já descrito no plano, o implementador sincroniza o bloco de código do plano.
-- Próximo passo: concluir a revisão da Tarefa 11 (pontos a conferir: toda action exportada chama
-  `requireUser` e valida com Zod; `acceptAccessLinkAction` recebe `purpose`/`token` por `.bind`, que o cliente
-  pode alterar, então validar ambos; mapeamento de erros de `changePassword`); aplicar correções, publicar e
-  seguir para a Tarefa 12 (design system; carregar a skill `frontend-design:frontend-design`).
+- Próximo passo: Tarefa 12 (design system; o implementador deve carregar a skill
+  `frontend-design:frontend-design`). Tarefas 12 a 16 são de interface: além dos testes, abrir a tela no
+  navegador (desktop e celular, temas claro e escuro) antes de concluir.
+- Lições das revisões a repassar aos implementadores: toda action exportada chama `requireUser` (fora do
+  try) e valida com Zod, inclusive argumentos ligados por `.bind`; versões enviadas pelo cliente devem
+  coincidir com a lida na autorização; checagens de autorização sensíveis a corrida são refeitas dentro da
+  transação; contadores de limite são reservados de forma atômica antes da operação cara.
 - Na Tarefa 13 em diante: gerar de novo o link do master com `npm run db:seed` e entregá-lo à pessoa
   responsável para o primeiro acesso (matrícula 5611).
 
@@ -65,6 +68,10 @@ Migrations aplicadas em `eletra_dev`: `20261107185012_init`, `20261107185408_res
 - Risco aceito pelo desenho: quem gera o link de convite/redefinição o recebe em claro; master/adm podem, portanto,
   definir a senha de quem administram. Mitigação futura: envio por e-mail direto ao usuário.
 - Seed já executado em `eletra_dev` (master pendente); o link válido é gerado de novo com `npm run db:seed`.
+- Troca de senha limitada a 5 tentativas por 15 minutos por usuário (tabela `rate_limit`, chave
+  `change-password:<id>`), reservadas atomicamente antes da verificação.
+- Auditoria da troca de senha é feita após o sucesso, fora da transação do Better Auth (o adaptador Prisma
+  dele não usa transação); falha ao auditar é registrada em log e não desfaz a troca. Desvio conhecido de R4.
 
 ## Pendências fora da Fundação
 

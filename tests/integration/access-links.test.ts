@@ -8,7 +8,10 @@ import {
   issueAccessLink,
   revokeAccessLink,
 } from "@/server/users/access-links";
-import { createUser as createUserService } from "@/server/users/mutations";
+import {
+  createUser as createUserService,
+  disableUser,
+} from "@/server/users/mutations";
 import {
   createOrganization,
   createSession,
@@ -225,7 +228,7 @@ describe("corrida entre a leitura de autorização e a transação", () => {
     await expect(
       issueAccessLink(admin, { userId: member.id }),
     ).rejects.toMatchObject({
-      code: expect.stringMatching(/^(FORBIDDEN|CONFLICT)$/),
+      code: "FORBIDDEN",
     });
     expect(await db.accessLink.count({ where: { userId: member.id } })).toBe(0);
   });
@@ -246,5 +249,192 @@ describe("corrida entre a leitura de autorização e a transação", () => {
     expect(
       await db.auditLog.count({ where: { action: "accessLink.revoke" } }),
     ).toBe(0);
+  });
+});
+
+describe("consumo, escopo e permissões", () => {
+  async function loginStatus(username: string, password: string) {
+    const r = await auth.api.signInUsername({
+      body: { username, password },
+      asResponse: true,
+    });
+    return r.status;
+  }
+
+  it("dois consumos concorrentes do mesmo token: só um vence", async () => {
+    const { created } = await setup();
+    const results = await Promise.allSettled([
+      consumeAccessLink({
+        token: created.link.token,
+        purpose: "INVITE",
+        password: "senha-um-12345",
+      }),
+      consumeAccessLink({
+        token: created.link.token,
+        purpose: "INVITE",
+        password: "senha-dois-12345",
+      }),
+    ]);
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    const rejected = results.filter((r) => r.status === "rejected");
+    expect(rejected).toHaveLength(1);
+    expect((rejected[0] as PromiseRejectedResult).reason).toMatchObject({
+      code: "INVALID_LINK",
+    });
+    const statuses = [
+      await loginStatus("c100", "senha-um-12345"),
+      await loginStatus("c100", "senha-dois-12345"),
+    ].sort();
+    expect(statuses).toEqual([200, 401]);
+  });
+
+  it("consumir depois de desativar dá INVALID_LINK e mantém DISABLED", async () => {
+    const { admin, created } = await setup();
+    const user = await db.user.findUniqueOrThrow({
+      where: { id: created.user.id },
+    });
+    await disableUser(admin, { userId: user.id, version: user.version });
+    await expect(
+      consumeAccessLink({
+        token: created.link.token,
+        purpose: "INVITE",
+        password: "senha-nova-123",
+      }),
+    ).rejects.toMatchObject({ code: "INVALID_LINK" });
+    const after = await db.user.findUniqueOrThrow({ where: { id: user.id } });
+    expect(after.status).toBe("DISABLED");
+  });
+
+  it("consumir link revogado dá INVALID_LINK", async () => {
+    const { admin, created } = await setup();
+    const link = await db.accessLink.findUniqueOrThrow({
+      where: { tokenHash: hashToken(created.link.token) },
+    });
+    await revokeAccessLink(admin, { linkId: link.id });
+    await expect(
+      consumeAccessLink({
+        token: created.link.token,
+        purpose: "INVITE",
+        password: "senha-nova-123",
+      }),
+    ).rejects.toMatchObject({ code: "INVALID_LINK" });
+  });
+
+  it("propósito errado dá INVALID_LINK e o link continua pendente", async () => {
+    const { created } = await setup();
+    await expect(
+      consumeAccessLink({
+        token: created.link.token,
+        purpose: "PASSWORD_RESET",
+        password: "senha-nova-123",
+      }),
+    ).rejects.toMatchObject({ code: "INVALID_LINK" });
+    const link = await db.accessLink.findUniqueOrThrow({
+      where: { tokenHash: hashToken(created.link.token) },
+    });
+    expect(link.status).toBe("PENDING");
+  });
+
+  it("outra organização: gerar e revogar dão NOT_FOUND", async () => {
+    const { admin } = await setup();
+    const other = await createOrganization();
+    const otherAdmin = await createUser({
+      organizationId: other.id,
+      role: "ADMIN",
+    });
+    const otherMember = await createUser({
+      organizationId: other.id,
+      role: "MEMBER",
+      status: "PENDING",
+    });
+    await expect(
+      issueAccessLink(admin, { userId: otherMember.id }),
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
+    const created = await createUserService(otherAdmin, {
+      matricula: "x900",
+      name: "Xis",
+      role: "MEMBER",
+      contactEmail: null,
+    });
+    const link = await db.accessLink.findUniqueOrThrow({
+      where: { tokenHash: hashToken(created.link.token) },
+    });
+    await expect(
+      revokeAccessLink(admin, { linkId: link.id }),
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
+  });
+
+  it("master gera redefinição para adm ativo", async () => {
+    const { org } = await setup();
+    const master = await createUser({ organizationId: org.id, role: "MASTER" });
+    const otherAdmin = await createUser({
+      organizationId: org.id,
+      role: "ADMIN",
+    });
+    const link = await issueAccessLink(master, { userId: otherAdmin.id });
+    expect(link.purpose).toBe("PASSWORD_RESET");
+  });
+
+  it("adm não revoga link pendente de adm", async () => {
+    const { org, admin } = await setup();
+    const master = await createUser({ organizationId: org.id, role: "MASTER" });
+    const otherAdmin = await createUser({
+      organizationId: org.id,
+      role: "ADMIN",
+    });
+    await issueAccessLink(master, { userId: otherAdmin.id });
+    const link = await db.accessLink.findFirstOrThrow({
+      where: { userId: otherAdmin.id },
+    });
+    await expect(
+      revokeAccessLink(admin, { linkId: link.id }),
+    ).rejects.toMatchObject({ code: "FORBIDDEN" });
+  });
+
+  it("integrante não gera nem revoga links", async () => {
+    const { org, created } = await setup();
+    const member = await createUser({ organizationId: org.id, role: "MEMBER" });
+    const link = await db.accessLink.findUniqueOrThrow({
+      where: { tokenHash: hashToken(created.link.token) },
+    });
+    await expect(
+      issueAccessLink(member, { userId: created.user.id }),
+    ).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await expect(
+      revokeAccessLink(member, { linkId: link.id }),
+    ).rejects.toMatchObject({ code: "FORBIDDEN" });
+  });
+
+  it("redefinição não altera a versão; aceite de convite incrementa em 1", async () => {
+    const { org, admin, created } = await setup();
+    const pending = await db.user.findUniqueOrThrow({
+      where: { id: created.user.id },
+    });
+    await consumeAccessLink({
+      token: created.link.token,
+      purpose: "INVITE",
+      password: "senha-nova-123",
+    });
+    const activated = await db.user.findUniqueOrThrow({
+      where: { id: pending.id },
+    });
+    expect(activated.version).toBe(pending.version + 1);
+
+    const member = await createUser({
+      organizationId: org.id,
+      role: "MEMBER",
+      matricula: "m400",
+    });
+    const before = await db.user.findUniqueOrThrow({
+      where: { id: member.id },
+    });
+    const link = await issueAccessLink(admin, { userId: member.id });
+    await consumeAccessLink({
+      token: link.token,
+      purpose: "PASSWORD_RESET",
+      password: "senha-nova-456",
+    });
+    const after = await db.user.findUniqueOrThrow({ where: { id: member.id } });
+    expect(after.version).toBe(before.version);
   });
 });

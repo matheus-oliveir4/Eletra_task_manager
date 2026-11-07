@@ -5,7 +5,7 @@ import {
   type AccessLinkPurpose,
 } from "@/lib/access-links";
 import { generateToken, hashToken } from "@/lib/tokens";
-import { conflictError, recordAudit } from "@/server/audit/audit";
+import { recordAudit } from "@/server/audit/audit";
 import { hashUserPassword } from "@/server/auth/password";
 import { authorize, type Actor } from "@/server/authz/policy";
 import { db } from "@/server/db";
@@ -35,11 +35,14 @@ export async function issueAccessLink(
   const now = new Date();
 
   const { link, purpose } = await db.$transaction(async (tx) => {
+    // Revoga primeiro: espera qualquer consumo em andamento, e a releitura abaixo vê o status já confirmado.
+    const revoked = await tx.accessLink.updateMany({
+      where: { userId: target.id, status: "PENDING" },
+      data: { status: "REVOKED", revokedAt: now, revokedById: actor.id },
+    });
     // Reautoriza com o estado atual: uma promoção concorrente entre a leitura e a escrita não pode passar.
     const fresh = await tx.user.findUniqueOrThrow({ where: { id: target.id } });
     authorize(actor, "user.issueLink", fresh);
-    if (fresh.version !== target.version)
-      throw await conflictError(tx, "user", target.id);
     if (fresh.status === "DISABLED") {
       throw new DomainError(
         "INVALID_STATE",
@@ -48,10 +51,6 @@ export async function issueAccessLink(
     }
     const purpose: AccessLinkPurpose =
       fresh.status === "PENDING" ? "INVITE" : "PASSWORD_RESET";
-    const revoked = await tx.accessLink.updateMany({
-      where: { userId: target.id, status: "PENDING" },
-      data: { status: "REVOKED", revokedAt: now, revokedById: actor.id },
-    });
     const created = await tx.accessLink.create({
       data: {
         userId: target.id,
@@ -168,6 +167,16 @@ export async function consumeAccessLink(input: {
   const username = link.user.username;
 
   await db.$transaction(async (tx) => {
+    // Bloqueia o usuário antes do link (mesma ordem de disableUser: usuário → link), sem deadlock.
+    // Um UPDATE que casa com a linha a bloqueia no Postgres mesmo quando os valores não mudam.
+    const activated = await tx.user.updateMany({
+      where: { id: user.id, status: { not: "DISABLED" } },
+      data:
+        user.status === "PENDING"
+          ? { status: "ACTIVE", version: { increment: 1 } }
+          : { status: "ACTIVE" },
+    });
+    if (activated.count === 0) throw invalidLink();
     const claimed = await tx.accessLink.updateMany({
       where: { id: link.id, status: "PENDING", expiresAt: { gt: now } },
       data: { status: "ACCEPTED", acceptedAt: now },
@@ -192,10 +201,6 @@ export async function consumeAccessLink(input: {
         },
       });
     }
-    await tx.user.update({
-      where: { id: user.id },
-      data: { status: "ACTIVE", version: { increment: 1 } },
-    });
     await tx.session.deleteMany({ where: { userId: user.id } });
 
     await recordAudit(tx, {

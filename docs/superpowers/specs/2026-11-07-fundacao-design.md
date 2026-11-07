@@ -111,7 +111,7 @@ Playwright 1.65, ESLint 10. TypeScript: usar a versão mais recente suportada pe
 3. **Login**: matrícula + senha. Erro genérico "Matrícula ou senha inválidas". Rate limit do Better Auth
    com armazenamento no banco. Usuários `PENDING` ou `DISABLED` não entram (mesma mensagem genérica).
 4. **Redefinição de senha**: master ou adm gera um link de redefinição (validade 24 h) para os
-   usuários que pode administrar (ver R4). Gerar um link novo revoga o link pendente anterior do mesmo propósito. Ao usar,
+   usuários que pode administrar (ver R4). Gerar um link novo revoga os links pendentes anteriores do usuário. Ao usar,
    o usuário define nova senha e todas as suas sessões são encerradas.
 5. **Revogar link**: master ou adm revoga um link pendente; ele deixa de funcionar imediatamente.
 6. **Desativar / reativar**: desativar define `DISABLED`, preenche `disabledAt` e encerra todas as

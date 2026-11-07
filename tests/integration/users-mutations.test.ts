@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/server/db";
 import { hashToken } from "@/lib/tokens";
 import {
@@ -590,5 +590,54 @@ describe("createUser: auditoria do convite", () => {
     expect(JSON.stringify(await db.auditLog.findMany())).not.toContain(
       result.link.token,
     );
+  });
+});
+
+describe("corrida entre a leitura de autorização e a transação", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  function promoteMidway(memberId: string) {
+    const original = db.$transaction.bind(db) as (
+      ...args: unknown[]
+    ) => unknown;
+    return vi.spyOn(db, "$transaction").mockImplementationOnce(((
+      ...args: unknown[]
+    ) =>
+      db.user
+        .update({
+          where: { id: memberId },
+          data: { role: "ADMIN", version: { increment: 1 } },
+        })
+        .then(() => original(...args))) as unknown as typeof db.$transaction);
+  }
+
+  it("updateUser: promoção concorrente não deixa adm alterar adm", async () => {
+    const { admin, member } = await setup();
+    promoteMidway(member.id);
+    await expect(
+      updateUser(admin, {
+        userId: member.id,
+        version: 2,
+        name: "Alterado pelo adm",
+        role: "MEMBER",
+        contactEmail: null,
+      }),
+    ).rejects.toMatchObject({ code: "CONFLICT" });
+    const after = await db.user.findUniqueOrThrow({ where: { id: member.id } });
+    expect(after.name).toBe("Beto Integrante");
+  });
+
+  it("disableUser: promoção concorrente não deixa adm desativar adm", async () => {
+    const { admin, member } = await setup();
+    promoteMidway(member.id);
+    await expect(
+      disableUser(admin, { userId: member.id, version: 2 }),
+    ).rejects.toMatchObject({
+      code: "CONFLICT",
+    });
+    const after = await db.user.findUniqueOrThrow({ where: { id: member.id } });
+    expect(after.status).toBe("ACTIVE");
   });
 });

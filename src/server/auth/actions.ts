@@ -1,0 +1,117 @@
+"use server";
+
+import { APIError } from "better-auth/api";
+import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
+import { redirect } from "next/navigation";
+import type { AccessLinkPurpose } from "@/lib/access-links";
+import type { FormState } from "@/lib/form-state";
+import {
+  changeOwnPasswordSchema,
+  setPasswordSchema,
+  updateProfileSchema,
+} from "@/lib/validation/users";
+import {
+  formValues,
+  toErrorState,
+  validationError,
+} from "@/server/action-utils";
+import { recordAudit } from "@/server/audit/audit";
+import { auth } from "@/server/auth/auth";
+import { requireUser } from "@/server/auth/session";
+import { db } from "@/server/db";
+import { consumeAccessLink } from "@/server/users/access-links";
+import { updateOwnProfile } from "@/server/users/profile";
+
+export async function signOutAction(): Promise<void> {
+  await auth.api.signOut({ headers: await headers() });
+  redirect("/login");
+}
+
+/** Usado por /convite/[token] e /redefinir-senha/[token] via .bind(null, purpose, token). */
+export async function acceptAccessLinkAction(
+  purpose: AccessLinkPurpose,
+  token: string,
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const parsed = setPasswordSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return validationError(parsed.error);
+  let username: string;
+  try {
+    ({ username } = await consumeAccessLink({
+      token,
+      purpose,
+      password: parsed.data.password,
+    }));
+  } catch (error) {
+    return toErrorState(error);
+  }
+  try {
+    await auth.api.signInUsername({
+      body: { username, password: parsed.data.password },
+      headers: await headers(),
+    });
+  } catch {
+    redirect("/login?senha=definida");
+  }
+  redirect("/inicio");
+}
+
+export async function updateProfileAction(
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const actor = await requireUser();
+  const values = formValues(formData);
+  const parsed = updateProfileSchema.safeParse(values);
+  if (!parsed.success) return validationError(parsed.error, values);
+  try {
+    await updateOwnProfile(actor, parsed.data);
+    revalidatePath("/", "layout");
+    return { status: "success", message: "Perfil atualizado." };
+  } catch (error) {
+    return toErrorState(error, values);
+  }
+}
+
+export async function changeOwnPasswordAction(
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const actor = await requireUser();
+  const parsed = changeOwnPasswordSchema.safeParse(
+    Object.fromEntries(formData),
+  );
+  if (!parsed.success) return validationError(parsed.error);
+  try {
+    await auth.api.changePassword({
+      body: {
+        currentPassword: parsed.data.currentPassword,
+        newPassword: parsed.data.password,
+        revokeOtherSessions: true,
+      },
+      headers: await headers(),
+    });
+  } catch (error) {
+    if (error instanceof APIError) {
+      return {
+        status: "error",
+        message: "Revise os campos destacados.",
+        fieldErrors: { currentPassword: ["Senha atual incorreta."] },
+      };
+    }
+    return toErrorState(error);
+  }
+  await recordAudit(db, {
+    organizationId: actor.organizationId,
+    actorId: actor.id,
+    action: "user.changeOwnPassword",
+    entityType: "user",
+    entityId: actor.id,
+  });
+  return {
+    status: "success",
+    message: "Senha alterada. Suas outras sessões foram encerradas.",
+  };
+}

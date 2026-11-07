@@ -28,10 +28,12 @@ export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="pt-BR" suppressHydrationWarning>
-      <body
-        className={`${inter.variable} ${quicksand.variable} bg-background text-foreground font-sans antialiased`}
-      >
+    <html
+      lang="pt-BR"
+      className={`${inter.variable} ${quicksand.variable}`}
+      suppressHydrationWarning
+    >
+      <body className="bg-background text-foreground font-sans antialiased">
         <a
           href="#conteudo"
           className="bg-primary text-primary-foreground sr-only z-50 rounded-md px-4 py-2 focus:not-sr-only focus:fixed focus:top-4 focus:left-4"
@@ -45,7 +47,7 @@ export default function RootLayout({
           disableTransitionOnChange
         >
           {children}
-          <Toaster richColors position="top-right" />
+          <Toaster position="top-right" />
         </ThemeProvider>
       </body>
     </html>

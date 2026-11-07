@@ -36,13 +36,14 @@ for (let i = 0; i < data.length; i += 4) {
   data[i] = unblend(r);
   data[i + 1] = unblend(g);
   data[i + 2] = unblend(b);
-  data[i + 3] = Math.round(alpha * 255);
+  data[i + 3] = Math.round(alpha * data[i + 3]);
 }
 
 const transparent = sharp(data, {
   raw: { width: info.width, height: info.height, channels: 4 },
 });
 await transparent.clone().png().trim().toFile(join(outDir, "eletra-logo.png"));
+// O corte de 0.55 foi calibrado para este original (500x455): o símbolo termina na linha ~249 e o texto começa na ~255.
 const markHeight = Math.round(info.height * 0.55);
 // extract e trim em etapas separadas: no sharp, os dois na mesma cadeia falham ("bad extract area").
 const topPart = await sharp(await transparent.clone().png().toBuffer())

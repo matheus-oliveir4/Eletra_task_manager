@@ -1,22 +1,17 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 
 const setTheme = vi.fn();
+const themeState: { theme: string | undefined } = { theme: "light" };
 vi.mock("next-themes", () => ({
-  useTheme: () => ({ theme: "light", setTheme }),
+  useTheme: () => ({ theme: themeState.theme, setTheme }),
 }));
 
-beforeAll(() => {
-  // O Radix usa APIs que o jsdom não implementa.
-  window.HTMLElement.prototype.hasPointerCapture ??= () => false;
-  window.HTMLElement.prototype.scrollIntoView ??= () => {};
-  globalThis.ResizeObserver ??= class {
-    observe() {}
-    unobserve() {}
-    disconnect() {}
-  };
+beforeEach(() => {
+  themeState.theme = "light";
+  setTheme.mockClear();
 });
 
 describe("ThemeToggle", () => {
@@ -43,5 +38,18 @@ describe("ThemeToggle", () => {
 
     await user.click(screen.getByRole("menuitemradio", { name: /Escuro/ }));
     expect(setTheme).toHaveBeenCalledWith("dark");
+  });
+
+  it("marca Sistema quando o tema ainda não foi definido", async () => {
+    themeState.theme = undefined;
+    const user = userEvent.setup();
+    render(<ThemeToggle />);
+    await user.click(screen.getByRole("button", { name: "Alterar tema" }));
+    expect(
+      await screen.findByRole("menuitemradio", { name: /Sistema/ }),
+    ).toBeChecked();
+    expect(
+      screen.getByRole("menuitemradio", { name: /Claro/ }),
+    ).not.toBeChecked();
   });
 });

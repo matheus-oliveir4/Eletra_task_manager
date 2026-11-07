@@ -18,8 +18,8 @@ Definidos em `src/app/globals.css` (variáveis CSS em `:root` e `.dark`, exposta
 | `secondary` | Ações secundárias | `0.95 0.015 230` | `0.28 0.035 245` |
 | `muted` / `muted-foreground` | Áreas e textos de apoio | `0.96 0.01 230` / `0.47 0.03 240` | `0.26 0.03 245` / `0.74 0.03 235` |
 | `accent` | Hover e seleção | `0.94 0.03 225` | `0.3 0.05 240` |
-| `destructive` | Erro e ações destrutivas | `0.55 0.21 27` | `0.68 0.19 25` |
-| `border`, `input`, `ring` | Bordas, campos, foco | `0.9 0.015 230`, `0.88 0.02 230`, `0.6 0.13 232` | `0.32 0.03 245`, `0.36 0.035 245`, `0.7 0.12 230` |
+| `destructive` | Erro e ações destrutivas | `0.48 0.21 27` | `0.84 0.15 25` |
+| `border`, `input`, `ring` | Bordas decorativas, borda dos campos, foco | `0.9 0.015 230`, `0.64 0.02 230`, `0.6 0.13 232` | `0.32 0.03 245`, `0.52 0.035 245`, `0.7 0.12 230` |
 | `brand-lime` / `brand-lime-foreground` | Destaque de marca | `0.8 0.17 124` / `0.27 0.06 125` | `0.84 0.17 124` / `0.24 0.05 125` |
 | `success` | Concluído, sucesso | `0.52 0.13 150` | `0.74 0.14 150` |
 | `warning` | Atenção | `0.8 0.15 80` | `0.82 0.14 80` |
@@ -28,15 +28,39 @@ Definidos em `src/app/globals.css` (variáveis CSS em `:root` e `.dark`, exposta
 
 Cada token acima tem o par `-foreground` correspondente no CSS.
 
-Ajustes de luminosidade (L) para contraste AA ficam permitidos: se o teste de acessibilidade acusar contraste insuficiente, ajuste o L do token (nunca o componente) e registre a mudança aqui. Até o momento, nenhum ajuste foi necessário.
+Ajustes de luminosidade (L) para contraste AA ficam permitidos: se o teste de acessibilidade acusar contraste insuficiente, ajuste o L do token (nunca o componente) e registre a mudança aqui.
+
+### Ajustes de contraste já feitos
+
+- `destructive`: claro `0.55 → 0.48` (e chroma 0.21 mantido); escuro `0.68 0.19 → 0.84 0.15`. Os botões e selos destrutivos usam o texto `destructive` sobre `bg-destructive/10` a `/30`, o que exige mais contraste que o token puro.
+- `input`: claro `0.88 → 0.64`; escuro `0.36 → 0.52` (matiz mantida). A borda de um campo é componente de interface e precisa de 3:1 (WCAG 1.4.11). `border` continua decorativo e não foi alterado.
+
+Razões de contraste calculadas (OKLCH para sRGB com recorte de gama, luminância relativa WCAG, composição do alfa em sRGB):
+
+| Par | Claro | Escuro |
+| --- | --- | --- |
+| `destructive` sobre `background` | 6.78 | 9.68 |
+| `destructive` sobre `card` | 6.97 | 8.90 |
+| Texto `destructive` em repouso (`/10` claro, `/20` escuro) sobre `background` | 5.61 | 6.61 |
+| Texto `destructive` em repouso sobre `card` | 5.77 | 5.96 |
+| Texto `destructive` no hover (`/20` claro, `/30` escuro) sobre `background` | 4.60 | 5.12 |
+| Texto `destructive` no hover sobre `card` | 4.73 | 4.66 |
+| `input` sobre `background` | 3.25 | 3.43 |
+| `input` sobre `card` | 3.35 | 3.15 |
+
+O teste de acessibilidade da Tarefa 16 confirma o resultado no navegador.
 
 ## Regra do verde-limão
 
 O verde-limão tem contraste insuficiente como texto sobre fundo claro. Nunca use `text-brand-lime` sobre fundo claro. Use-o como fundo, com o texto escuro do par: `bg-brand-lime text-brand-lime-foreground`.
 
+## Regra do warning
+
+O amarelo de `warning` também não funciona como texto sobre fundo claro. Use-o como fundo, com o texto escuro do par: `bg-warning text-warning-foreground`.
+
 ## Tipografia
 
-- `font-display` (Quicksand): títulos e marca.
+- `font-display` e `font-heading` (Quicksand): títulos e marca; `font-heading` é o que os componentes shadcn usam nos títulos.
 - `font-sans` (Inter): interface e texto corrido.
 - `tabular-nums`: números alinhados em tabelas, datas e contadores.
 - Fontes carregadas com `next/font/google` em `src/app/layout.tsx` (`display: swap`).

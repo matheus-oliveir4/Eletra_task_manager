@@ -2,12 +2,18 @@ import Image from "next/image";
 import logo from "../../../public/brand/eletra-logo.png";
 import mark from "../../../public/brand/eletra-mark.png";
 
-export function Logo({ className }: { className?: string }) {
+export function Logo({
+  className,
+  preload = false,
+}: {
+  className?: string;
+  preload?: boolean;
+}) {
   return (
     <Image
       src={logo}
       alt="Eletra Energy Solutions"
-      priority
+      preload={preload}
       className={className}
     />
   );

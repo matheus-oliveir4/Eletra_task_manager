@@ -20,7 +20,8 @@
 | 9. Links de convite e redefinição | Concluída, revisada e publicada | `3484fc3`, `b4bd941`, `4d74165` |
 | 10. Perfil e listagem de usuários | Concluída, revisada e publicada | `41032b1`, `8cef0c5` |
 | 11. Server Actions | Concluída, revisada e publicada (275 testes) | `87c0c3a`, `3e236cb`, `3c6e3af` |
-| 12 a 17 | Não iniciadas | — |
+| 12. Design system | Concluída, revisada e publicada (281 testes) | `22e7509`, `2c774e3`, `0247191` |
+| 13 a 17 | Não iniciadas | — |
 
 ## Como retomar (fluxo de trabalho)
 
@@ -32,13 +33,20 @@
 - O controlador (sessão principal) publica após aprovação:
   `git -c credential.helper= -c credential.helper='!"/c/Program Files/GitHub CLI/gh.exe" auth git-credential' push origin homologacao`.
 - Ao mudar comportamento já descrito no plano, o implementador sincroniza o bloco de código do plano.
-- Próximo passo: Tarefa 12 (design system; o implementador deve carregar a skill
-  `frontend-design:frontend-design`). Tarefas 12 a 16 são de interface: além dos testes, abrir a tela no
-  navegador (desktop e celular, temas claro e escuro) antes de concluir.
+- Próximo passo: Tarefa 13 (componentes de formulário e telas de autenticação; plano em
+  `grep -n "### Tarefa 13" docs/superpowers/plans/2026-11-07-fundacao.md`). O implementador carrega a skill
+  `frontend-design:frontend-design`. Tarefas 13 a 16 são de interface: além dos testes, abrir a tela no
+  navegador (desktop e celular, temas claro e escuro) antes de concluir; até o Playwright existir (Tarefa 16),
+  a conferência mínima é `npm run dev` + `curl`.
+- Para retomar em outra sessão: digite `/retomar` (skill do projeto em `.claude/skills/retomar/SKILL.md`).
 - Lições das revisões a repassar aos implementadores: toda action exportada chama `requireUser` (fora do
   try) e valida com Zod, inclusive argumentos ligados por `.bind`; versões enviadas pelo cliente devem
   coincidir com a lida na autorização; checagens de autorização sensíveis a corrida são refeitas dentro da
   transação; contadores de limite são reservados de forma atômica antes da operação cara.
+- Interface (lições da Tarefa 12): textos visíveis e acessíveis em português (inclusive `sr-only` dos
+  componentes shadcn); usar só tokens do design system (`docs/design/README.md`); contraste AA conferido por
+  cálculo (texto ≥ 4.5:1, bordas de campo e foco ≥ 3:1) e ajustado no token, nunca no componente; polyfills do
+  Radix para jsdom já estão em `tests/support/setup-dom.ts`; `next/image` usa `preload` (não `priority`).
 - Na Tarefa 13 em diante: gerar de novo o link do master com `npm run db:seed` e entregá-lo à pessoa
   responsável para o primeiro acesso (matrícula 5611).
 
@@ -72,6 +80,14 @@ Migrations aplicadas em `eletra_dev`: `20261107185012_init`, `20261107185408_res
   `change-password:<id>`), reservadas atomicamente antes da verificação.
 - Auditoria da troca de senha é feita após o sucesso, fora da transação do Better Auth (o adaptador Prisma
   dele não usa transação); falha ao auditar é registrada em log e não desfaz a troca. Desvio conhecido de R4.
+
+- Design system: shadcn CLI 4.23 com estilo `radix-nova` (`-p nova`); `cn` vem do pacote `cn` (mantido pelo
+  shadcn, substitui clsx + tailwind-merge); `shadcn` fica em devDependencies (só o build usa
+  `shadcn/tailwind.css`), deixando `npm audit --omit=dev` sem alertas.
+- Ajustes de contraste sobre os tokens do plano: `--destructive` (claro `0.48 0.21 27`, escuro `0.84 0.15 25`) e
+  `--input` (claro `0.64 0.02 230`, escuro `0.52 0.035 245`); tabela de razões em `docs/design/README.md`.
+- Fontes: variáveis do `next/font` no `<html>`; `font-sans` = Inter; `font-display` e `font-heading` = Quicksand.
+- `agentRules: false` no `next.config.ts`: impede o `next dev` de reescrever o `AGENTS.md`.
 
 ## Pendências fora da Fundação
 

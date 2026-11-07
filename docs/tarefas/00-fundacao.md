@@ -17,7 +17,27 @@
 | 6. Better Auth, sessão, auditoria | Concluída, revisada e publicada | `ccb853a`, `94f862e`, `3455fea` |
 | 7. Seed do master | Concluída, revisada e publicada | `543ebff`, `9867a03`, `6074771` |
 | 8. Serviços de usuário | Concluída, revisada e publicada | `c037471`, `de50386`, `0b0ce58` |
-| 9 a 17 | Não iniciadas | — |
+| 9. Links de convite e redefinição | Concluída, revisada e publicada | `3484fc3`, `b4bd941`, `4d74165` |
+| 10. Perfil e listagem de usuários | Concluída, revisada e publicada | `41032b1`, `8cef0c5` |
+| 11. Server Actions | Implementada (`87c0c3a`, 253 testes); **revisão de segurança em andamento**, ainda não publicada | `87c0c3a` |
+| 12 a 17 | Não iniciadas | — |
+
+## Como retomar (fluxo de trabalho)
+
+- Execução por subagentes (skill `superpowers:subagent-driven-development`): um implementador por tarefa
+  (modelo sonnet) que lê só a seção da tarefa no plano; depois revisão de conformidade e de qualidade
+  (opus nas tarefas sensíveis de segurança). Correções da revisão vão em commit novo, nunca `--amend`.
+- Todo implementador: TDD (vermelho antes do verde), `npm run format` antes do commit, verificação
+  `npm test`, `lint`, `typecheck`, `build`, `format:check`; nunca ler/exibir `.env.local`; não faz push.
+- O controlador (sessão principal) publica após aprovação:
+  `git -c credential.helper= -c credential.helper='!"/c/Program Files/GitHub CLI/gh.exe" auth git-credential' push origin homologacao`.
+- Ao mudar comportamento já descrito no plano, o implementador sincroniza o bloco de código do plano.
+- Próximo passo: concluir a revisão da Tarefa 11 (pontos a conferir: toda action exportada chama
+  `requireUser` e valida com Zod; `acceptAccessLinkAction` recebe `purpose`/`token` por `.bind`, que o cliente
+  pode alterar, então validar ambos; mapeamento de erros de `changePassword`); aplicar correções, publicar e
+  seguir para a Tarefa 12 (design system; carregar a skill `frontend-design:frontend-design`).
+- Na Tarefa 13 em diante: gerar de novo o link do master com `npm run db:seed` e entregá-lo à pessoa
+  responsável para o primeiro acesso (matrícula 5611).
 
 ### Banco local
 

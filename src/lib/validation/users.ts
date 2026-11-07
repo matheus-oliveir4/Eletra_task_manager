@@ -10,7 +10,10 @@ export const matriculaSchema = z
   .trim()
   .min(3, "A matrícula deve ter ao menos 3 caracteres.")
   .max(30, "A matrícula deve ter no máximo 30 caracteres.")
-  .regex(MATRICULA_REGEX, "Use letras sem acento, números, ponto, hífen ou sublinhado (sem ponto no início, no fim ou repetido).");
+  .regex(
+    MATRICULA_REGEX,
+    "Use letras sem acento, números, ponto, hífen ou sublinhado (sem ponto no início, no fim ou repetido).",
+  );
 
 export const nameSchema = z
   .string()
@@ -30,9 +33,14 @@ export const passwordSchema = z
   .min(PASSWORD_MIN, `A senha deve ter ao menos ${PASSWORD_MIN} caracteres.`)
   .max(PASSWORD_MAX, `A senha deve ter no máximo ${PASSWORD_MAX} caracteres.`);
 
-const roleSchema = z.enum(ASSIGNABLE_ROLES, { error: "Escolha um papel válido." });
+const roleSchema = z.enum(ASSIGNABLE_ROLES, {
+  error: "Escolha um papel válido.",
+});
 const idSchema = z.string().min(1).max(64);
-const versionSchema = z.coerce.number().int("Versão inválida.").positive("Versão inválida.");
+const versionSchema = z.coerce
+  .number()
+  .int("Versão inválida.")
+  .positive("Versão inválida.");
 
 export const createUserSchema = z.object({
   matricula: matriculaSchema,
@@ -51,7 +59,10 @@ export const updateUserSchema = z.object({
 });
 export type UpdateUserInput = z.infer<typeof updateUserSchema>;
 
-export const userVersionSchema = z.object({ userId: idSchema, version: versionSchema });
+export const userVersionSchema = z.object({
+  userId: idSchema,
+  version: versionSchema,
+});
 export type UserVersionInput = z.infer<typeof userVersionSchema>;
 
 export const userIdSchema = z.object({ userId: idSchema });
@@ -75,7 +86,10 @@ export const changeOwnPasswordSchema = z
     path: ["confirmPassword"],
   });
 
-export const updateProfileSchema = z.object({ version: versionSchema, name: nameSchema });
+export const updateProfileSchema = z.object({
+  version: versionSchema,
+  name: nameSchema,
+});
 export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
 
 export const loginSchema = z.object({

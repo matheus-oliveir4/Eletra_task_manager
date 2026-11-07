@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { displayMatricula, internalEmailFor, MATRICULA_REGEX, normalizeMatricula } from "@/lib/matricula";
+import {
+  displayMatricula,
+  internalEmailFor,
+  MATRICULA_REGEX,
+  normalizeMatricula,
+} from "@/lib/matricula";
 
 describe("matrícula", () => {
   it("normaliza removendo espaços e usando minúsculas", () => {
@@ -21,7 +26,10 @@ describe("matrícula", () => {
       expect(z.email().safeParse(internalEmailFor(value)).success).toBe(true);
     }
   });
-  it.each(["12", "a b", "ação", "x".repeat(31), "a@b", ".ab1", "ab1.", "a..b"])("recusa %s", (value) => {
-    expect(MATRICULA_REGEX.test(value)).toBe(false);
-  });
+  it.each(["12", "a b", "ação", "x".repeat(31), "a@b", ".ab1", "ab1.", "a..b"])(
+    "recusa %s",
+    (value) => {
+      expect(MATRICULA_REGEX.test(value)).toBe(false);
+    },
+  );
 });

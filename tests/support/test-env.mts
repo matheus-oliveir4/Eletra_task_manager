@@ -5,7 +5,9 @@ config({ path: ".env.local", quiet: true });
 function requireTestDatabaseUrl(): string {
   const url = process.env.TEST_DATABASE_URL;
   if (!url) {
-    throw new Error("Defina TEST_DATABASE_URL (banco local terminado em _test) no .env.local para rodar os testes.");
+    throw new Error(
+      "Defina TEST_DATABASE_URL (banco local terminado em _test) no .env.local para rodar os testes.",
+    );
   }
   return url;
 }
@@ -15,13 +17,17 @@ export const TEST_DATABASE_URL = requireTestDatabaseUrl();
 export function assertLocalTestDatabase(url: string): void {
   const parsed = new URL(url);
   if (parsed.hostname !== "localhost" && parsed.hostname !== "127.0.0.1") {
-    throw new Error(`Testes só rodam em banco local; recebido host "${parsed.hostname}".`);
+    throw new Error(
+      `Testes só rodam em banco local; recebido host "${parsed.hostname}".`,
+    );
   }
   if (!parsed.pathname.replace(/^\//, "").endsWith("_test")) {
     throw new Error("O banco de teste precisa ter nome terminado em _test.");
   }
   if (parsed.search !== "") {
-    throw new Error("A URL do banco de teste não pode ter parâmetros (host, options etc.).");
+    throw new Error(
+      "A URL do banco de teste não pode ter parâmetros (host, options etc.).",
+    );
   }
 }
 

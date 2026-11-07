@@ -1,12 +1,18 @@
 import { db } from "@/server/db";
 import { hashUserPassword } from "@/server/auth/password";
-import { displayMatricula, internalEmailFor, normalizeMatricula } from "@/lib/matricula";
+import {
+  displayMatricula,
+  internalEmailFor,
+  normalizeMatricula,
+} from "@/lib/matricula";
 import type { Role, UserStatus } from "@/lib/roles";
 
 let sequence = 0;
 
 export async function createOrganization(name = "Eletra Teste") {
-  return db.organization.create({ data: { name, timezone: "America/Sao_Paulo" } });
+  return db.organization.create({
+    data: { name, timezone: "America/Sao_Paulo" },
+  });
 }
 
 export async function createUser(options: {
@@ -18,7 +24,8 @@ export async function createUser(options: {
   password?: string;
 }) {
   sequence += 1;
-  const matricula = options.matricula ?? `T${String(sequence).padStart(5, "0")}`;
+  const matricula =
+    options.matricula ?? `T${String(sequence).padStart(5, "0")}`;
   const user = await db.user.create({
     data: {
       name: options.name ?? `Pessoa ${sequence}`,
@@ -45,6 +52,10 @@ export async function createUser(options: {
 
 export async function createSession(userId: string) {
   return db.session.create({
-    data: { userId, token: `token-${userId}-${sequence++}`, expiresAt: new Date(Date.now() + 60 * 60 * 1000) },
+    data: {
+      userId,
+      token: `token-${userId}-${sequence++}`,
+      expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+    },
   });
 }

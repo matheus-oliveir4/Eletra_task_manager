@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { authorize, can, type Actor, type UserAdminAction } from "@/server/authz/policy";
+import {
+  authorize,
+  can,
+  type Actor,
+  type UserAdminAction,
+} from "@/server/authz/policy";
 import type { Role } from "@/lib/roles";
 
 const ORG = "org-1";
@@ -10,7 +15,10 @@ const actor = (role: Role, overrides: Partial<Actor> = {}): Actor => ({
   organizationId: ORG,
   ...overrides,
 });
-const target = (role: Role, overrides: Partial<{ id: string; organizationId: string }> = {}) => ({
+const target = (
+  role: Role,
+  overrides: Partial<{ id: string; organizationId: string }> = {},
+) => ({
   id: `target-${role}`,
   role,
   organizationId: ORG,
@@ -61,17 +69,35 @@ describe("política de usuários", () => {
   });
 
   it("ator inativo não pode nada", () => {
-    expect(can(actor("MASTER", { status: "DISABLED" }), "user.list")).toBe(false);
-    expect(can(actor("ADMIN", { status: "PENDING" }), "user.create", { role: "MEMBER" })).toBe(false);
+    expect(can(actor("MASTER", { status: "DISABLED" }), "user.list")).toBe(
+      false,
+    );
+    expect(
+      can(actor("ADMIN", { status: "PENDING" }), "user.create", {
+        role: "MEMBER",
+      }),
+    ).toBe(false);
   });
 
   it("não age sobre outra organização", () => {
-    expect(can(actor("MASTER"), "user.update", target("MEMBER", { organizationId: "org-2" }))).toBe(false);
+    expect(
+      can(
+        actor("MASTER"),
+        "user.update",
+        target("MEMBER", { organizationId: "org-2" }),
+      ),
+    ).toBe(false);
   });
 
   it("ninguém desativa a si mesmo", () => {
     const master = actor("MASTER");
-    expect(can(master, "user.disable", { id: master.id, role: "MASTER", organizationId: ORG })).toBe(false);
+    expect(
+      can(master, "user.disable", {
+        id: master.id,
+        role: "MASTER",
+        organizationId: ORG,
+      }),
+    ).toBe(false);
   });
 
   it("alvo só com papel (criação e troca de papel)", () => {

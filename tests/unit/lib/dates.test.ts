@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { formatDateTime, timeZoneOffsetMinutes, timeZonesDiffer } from "@/lib/dates";
+import {
+  formatDateTime,
+  timeZoneOffsetMinutes,
+  timeZonesDiffer,
+} from "@/lib/dates";
 
 const instant = new Date("2026-11-07T15:30:00Z");
 
@@ -22,11 +26,25 @@ describe("datas", () => {
     expect(timeZoneOffsetMinutes(zone, instant)).toBe(minutes);
   });
   it("respeita o horário de verão", () => {
-    expect(timeZoneOffsetMinutes("America/New_York", new Date("2026-07-01T12:00:00Z"))).toBe(-240);
-    expect(timeZoneOffsetMinutes("America/New_York", new Date("2026-01-15T12:00:00Z"))).toBe(-300);
+    expect(
+      timeZoneOffsetMinutes(
+        "America/New_York",
+        new Date("2026-07-01T12:00:00Z"),
+      ),
+    ).toBe(-240);
+    expect(
+      timeZoneOffsetMinutes(
+        "America/New_York",
+        new Date("2026-01-15T12:00:00Z"),
+      ),
+    ).toBe(-300);
   });
   it("fusos com o mesmo deslocamento não diferem", () => {
-    expect(timeZonesDiffer("America/Sao_Paulo", "America/Bahia", instant)).toBe(false);
-    expect(timeZonesDiffer("America/Sao_Paulo", "America/Manaus", instant)).toBe(true);
+    expect(timeZonesDiffer("America/Sao_Paulo", "America/Bahia", instant)).toBe(
+      false,
+    );
+    expect(
+      timeZonesDiffer("America/Sao_Paulo", "America/Manaus", instant),
+    ).toBe(true);
   });
 });

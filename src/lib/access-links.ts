@@ -21,7 +21,10 @@ export const LINK_PURPOSE_LABELS: Record<AccessLinkPurpose, string> = {
   PASSWORD_RESET: "Redefinição de senha",
 };
 
-export function linkExpiry(purpose: AccessLinkPurpose, now: Date = new Date()): Date {
+export function linkExpiry(
+  purpose: AccessLinkPurpose,
+  now: Date = new Date(),
+): Date {
   return new Date(now.getTime() + ACCESS_LINK_TTL_MS[purpose]);
 }
 
@@ -29,10 +32,16 @@ export function effectiveLinkStatus(
   link: { status: AccessLinkStoredStatus; expiresAt: Date },
   now: Date = new Date(),
 ): AccessLinkStatus {
-  if (link.status === "PENDING" && link.expiresAt.getTime() <= now.getTime()) return "EXPIRED";
+  if (link.status === "PENDING" && link.expiresAt.getTime() <= now.getTime())
+    return "EXPIRED";
   return link.status;
 }
 
-export function accessLinkPath(purpose: AccessLinkPurpose, token: string): string {
-  return purpose === "INVITE" ? `/convite/${token}` : `/redefinir-senha/${token}`;
+export function accessLinkPath(
+  purpose: AccessLinkPurpose,
+  token: string,
+): string {
+  return purpose === "INVITE"
+    ? `/convite/${token}`
+    : `/redefinir-senha/${token}`;
 }

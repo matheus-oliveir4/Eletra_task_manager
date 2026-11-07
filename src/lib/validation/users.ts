@@ -10,7 +10,7 @@ export const matriculaSchema = z
   .trim()
   .min(3, "A matrícula deve ter ao menos 3 caracteres.")
   .max(30, "A matrícula deve ter no máximo 30 caracteres.")
-  .regex(MATRICULA_REGEX, "Use apenas letras sem acento, números, ponto, hífen ou sublinhado.");
+  .regex(MATRICULA_REGEX, "Use letras sem acento, números, ponto, hífen ou sublinhado (sem ponto no início, no fim ou repetido).");
 
 export const nameSchema = z
   .string()
@@ -19,7 +19,9 @@ export const nameSchema = z
   .max(120, "O nome deve ter no máximo 120 caracteres.");
 
 export const contactEmailSchema = z
-  .union([z.literal(""), z.email("Informe um e-mail válido.")])
+  .string()
+  .trim()
+  .pipe(z.union([z.literal(""), z.email("Informe um e-mail válido.")]))
   .optional()
   .transform((value) => (value ? value : null));
 
@@ -29,8 +31,8 @@ export const passwordSchema = z
   .max(PASSWORD_MAX, `A senha deve ter no máximo ${PASSWORD_MAX} caracteres.`);
 
 const roleSchema = z.enum(ASSIGNABLE_ROLES, { error: "Escolha um papel válido." });
-const idSchema = z.string().min(1);
-const versionSchema = z.coerce.number().int().positive();
+const idSchema = z.string().min(1).max(64);
+const versionSchema = z.coerce.number().int("Versão inválida.").positive("Versão inválida.");
 
 export const createUserSchema = z.object({
   matricula: matriculaSchema,

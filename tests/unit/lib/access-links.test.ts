@@ -11,6 +11,9 @@ describe("links de acesso", () => {
   it("pendente vencido é expirado", () => {
     expect(effectiveLinkStatus({ status: "PENDING", expiresAt: new Date("2026-11-07T11:59:59Z") }, now)).toBe("EXPIRED");
   });
+  it("pendente com vencimento exatamente agora é expirado", () => {
+    expect(effectiveLinkStatus({ status: "PENDING", expiresAt: now }, now)).toBe("EXPIRED");
+  });
   it("pendente no prazo continua pendente", () => {
     expect(effectiveLinkStatus({ status: "PENDING", expiresAt: new Date("2026-11-07T12:00:01Z") }, now)).toBe("PENDING");
   });

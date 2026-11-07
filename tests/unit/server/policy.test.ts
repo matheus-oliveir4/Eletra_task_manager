@@ -40,6 +40,10 @@ const MATRIX: [Role, Role, boolean][] = [
   ["MEMBER", "GUEST", false],
   ["GUEST", "GUEST", false],
   ["GUEST", "MEMBER", false],
+  ["MEMBER", "ADMIN", false],
+  ["MEMBER", "MASTER", false],
+  ["GUEST", "ADMIN", false],
+  ["GUEST", "MASTER", false],
 ];
 
 describe("política de usuários", () => {
@@ -66,9 +70,18 @@ describe("política de usuários", () => {
   });
 
   it("ninguém desativa a si mesmo", () => {
-    const self = actor("ADMIN");
-    expect(can(actor("MASTER"), "user.disable", { id: self.id, role: "ADMIN", organizationId: ORG })).toBe(true);
-    expect(can(self, "user.disable", { id: self.id, role: "MEMBER", organizationId: ORG })).toBe(false);
+    const master = actor("MASTER");
+    expect(can(master, "user.disable", { id: master.id, role: "MASTER", organizationId: ORG })).toBe(false);
+  });
+
+  it("alvo só com papel (criação e troca de papel)", () => {
+    expect(can(actor("ADMIN"), "user.create", { role: "ADMIN" })).toBe(false);
+    expect(can(actor("MASTER"), "user.create", { role: "ADMIN" })).toBe(true);
+    expect(can(actor("ADMIN"), "user.create", { role: "MEMBER" })).toBe(true);
+    expect(can(actor("MEMBER"), "user.create", { role: "GUEST" })).toBe(false);
+    for (const role of ["MASTER", "ADMIN", "MEMBER", "GUEST"] as const) {
+      expect(can(actor(role), "user.create", { role: "MASTER" })).toBe(false);
+    }
   });
 
   it("ação com alvo exige alvo", () => {

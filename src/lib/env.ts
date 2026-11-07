@@ -25,6 +25,7 @@ const schema = z
         "BETTER_AUTH_SECRET ainda está com o valor de exemplo do .env.example.",
       ),
     BETTER_AUTH_URL: z.url(),
+    VERCEL_ENV: z.enum(["production", "preview", "development"]).optional(),
     ORG_NAME: z.string().min(1).default("Eletra"),
     ORG_TIMEZONE: z
       .string()
@@ -35,6 +36,14 @@ const schema = z
       .default("false")
       .transform((value) => value === "true"),
   })
+  .refine(
+    (value) =>
+      !(value.VERCEL_ENV && !value.BETTER_AUTH_URL.startsWith("https://")),
+    {
+      message: "BETTER_AUTH_URL precisa começar com https:// na Vercel.",
+      path: ["BETTER_AUTH_URL"],
+    },
+  )
   .refine(
     (value) =>
       !(value.NODE_ENV === "production" && value.AUTH_RATE_LIMIT_DISABLED),

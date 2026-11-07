@@ -20,25 +20,56 @@ describe("parseEnv", () => {
   });
 
   it("recusa segredo curto", () => {
-    expect(() => parseEnv({ ...base, BETTER_AUTH_SECRET: "curto" })).toThrow(/BETTER_AUTH_SECRET/);
+    expect(() => parseEnv({ ...base, BETTER_AUTH_SECRET: "curto" })).toThrow(
+      /BETTER_AUTH_SECRET/,
+    );
   });
 
   it("recusa o segredo de exemplo do .env.example", () => {
     expect(() =>
       parseEnv({
         ...base,
-        BETTER_AUTH_SECRET: "troque-por-um-valor-aleatorio-com-32-caracteres-ou-mais",
+        BETTER_AUTH_SECRET:
+          "troque-por-um-valor-aleatorio-com-32-caracteres-ou-mais",
       }),
     ).toThrow(/BETTER_AUTH_SECRET/);
   });
 
   it("recusa fuso inválido", () => {
-    expect(() => parseEnv({ ...base, ORG_TIMEZONE: "Lua/Base" })).toThrow(/ORG_TIMEZONE/);
+    expect(() => parseEnv({ ...base, ORG_TIMEZONE: "Lua/Base" })).toThrow(
+      /ORG_TIMEZONE/,
+    );
   });
 
   it("recusa desligar rate limit em produção", () => {
     expect(() =>
-      parseEnv({ ...base, NODE_ENV: "production", AUTH_RATE_LIMIT_DISABLED: "true" }),
+      parseEnv({
+        ...base,
+        NODE_ENV: "production",
+        AUTH_RATE_LIMIT_DISABLED: "true",
+      }),
     ).toThrow(/AUTH_RATE_LIMIT_DISABLED/);
+  });
+
+  it("na Vercel, BETTER_AUTH_URL precisa ser https", () => {
+    expect(() => parseEnv({ ...base, VERCEL_ENV: "preview" })).toThrow(
+      /BETTER_AUTH_URL/,
+    );
+    expect(() => parseEnv({ ...base, VERCEL_ENV: "production" })).toThrow(
+      /BETTER_AUTH_URL/,
+    );
+    expect(
+      parseEnv({
+        ...base,
+        VERCEL_ENV: "preview",
+        BETTER_AUTH_URL: "https://app.exemplo.com",
+      }).BETTER_AUTH_URL,
+    ).toBe("https://app.exemplo.com");
+  });
+
+  it("fora da Vercel, http é aceito (ex.: build local)", () => {
+    expect(parseEnv({ ...base, NODE_ENV: "production" }).BETTER_AUTH_URL).toBe(
+      "http://localhost:3000",
+    );
   });
 });

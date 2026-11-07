@@ -52,6 +52,19 @@ describe("seedFoundation", () => {
     });
     expect(old.status).toBe("REVOKED");
     expect(second.masterLink).not.toBe(first.masterLink);
+    const pending = await db.accessLink.findMany({
+      where: { status: "PENDING" },
+    });
+    expect(pending).toHaveLength(1);
+    expect(pending[0]!.tokenHash).toBe(
+      hashToken(tokenFrom(second.masterLink!)),
+    );
+    expect(await db.auditLog.count({ where: { action: "user.create" } })).toBe(
+      1,
+    );
+    expect(
+      await db.auditLog.count({ where: { action: "accessLink.issue" } }),
+    ).toBe(2);
   });
 
   it("não gera link quando o master já está ativo", async () => {
@@ -60,7 +73,24 @@ describe("seedFoundation", () => {
       where: { role: "MASTER" },
       data: { status: "ACTIVE" },
     });
+    const linksBefore = await db.accessLink.count();
     const result = await seedFoundation(db, options);
     expect(result.masterLink).toBeNull();
+    expect(await db.accessLink.count()).toBe(linksBefore);
+  });
+
+  it("recusa matrícula inválida sem gravar nada", async () => {
+    await expect(
+      seedFoundation(db, { ...options, masterMatricula: "a b" }),
+    ).rejects.toThrow("SEED_MASTER_MATRICULA inválida");
+    expect(await db.organization.count()).toBe(0);
+    expect(await db.user.count()).toBe(0);
+  });
+
+  it("recusa nome curto sem gravar nada", async () => {
+    await expect(
+      seedFoundation(db, { ...options, masterName: " x " }),
+    ).rejects.toThrow("SEED_MASTER_NAME inválido.");
+    expect(await db.organization.count()).toBe(0);
   });
 });

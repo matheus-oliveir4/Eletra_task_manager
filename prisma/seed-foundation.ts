@@ -1,6 +1,7 @@
 import type { PrismaClient } from "../src/generated/prisma/client";
 import { accessLinkPath, linkExpiry } from "../src/lib/access-links";
 import {
+  MATRICULA_REGEX,
   displayMatricula,
   internalEmailFor,
   normalizeMatricula,
@@ -15,10 +16,26 @@ export type SeedOptions = {
   appUrl: string;
 };
 
+/**
+ * CLI de operador único. Usa a primeira organização (há uma só, por desenho);
+ * rodar de novo com outra matrícula reemite o link do master existente. A
+ * concorrência do master é protegida pelo índice único parcial.
+ * As escritas de auditoria não passam por `recordAudit` porque este arquivo roda
+ * fora do Next e de `src/server`, e os payloads não contêm segredos.
+ */
 export async function seedFoundation(
   db: PrismaClient,
   options: SeedOptions,
 ): Promise<{ organizationId: string; masterLink: string | null }> {
+  if (!MATRICULA_REGEX.test(options.masterMatricula.trim())) {
+    throw new Error(
+      "SEED_MASTER_MATRICULA inválida: use 3 a 30 letras sem acento, números, ponto, hífen ou sublinhado (sem ponto no início, no fim ou repetido).",
+    );
+  }
+  if (options.masterName.trim().length < 2) {
+    throw new Error("SEED_MASTER_NAME inválido.");
+  }
+
   const organization =
     (await db.organization.findFirst({ orderBy: { createdAt: "asc" } })) ??
     (await db.organization.create({

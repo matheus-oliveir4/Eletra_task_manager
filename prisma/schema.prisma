@@ -60,7 +60,7 @@ model User {
   organizationId  String
   organization    Organization @relation(fields: [organizationId], references: [id])
   createdById     String?
-  createdBy       User?        @relation("UserCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  createdBy       User?        @relation("UserCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
   createdUsers    User[]       @relation("UserCreatedBy")
   createdAt       DateTime     @default(now())
   updatedAt       DateTime     @updatedAt
@@ -135,20 +135,21 @@ model RateLimit {
 model AccessLink {
   id          String            @id @default(cuid())
   userId      String
-  user        User              @relation("AccessLinkUser", fields: [userId], references: [id], onDelete: Cascade)
+  user        User              @relation("AccessLinkUser", fields: [userId], references: [id], onDelete: Restrict)
   purpose     AccessLinkPurpose
   tokenHash   String            @unique
   status      AccessLinkStatus  @default(PENDING)
   expiresAt   DateTime
   createdById String?
-  createdBy   User?             @relation("AccessLinkCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  createdBy   User?             @relation("AccessLinkCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
   createdAt   DateTime          @default(now())
   acceptedAt  DateTime?
   revokedAt   DateTime?
   revokedById String?
-  revokedBy   User?             @relation("AccessLinkRevokedBy", fields: [revokedById], references: [id], onDelete: SetNull)
+  revokedBy   User?             @relation("AccessLinkRevokedBy", fields: [revokedById], references: [id], onDelete: Restrict)
 
   @@index([userId, status])
+  @@index([userId, createdAt])
   @@map("access_link")
 }
 
@@ -157,7 +158,7 @@ model AuditLog {
   organizationId String
   organization   Organization @relation(fields: [organizationId], references: [id])
   actorId        String?
-  actor          User?        @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  actor          User?        @relation(fields: [actorId], references: [id], onDelete: Restrict)
   action         String
   entityType     String
   entityId       String

@@ -9,15 +9,21 @@ function isValidTimeZone(value: string): boolean {
   }
 }
 
+// DIRECT_URL, TEST_DATABASE_URL e SEED_* são usados só por ferramentas (Prisma CLI, testes, seed) e validados onde são lidos.
 const schema = z
   .object({
     NODE_ENV: z
       .enum(["development", "test", "production"])
       .default("development"),
     DATABASE_URL: z.url(),
+    DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(20).default(5),
     BETTER_AUTH_SECRET: z
       .string()
-      .min(32, "BETTER_AUTH_SECRET precisa de 32 caracteres ou mais."),
+      .min(32, "BETTER_AUTH_SECRET precisa de 32 caracteres ou mais.")
+      .refine(
+        (value) => !value.startsWith("troque-"),
+        "BETTER_AUTH_SECRET ainda está com o valor de exemplo do .env.example.",
+      ),
     BETTER_AUTH_URL: z.url(),
     ORG_NAME: z.string().min(1).default("Eletra"),
     ORG_TIMEZONE: z

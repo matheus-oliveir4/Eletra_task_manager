@@ -3,6 +3,7 @@ import type { UpdateProfileInput } from "@/lib/validation/users";
 import { conflictError, recordAudit } from "@/server/audit/audit";
 import type { Actor } from "@/server/authz/policy";
 import { db } from "@/server/db";
+import { DomainError, FORBIDDEN_MESSAGE } from "@/server/errors";
 
 export async function updateOwnProfile(
   actor: Actor,
@@ -11,10 +12,12 @@ export async function updateOwnProfile(
   await db.$transaction(async (tx) => {
     const before = await tx.user.findUniqueOrThrow({
       where: { id: actor.id },
-      select: { name: true },
+      select: { name: true, status: true },
     });
+    if (before.status !== "ACTIVE")
+      throw new DomainError("FORBIDDEN", FORBIDDEN_MESSAGE);
     const result = await tx.user.updateMany({
-      where: { id: actor.id, version: input.version },
+      where: { id: actor.id, status: "ACTIVE", version: input.version },
       data: { name: input.name, version: { increment: 1 } },
     });
     if (result.count === 0) throw await conflictError(tx, "user", actor.id);

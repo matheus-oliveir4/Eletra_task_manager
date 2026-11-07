@@ -38,11 +38,12 @@ export async function listUsers(
 ): Promise<{ rows: UserRow[]; truncated: boolean }> {
   authorize(actor, "user.list");
   const where: Prisma.UserWhereInput = { organizationId: actor.organizationId };
-  const q = filters.q?.trim();
+  // Remove curingas do LIKE: a busca é por texto literal.
+  const q = filters.q?.replace(/[%_\\]/g, "").trim();
   if (q) {
     where.OR = [
       { name: { contains: q, mode: "insensitive" } },
-      { username: { contains: normalizeMatricula(q) } },
+      { username: { contains: normalizeMatricula(q), mode: "insensitive" } },
     ];
   }
   if (filters.role && (ROLES as readonly string[]).includes(filters.role))
@@ -56,7 +57,7 @@ export async function listUsers(
 
   const users = await db.user.findMany({
     where,
-    orderBy: { name: "asc" },
+    orderBy: [{ name: "asc" }, { id: "asc" }],
     take: USER_LIST_LIMIT + 1,
     include: { accessLinks: { orderBy: { createdAt: "desc" }, take: 1 } },
   });

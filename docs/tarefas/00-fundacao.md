@@ -11,7 +11,13 @@
 |---|---|---|
 | 1. Scaffold, Prettier, scripts | Concluída, revisada e publicada | `b4be759`, `cb01a3c` |
 | 2. Banco, Prisma, env, schema | Concluída, revisada e publicada | `f16ace4`, `626ed7b` |
-| 3 a 17 | Não iniciadas | — |
+| 3. Infraestrutura de testes | Concluída, revisada e publicada | `a2e0bde`, `f7c6b1e` |
+| 4. Utilitários puros | Concluída, revisada e publicada | `d517326`, `1127217` |
+| 5. Política de permissões | Concluída, revisada e publicada | `a1270fe`, `1127217` |
+| 6. Better Auth, sessão, auditoria | Concluída, revisada e publicada | `ccb853a`, `94f862e`, `3455fea` |
+| 7. Seed do master | Concluída, revisada e publicada | `543ebff`, `9867a03`, `6074771` |
+| 8. Serviços de usuário | Concluída, revisada e publicada | `c037471`, `de50386`, `0b0ce58` |
+| 9 a 17 | Não iniciadas | — |
 
 ### Banco local
 
@@ -31,6 +37,14 @@ Migrations aplicadas em `eletra_dev`: `20261107185012_init`, `20261107185408_res
 - Pool de conexões por instância configurável em `DATABASE_POOL_MAX` (padrão 5).
 - `npm audit`: 8 alertas moderados só na cadeia de lint (`typescript-eslint` via `eslint-config-next`);
   dependências de produção sem alertas. Correção exige `--force` com quebra; reavaliar quando o Next atualizar.
+- Superfície HTTP do Better Auth reduzida a `/sign-in/username`, `/sign-out` e `/get-session` (`disabledPaths` e
+  allowlist no route handler); demais operações só via `auth.api` no servidor.
+- Conta bloqueada (pendente/desativada) recebe o mesmo 401 genérico de senha errada.
+- Rate limit do login: 5 tentativas por minuto por IP (`x-forwarded-for`, confiável atrás da Vercel).
+- Mutations de usuário exigem que a versão enviada coincida com a lida na autorização (corrida coberta por teste).
+- Risco aceito pelo desenho: quem gera o link de convite/redefinição o recebe em claro; master/adm podem, portanto,
+  definir a senha de quem administram. Mitigação futura: envio por e-mail direto ao usuário.
+- Seed já executado em `eletra_dev` (master pendente); o link válido é gerado de novo com `npm run db:seed`.
 
 ## Pendências fora da Fundação
 

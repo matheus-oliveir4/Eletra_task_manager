@@ -10,29 +10,15 @@
 | Tarefa | Situação | Commits |
 |---|---|---|
 | 1. Scaffold, Prettier, scripts | Concluída, revisada e publicada | `b4be759`, `cb01a3c` |
-| 2. Docker, Prisma, env, schema | Em andamento: arquivos criados, **sem commit** | — |
+| 2. Banco, Prisma, env, schema | Concluída, revisada e publicada | `f16ace4`, `626ed7b` |
 | 3 a 17 | Não iniciadas | — |
 
-### Tarefa 2: o que falta
+### Banco local
 
-Arquivos já criados e verificados (lint, typecheck e build passando; `prisma validate` aceitou o índice parcial do master):
-`docker-compose.yml`, `.env.example`, `.env.local` (não versionado), `prisma.config.ts`, `prisma/load-env.ts`,
-`prisma/schema.prisma`, `src/lib/env.ts`, `src/instrumentation.ts`, `src/server/db.ts`, ajustes em `.gitignore`,
-`package.json` (postinstall) e `eslint.config.mjs` (regra de import endurecida).
-
-Pendente:
-1. `npm run db:up` e `npx prisma migrate dev --name init`.
-2. Conferir no `migration.sql` o índice único parcial `user_one_master_per_org`.
-3. Loop de verificação e commit com a mensagem do plano.
-
-### Bloqueio: Docker
-
-O Docker Desktop não inicia: o recurso do Windows "Plataforma de Máquina Virtual" está desligado
-(`HCS_E_HYPERV_NOT_INSTALLED`). Virtualização no BIOS e hipervisor estão ativos.
-Correção escolhida: `wsl.exe --install --no-distribution` em PowerShell como administrador e reiniciar.
-
-Observação: há um PostgreSQL 17 nativo rodando na porta 5432 desta máquina. Ele não é usado pelo projeto
-(os containers usam 54320 e 54330).
+O Docker não roda nesta máquina (hipervisor do Windows desligado por escolha da pessoa responsável).
+Desenvolvimento e testes usam o PostgreSQL 17 nativo (porta 5432), usuário `eletra`, bancos `eletra_dev` e
+`eletra_test`; URLs no `.env.local`. `docker-compose.yml` fica como alternativa opcional.
+Migrations aplicadas em `eletra_dev`: `20261107185012_init`, `20261107185408_restringe_exclusao_e_indice_links`.
 
 ## Decisões durante a execução
 
@@ -40,9 +26,17 @@ Observação: há um PostgreSQL 17 nativo rodando na porta 5432 desta máquina. 
   (`dynamic = "force-dynamic"` nas rotas com sessão).
 - Tailwind 4 compilado pelo loader `@tailwindcss/turbopack` gerado pelo create-next-app (sem `postcss.config.mjs`).
 - Versões efetivas: next 16.4.5, react 19.3.0, typescript 5.9.3, eslint 9.39.5, prisma 7.10.1, zod 4.6.7.
+- Relações de autoria (`createdBy`, `revokedBy`, `AuditLog.actor`, `AccessLink.user`) com `onDelete: Restrict`:
+  usuários nunca são excluídos, só desativados.
+- Pool de conexões por instância configurável em `DATABASE_POOL_MAX` (padrão 5).
+- `npm audit`: 8 alertas moderados só na cadeia de lint (`typescript-eslint` via `eslint-config-next`);
+  dependências de produção sem alertas. Correção exige `--force` com quebra; reavaliar quando o Next atualizar.
 
 ## Pendências fora da Fundação
 
 - Apagar o repositório antigo `matheus-oliveir4/eletra-task-manager` (a autorização `delete_repo` expirou).
 - Confirmar a razão social no `LICENSE` (hoje "Eletra Energy Solutions").
-- Homologação (Vercel, VPS, PgBouncer, bancos) ainda não configurada.
+- Homologação (Vercel, VPS, PgBouncer, bancos) ainda não configurada. Variáveis a criar na Vercel (Preview e
+  Production): `DATABASE_URL`, `DIRECT_URL` (também exigida pelo `prisma generate` do postinstall),
+  `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `ORG_NAME`, `ORG_TIMEZONE`; opcional `DATABASE_POOL_MAX`.
+- Trocar a senha local do usuário `postgres` (ficou registrada na conversa).

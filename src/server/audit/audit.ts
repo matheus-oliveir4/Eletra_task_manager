@@ -14,7 +14,7 @@ export type AuditEntry = {
   after?: Prisma.InputJsonValue;
 };
 
-const SENSITIVE_KEY = /pass|hash|token|secret/i;
+const SENSITIVE_KEY = /pass|hash|token|secret|senha/i;
 
 function assertNoSensitiveKeys(value: unknown): void {
   if (Array.isArray(value)) {

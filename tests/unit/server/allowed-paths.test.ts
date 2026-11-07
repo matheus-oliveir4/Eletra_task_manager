@@ -27,4 +27,14 @@ describe("isAllowedAuthPath", () => {
   ])("recusa %j", (path) => {
     expect(isAllowedAuthPath(path)).toBe(false);
   });
+
+  it("avalia o pathname já normalizado pela URL", () => {
+    const normalized = new URL(
+      "http://h/api/auth/sign-in/username/%2e%2e/%2e%2e/update-user",
+    ).pathname;
+    expect(isAllowedAuthPath(normalized)).toBe(false);
+    expect(
+      isAllowedAuthPath(new URL("http://h/api/auth/sign-in/username").pathname),
+    ).toBe(true);
+  });
 });

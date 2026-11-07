@@ -73,6 +73,9 @@ describe("auditoria", () => {
     await expect(
       recordAudit(db, { ...base, after: { a: { token: "x" } } }),
     ).rejects.toThrow("Auditoria recusou campo sensível: token");
+    await expect(
+      recordAudit(db, { ...base, after: { senha: "x" } }),
+    ).rejects.toThrow("Auditoria recusou campo sensível: senha");
     expect(await db.auditLog.count()).toBe(0);
   });
 });

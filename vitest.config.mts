@@ -1,7 +1,7 @@
 import { fileURLToPath } from "node:url";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
-import { TEST_ENV } from "./tests/support/test-env";
+import { TEST_ENV } from "./tests/support/test-env.mts";
 
 const fromRoot = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 
@@ -33,7 +33,7 @@ export default defineConfig({
           environment: "node",
           globalSetup: ["tests/support/global-setup-db.ts"],
           setupFiles: ["tests/support/setup-integration.ts"],
-          fileParallelism: false,
+          fileParallelism: false, // Os testes de integração compartilham um único banco; não paralelizar.
           testTimeout: 20_000,
           hookTimeout: 60_000,
         },

@@ -1,5 +1,5 @@
 import { execSync } from "node:child_process";
-import { TEST_DATABASE_URL, assertLocalTestDatabase } from "./test-env";
+import { TEST_DATABASE_URL, assertLocalTestDatabase } from "./test-env.mts";
 
 export default function setup(): void {
   assertLocalTestDatabase(TEST_DATABASE_URL);

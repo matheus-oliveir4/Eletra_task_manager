@@ -20,6 +20,9 @@ export function assertLocalTestDatabase(url: string): void {
   if (!parsed.pathname.replace(/^\//, "").endsWith("_test")) {
     throw new Error("O banco de teste precisa ter nome terminado em _test.");
   }
+  if (parsed.search !== "") {
+    throw new Error("A URL do banco de teste não pode ter parâmetros (host, options etc.).");
+  }
 }
 
 assertLocalTestDatabase(TEST_DATABASE_URL);

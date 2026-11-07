@@ -35,6 +35,8 @@ export async function issueAccessLink(
   const now = new Date();
 
   const { link, purpose } = await db.$transaction(async (tx) => {
+    // Trava o usuário antes dos links, na mesma ordem de consume/disable, para serializar com disableUser.
+    await tx.$queryRaw`SELECT id FROM "user" WHERE id = ${target.id} FOR UPDATE`;
     // Revoga primeiro: espera qualquer consumo em andamento, e a releitura abaixo vê o status já confirmado.
     const revoked = await tx.accessLink.updateMany({
       where: { userId: target.id, status: "PENDING" },

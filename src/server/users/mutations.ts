@@ -226,6 +226,11 @@ export async function enableUser(
       },
     });
     if (result.count === 0) throw await conflictError(tx, "user", target.id);
+    // Defesa em profundidade: links pendentes de antes da desativação não voltam a valer.
+    const revoked = await tx.accessLink.updateMany({
+      where: { userId: target.id, status: "PENDING" },
+      data: { status: "REVOKED", revokedAt: new Date(), revokedById: actor.id },
+    });
     const updated = await tx.user.findUniqueOrThrow({
       where: { id: target.id },
     });
@@ -236,7 +241,7 @@ export async function enableUser(
       entityType: "user",
       entityId: target.id,
       before: userSnapshot(target),
-      after: userSnapshot(updated),
+      after: { ...userSnapshot(updated), revokedLinks: revoked.count },
     });
   });
 }

@@ -11,6 +11,7 @@ import {
 import {
   createUser as createUserService,
   disableUser,
+  enableUser,
 } from "@/server/users/mutations";
 import {
   createOrganization,
@@ -253,6 +254,10 @@ describe("corrida entre a leitura de autorização e a transação", () => {
 });
 
 describe("consumo, escopo e permissões", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   async function loginStatus(username: string, password: string) {
     const r = await auth.api.signInUsername({
       body: { username, password },
@@ -436,5 +441,60 @@ describe("consumo, escopo e permissões", () => {
     });
     const after = await db.user.findUniqueOrThrow({ where: { id: member.id } });
     expect(after.version).toBe(before.version);
+  });
+
+  it("enableUser revoga link pendente que o usuário desativado ainda tinha", async () => {
+    const { admin, created } = await setup();
+    const user = await db.user.findUniqueOrThrow({
+      where: { id: created.user.id },
+    });
+    const link = await db.accessLink.findUniqueOrThrow({
+      where: { tokenHash: hashToken(created.link.token) },
+    });
+    await db.user.update({
+      where: { id: user.id },
+      data: { status: "DISABLED", version: { increment: 1 } },
+    });
+    expect(
+      (await db.accessLink.findUniqueOrThrow({ where: { id: link.id } }))
+        .status,
+    ).toBe("PENDING");
+    await enableUser(admin, { userId: user.id, version: user.version + 1 });
+    const after = await db.accessLink.findUniqueOrThrow({
+      where: { id: link.id },
+    });
+    expect(after.status).toBe("REVOKED");
+    expect(
+      await getAccessLinkForToken(created.link.token, "INVITE"),
+    ).toBeNull();
+  });
+
+  it("consumir: desativação concorrente sem revogar links dá INVALID_LINK e desfaz tudo", async () => {
+    const { created } = await setup();
+    const original = db.$transaction.bind(db) as (
+      ...args: unknown[]
+    ) => unknown;
+    vi.spyOn(db, "$transaction").mockImplementationOnce(((...args: unknown[]) =>
+      db.user
+        .update({
+          where: { id: created.user.id },
+          data: { status: "DISABLED" },
+        })
+        .then(() => original(...args))) as unknown as typeof db.$transaction);
+    await expect(
+      consumeAccessLink({
+        token: created.link.token,
+        purpose: "INVITE",
+        password: "senha-nova-123",
+      }),
+    ).rejects.toMatchObject({ code: "INVALID_LINK" });
+    const user = await db.user.findUniqueOrThrow({
+      where: { id: created.user.id },
+    });
+    expect(user.status).toBe("DISABLED");
+    const link = await db.accessLink.findUniqueOrThrow({
+      where: { tokenHash: hashToken(created.link.token) },
+    });
+    expect(link.status).toBe("PENDING");
   });
 });

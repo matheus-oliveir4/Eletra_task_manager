@@ -6,7 +6,10 @@ import { DomainError } from "@/server/errors";
 
 const GENERIC_ERROR = "Não foi possível concluir a operação. Tente novamente.";
 
-/** Valores digitados, para reexibir o formulário em caso de erro. Nunca inclui senhas. */
+/**
+ * Valores digitados, para reexibir o formulário em caso de erro. Nunca inclui senhas.
+ * Remove qualquer campo cujo nome contenha 'password'; nunca nomeie campos não sensíveis assim.
+ */
 export function formValues(formData: FormData): Record<string, string> {
   const values: Record<string, string> = {};
   for (const [key, value] of formData.entries()) {
@@ -49,6 +52,12 @@ export function toErrorState(
       values,
     };
   }
-  console.error(error);
+  // Só nome, código e mensagem truncada; nunca valores digitados nem a entrada.
+  const info = error instanceof Error ? error : new Error(String(error));
+  console.error("Falha inesperada na ação", {
+    name: info.name,
+    code: (info as { code?: unknown }).code,
+    message: info.message.slice(0, 300),
+  });
   return { status: "error", message: GENERIC_ERROR, values };
 }

@@ -36,7 +36,10 @@ const USERS_PATH = "/admin/usuarios";
 
 function toLinkResult(link: IssuedLink): LinkResult {
   return {
-    url: `${env.BETTER_AUTH_URL}${accessLinkPath(link.purpose, link.token)}`,
+    url: new URL(
+      accessLinkPath(link.purpose, link.token),
+      env.BETTER_AUTH_URL,
+    ).toString(),
     purpose: link.purpose,
     expiresAt: link.expiresAt.toISOString(),
   };

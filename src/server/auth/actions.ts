@@ -4,9 +4,9 @@ import { APIError } from "better-auth/api";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import type { AccessLinkPurpose } from "@/lib/access-links";
 import type { FormState } from "@/lib/form-state";
 import {
+  accessLinkArgsSchema,
   changeOwnPasswordSchema,
   setPasswordSchema,
   updateProfileSchema,
@@ -18,8 +18,14 @@ import {
 } from "@/server/action-utils";
 import { recordAudit } from "@/server/audit/audit";
 import { auth } from "@/server/auth/auth";
+import {
+  assertCanAttemptPasswordChange,
+  clearPasswordChangeAttempts,
+  recordFailedPasswordChange,
+} from "@/server/auth/password-attempts";
 import { requireUser } from "@/server/auth/session";
 import { db } from "@/server/db";
+import { INVALID_LINK_MESSAGE } from "@/server/errors";
 import { consumeAccessLink } from "@/server/users/access-links";
 import { updateOwnProfile } from "@/server/users/profile";
 
@@ -30,18 +36,19 @@ export async function signOutAction(): Promise<void> {
 
 /** Usado por /convite/[token] e /redefinir-senha/[token] via .bind(null, purpose, token). */
 export async function acceptAccessLinkAction(
-  purpose: AccessLinkPurpose,
-  token: string,
+  purpose: unknown,
+  token: unknown,
   _prev: FormState,
   formData: FormData,
 ): Promise<FormState> {
+  const args = accessLinkArgsSchema.safeParse({ purpose, token });
+  if (!args.success) return { status: "error", message: INVALID_LINK_MESSAGE };
   const parsed = setPasswordSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return validationError(parsed.error);
   let username: string;
   try {
     ({ username } = await consumeAccessLink({
-      token,
-      purpose,
+      ...args.data,
       password: parsed.data.password,
     }));
   } catch (error) {
@@ -52,7 +59,13 @@ export async function acceptAccessLinkAction(
       body: { username, password: parsed.data.password },
       headers: await headers(),
     });
-  } catch {
+  } catch (error) {
+    if (!(error instanceof APIError)) {
+      console.error("Falha ao entrar após definir a senha", {
+        name: error instanceof Error ? error.name : "unknown",
+        message: error instanceof Error ? error.message.slice(0, 300) : "",
+      });
+    }
     redirect("/login?senha=definida");
   }
   redirect("/inicio");
@@ -85,6 +98,7 @@ export async function changeOwnPasswordAction(
   );
   if (!parsed.success) return validationError(parsed.error);
   try {
+    await assertCanAttemptPasswordChange(actor.id);
     await auth.api.changePassword({
       body: {
         currentPassword: parsed.data.currentPassword,
@@ -95,21 +109,31 @@ export async function changeOwnPasswordAction(
     });
   } catch (error) {
     if (error instanceof APIError) {
-      return {
-        status: "error",
-        message: "Revise os campos destacados.",
-        fieldErrors: { currentPassword: ["Senha atual incorreta."] },
-      };
+      if (error.body?.code === "INVALID_PASSWORD") {
+        await recordFailedPasswordChange(actor.id);
+        return {
+          status: "error",
+          message: "Revise os campos destacados.",
+          fieldErrors: { currentPassword: ["Senha atual incorreta."] },
+        };
+      }
+      if (error.statusCode === 401) redirect("/login");
     }
     return toErrorState(error);
   }
-  await recordAudit(db, {
-    organizationId: actor.organizationId,
-    actorId: actor.id,
-    action: "user.changeOwnPassword",
-    entityType: "user",
-    entityId: actor.id,
-  });
+  await clearPasswordChangeAttempts(actor.id);
+  try {
+    await recordAudit(db, {
+      organizationId: actor.organizationId,
+      actorId: actor.id,
+      action: "user.changeOwnPassword",
+      entityType: "user",
+      entityId: actor.id,
+    });
+  } catch {
+    // A senha já foi trocada; falha de auditoria não pode esconder o sucesso.
+    console.error("Falha ao auditar troca de senha", { userId: actor.id });
+  }
   return {
     status: "success",
     message: "Senha alterada. Suas outras sessões foram encerradas.",

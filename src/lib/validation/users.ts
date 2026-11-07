@@ -40,7 +40,8 @@ const idSchema = z.string().min(1).max(64);
 const versionSchema = z.coerce
   .number()
   .int("Versão inválida.")
-  .positive("Versão inválida.");
+  .positive("Versão inválida.")
+  .max(2_147_483_647, "Versão inválida.");
 
 export const createUserSchema = z.object({
   matricula: matriculaSchema,
@@ -77,7 +78,13 @@ export const setPasswordSchema = z
 
 export const changeOwnPasswordSchema = z
   .object({
-    currentPassword: z.string().min(1, "Informe a senha atual."),
+    currentPassword: z
+      .string()
+      .min(1, "Informe a senha atual.")
+      .max(
+        PASSWORD_MAX,
+        `A senha deve ter no máximo ${PASSWORD_MAX} caracteres.`,
+      ),
     password: passwordSchema,
     confirmPassword: z.string(),
   })
@@ -91,6 +98,11 @@ export const updateProfileSchema = z.object({
   name: nameSchema,
 });
 export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
+
+export const accessLinkArgsSchema = z.object({
+  purpose: z.enum(["INVITE", "PASSWORD_RESET"]),
+  token: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
+});
 
 export const loginSchema = z.object({
   matricula: z.string().trim().min(1, "Informe a matrícula."),

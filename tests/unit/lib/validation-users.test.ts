@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { createUserSchema, setPasswordSchema } from "@/lib/validation/users";
+import {
+  accessLinkArgsSchema,
+  changeOwnPasswordSchema,
+  createUserSchema,
+  setPasswordSchema,
+  userVersionSchema,
+} from "@/lib/validation/users";
 
 describe("validação de usuários", () => {
   it("aceita cadastro válido e converte e-mail vazio em null", () => {
@@ -71,5 +77,70 @@ describe("validação de usuários", () => {
         confirmPassword: "senha-valida-1",
       }).success,
     ).toBe(true);
+  });
+});
+
+describe("argumentos do link de acesso", () => {
+  const token = "A".repeat(43);
+  it("aceita finalidade válida e token de 43 caracteres base64url", () => {
+    expect(
+      accessLinkArgsSchema.safeParse({ purpose: "INVITE", token }).success,
+    ).toBe(true);
+    expect(
+      accessLinkArgsSchema.safeParse({
+        purpose: "PASSWORD_RESET",
+        token: `${"a-_".repeat(14)}a`,
+      }).success,
+    ).toBe(true);
+  });
+  it("recusa finalidade forjada e token malformado", () => {
+    expect(
+      accessLinkArgsSchema.safeParse({ purpose: "ADMIN", token }).success,
+    ).toBe(false);
+    expect(
+      accessLinkArgsSchema.safeParse({ purpose: "INVITE", token: "curto" })
+        .success,
+    ).toBe(false);
+    expect(
+      accessLinkArgsSchema.safeParse({ purpose: "INVITE", token: `${token}x` })
+        .success,
+    ).toBe(false);
+    expect(
+      accessLinkArgsSchema.safeParse({
+        purpose: "INVITE",
+        token: `${"A".repeat(42)}+`,
+      }).success,
+    ).toBe(false);
+  });
+});
+
+describe("limites", () => {
+  it("senha atual tem tamanho máximo", () => {
+    const base = {
+      password: "umasenhalonga1",
+      confirmPassword: "umasenhalonga1",
+    };
+    expect(
+      changeOwnPasswordSchema.safeParse({
+        ...base,
+        currentPassword: "x".repeat(129),
+      }).success,
+    ).toBe(false);
+    expect(
+      changeOwnPasswordSchema.safeParse({
+        ...base,
+        currentPassword: "x".repeat(128),
+      }).success,
+    ).toBe(true);
+  });
+  it("versão não passa do inteiro de 32 bits", () => {
+    expect(
+      userVersionSchema.safeParse({ userId: "u", version: 2_147_483_647 })
+        .success,
+    ).toBe(true);
+    expect(
+      userVersionSchema.safeParse({ userId: "u", version: 2_147_483_648 })
+        .success,
+    ).toBe(false);
   });
 });

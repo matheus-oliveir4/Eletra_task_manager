@@ -126,7 +126,7 @@ Campos entre `< >` ainda não foram definidos. Na primeira implementação que d
 - **Front-end e back-end:** Next.js (App Router) com TypeScript em modo `strict`.
 - **ORM e migrations:** Prisma.
 - **Hospedagem da aplicação:** Vercel. A branch `homologacao` gera o deploy Preview e a branch `main` gera o deploy de produção.
-- **Banco:** PostgreSQL hospedado em VPS própria. Em desenvolvimento e testes, PostgreSQL em containers Docker (`docker-compose.yml`).
+- **Banco:** PostgreSQL hospedado em VPS própria. Em desenvolvimento e testes, PostgreSQL local: os bancos `eletra_dev` e `eletra_test` (URLs em `DATABASE_URL`, `DIRECT_URL` e `TEST_DATABASE_URL` no `.env.local`). O `docker-compose.yml` é uma alternativa opcional para máquinas com Docker. Os testes só aceitam banco local com nome terminado em `_test`.
 - **Autenticação:** Better Auth com plugin de username. Login por matrícula + senha, sem autocadastro: master e adm cadastram usuários e geram link de convite (uso único, com validade). Uma organização (a empresa); o master é o administrador principal, único e protegido.
 - **Permissões:** aplicadas na aplicação por uma política central em `src/server/authz/` e por consultas com escopo em `src/server/`. Nenhum código fora de `src/server/` importa o cliente do banco.
 - **Estilo e componentes:** Tailwind CSS + shadcn/ui.

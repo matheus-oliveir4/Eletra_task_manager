@@ -24,3 +24,6 @@ blob-report/
 Thumbs.db
 *.log
 .vercel/
+
+# cliente Prisma gerado
+src/generated/

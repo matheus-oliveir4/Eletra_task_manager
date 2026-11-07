@@ -1,0 +1,171 @@
+generator client {
+  provider        = "prisma-client"
+  output          = "../src/generated/prisma"
+  previewFeatures = ["partialIndexes"]
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  MASTER
+  ADMIN
+  MEMBER
+  GUEST
+}
+
+enum UserStatus {
+  PENDING
+  ACTIVE
+  DISABLED
+}
+
+enum AccessLinkPurpose {
+  INVITE
+  PASSWORD_RESET
+}
+
+enum AccessLinkStatus {
+  PENDING
+  ACCEPTED
+  REVOKED
+}
+
+model Organization {
+  id        String     @id @default(cuid())
+  name      String
+  timezone  String     @default("America/Sao_Paulo")
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+  users     User[]
+  auditLogs AuditLog[]
+
+  @@map("organization")
+}
+
+model User {
+  id              String       @id @default(cuid())
+  name            String
+  email           String       @unique
+  emailVerified   Boolean      @default(false)
+  image           String?
+  username        String?      @unique
+  displayUsername String?
+  contactEmail    String?
+  role            Role         @default(MEMBER)
+  status          UserStatus   @default(PENDING)
+  version         Int          @default(1)
+  disabledAt      DateTime?
+  organizationId  String
+  organization    Organization @relation(fields: [organizationId], references: [id])
+  createdById     String?
+  createdBy       User?        @relation("UserCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  createdUsers    User[]       @relation("UserCreatedBy")
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+  sessions        Session[]
+  accounts        Account[]
+  accessLinks     AccessLink[] @relation("AccessLinkUser")
+  issuedLinks     AccessLink[] @relation("AccessLinkCreatedBy")
+  revokedLinks    AccessLink[] @relation("AccessLinkRevokedBy")
+  auditLogs       AuditLog[]
+
+  @@unique([organizationId], map: "user_one_master_per_org", where: raw("\"role\" = 'MASTER'"))
+  @@index([organizationId, status])
+  @@map("user")
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  expiresAt DateTime
+  token     String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ipAddress String?
+  userAgent String?
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("session")
+}
+
+model Account {
+  id                    String    @id @default(cuid())
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([userId])
+  @@map("account")
+}
+
+model Verification {
+  id         String   @id @default(cuid())
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+  @@map("verification")
+}
+
+model RateLimit {
+  id          String @id @default(cuid())
+  key         String @unique
+  count       Int
+  lastRequest BigInt
+
+  @@map("rate_limit")
+}
+
+model AccessLink {
+  id          String            @id @default(cuid())
+  userId      String
+  user        User              @relation("AccessLinkUser", fields: [userId], references: [id], onDelete: Cascade)
+  purpose     AccessLinkPurpose
+  tokenHash   String            @unique
+  status      AccessLinkStatus  @default(PENDING)
+  expiresAt   DateTime
+  createdById String?
+  createdBy   User?             @relation("AccessLinkCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt   DateTime          @default(now())
+  acceptedAt  DateTime?
+  revokedAt   DateTime?
+  revokedById String?
+  revokedBy   User?             @relation("AccessLinkRevokedBy", fields: [revokedById], references: [id], onDelete: SetNull)
+
+  @@index([userId, status])
+  @@map("access_link")
+}
+
+model AuditLog {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  actorId        String?
+  actor          User?        @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  action         String
+  entityType     String
+  entityId       String
+  before         Json?
+  after          Json?
+  createdAt      DateTime     @default(now())
+
+  @@index([entityType, entityId, createdAt])
+  @@index([organizationId, createdAt])
+  @@map("audit_log")
+}

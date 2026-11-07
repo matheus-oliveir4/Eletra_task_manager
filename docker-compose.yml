@@ -1,0 +1,35 @@
+services:
+  db-dev:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: eletra
+      POSTGRES_PASSWORD: eletra_dev
+      POSTGRES_DB: eletra_dev
+    ports:
+      - "54320:5432"
+    volumes:
+      - db-dev-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U eletra -d eletra_dev"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  db-test:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: eletra
+      POSTGRES_PASSWORD: eletra_test
+      POSTGRES_DB: eletra_test
+    ports:
+      - "54330:5432"
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U eletra -d eletra_test"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  db-dev-data:

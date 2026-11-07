@@ -7,6 +7,7 @@ export default defineConfig([
   ...nextVitals,
   ...nextTs,
   prettier,
+  // Banco só em src/server/. tests/, e2e/ e prisma/ ficam fora desta regra por precisarem do cliente.
   {
     files: ["src/**/*.{ts,tsx}"],
     ignores: ["src/server/**"],
@@ -16,7 +17,15 @@ export default defineConfig([
         {
           patterns: [
             {
-              group: ["@/server/db", "@/generated/*", "**/generated/prisma/*"],
+              group: [
+                "@/server/db",
+                "@/server/db/*",
+                "**/server/db",
+                "**/server/db/*",
+                "@/generated/*",
+                "**/generated/prisma/*",
+                "@prisma/client",
+              ],
               message: "Acesse o banco somente dentro de src/server/.",
             },
           ],

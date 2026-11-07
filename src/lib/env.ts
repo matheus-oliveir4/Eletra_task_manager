@@ -1,0 +1,54 @@
+import { z } from "zod";
+
+function isValidTimeZone(value: string): boolean {
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: value });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+const schema = z
+  .object({
+    NODE_ENV: z
+      .enum(["development", "test", "production"])
+      .default("development"),
+    DATABASE_URL: z.url(),
+    BETTER_AUTH_SECRET: z
+      .string()
+      .min(32, "BETTER_AUTH_SECRET precisa de 32 caracteres ou mais."),
+    BETTER_AUTH_URL: z.url(),
+    ORG_NAME: z.string().min(1).default("Eletra"),
+    ORG_TIMEZONE: z
+      .string()
+      .default("America/Sao_Paulo")
+      .refine(isValidTimeZone, "ORG_TIMEZONE não é um fuso IANA válido."),
+    AUTH_RATE_LIMIT_DISABLED: z
+      .enum(["true", "false"])
+      .default("false")
+      .transform((value) => value === "true"),
+  })
+  .refine(
+    (value) =>
+      !(value.NODE_ENV === "production" && value.AUTH_RATE_LIMIT_DISABLED),
+    {
+      message: "AUTH_RATE_LIMIT_DISABLED não pode ser usado em produção.",
+      path: ["AUTH_RATE_LIMIT_DISABLED"],
+    },
+  );
+
+export type Env = z.infer<typeof schema>;
+
+export function parseEnv(source: Record<string, string | undefined>): Env {
+  const result = schema.safeParse(source);
+  if (!result.success) {
+    const issues = result.error.issues.map(
+      (issue) => `- ${issue.path.join(".")}: ${issue.message}`,
+    );
+    throw new Error(`Variáveis de ambiente inválidas:\n${issues.join("\n")}`);
+  }
+  return result.data;
+}
+
+export const env = parseEnv(process.env);

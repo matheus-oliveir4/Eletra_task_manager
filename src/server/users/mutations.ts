@@ -24,13 +24,10 @@ export type IssuedLink = {
   expiresAt: Date;
 };
 
-const DUPLICATE_MATRICULA = new DomainError(
-  "DUPLICATE",
-  "Já existe um usuário com esta matrícula.",
-  {
+const duplicateMatricula = () =>
+  new DomainError("DUPLICATE", "Já existe um usuário com esta matrícula.", {
     field: "matricula",
-  },
-);
+  });
 
 function isUniqueViolation(error: unknown): boolean {
   return (
@@ -57,7 +54,7 @@ export async function createUser(
   authorize(actor, "user.create", { role: input.role });
   const username = normalizeMatricula(input.matricula);
   if (await db.user.findUnique({ where: { username }, select: { id: true } }))
-    throw DUPLICATE_MATRICULA;
+    throw duplicateMatricula();
 
   const token = generateToken();
   const now = new Date();
@@ -116,7 +113,8 @@ export async function createUser(
       };
     });
   } catch (error) {
-    if (isUniqueViolation(error)) throw DUPLICATE_MATRICULA;
+    // P2002 aqui só pode vir de username/email (derivados da matrícula); tokenHash tem 256 bits de entropia.
+    if (isUniqueViolation(error)) throw duplicateMatricula();
     throw error;
   }
 }
@@ -129,6 +127,8 @@ export async function updateUser(
   authorize(actor, "user.update", target);
   if (input.role !== target.role)
     authorize(actor, "user.update", { role: input.role });
+  if (input.version !== target.version)
+    throw await conflictError(db, "user", target.id);
 
   await db.$transaction(async (tx) => {
     const result = await tx.user.updateMany({
@@ -162,6 +162,8 @@ export async function disableUser(
 ): Promise<void> {
   const target = await findUserInOrg(actor, input.userId);
   authorize(actor, "user.disable", target);
+  if (input.version !== target.version)
+    throw await conflictError(db, "user", target.id);
   if (target.status === "DISABLED")
     throw new DomainError("INVALID_STATE", "Este usuário já está desativado.");
 
@@ -198,6 +200,8 @@ export async function enableUser(
 ): Promise<void> {
   const target = await findUserInOrg(actor, input.userId);
   authorize(actor, "user.enable", target);
+  if (input.version !== target.version)
+    throw await conflictError(db, "user", target.id);
   if (target.status !== "DISABLED")
     throw new DomainError("INVALID_STATE", "Este usuário não está desativado.");
 

@@ -27,9 +27,9 @@
 
 ## Como retomar (fluxo de trabalho)
 
-- Execução por subagentes (skill `superpowers:subagent-driven-development`): um implementador por tarefa
-  (modelo sonnet) que lê só a seção da tarefa no plano; depois revisão de conformidade e de qualidade
-  (opus nas tarefas sensíveis de segurança). Correções da revisão vão em commit novo, nunca `--amend`.
+- Execução por subagentes conforme `AGENTS.md` ("Execução com agentes") e os roteiros em `docs/agentes/`: um
+  implementador por tarefa que lê só a seção da tarefa no plano; depois revisão de conformidade e de qualidade
+  (modelo mais capaz nas tarefas de segurança ou interface). Correções da revisão vão em commit novo, nunca `--amend`.
 - Todo implementador: TDD (vermelho antes do verde), `npm run format` antes do commit, verificação
   `npm test`, `lint`, `typecheck`, `build`, `format:check`; nunca ler/exibir `.env.local`; não faz push.
 - O controlador (sessão principal) publica após aprovação:
@@ -42,7 +42,8 @@
   a conferência mínima é `npm run dev` + `curl` em outra porta. O implementador não usa nem altera a conta do
   master no `eletra_dev` (a pessoa responsável já a ativou); a conferência logada é feita por ela.
 - Não promover `homologacao` para `main` antes da Tarefa 15: o menu já mostra "Usuários" (`/admin/usuarios`).
-- Para retomar em outra sessão: digite `/retomar` (skill do projeto em `.claude/skills/retomar/SKILL.md`).
+- Para retomar em outra sessão: no Claude Code, `/retomar`; no Codex ou em outra ferramenta, peça para seguir
+  `docs/agentes/retomar.md`.
 - Lições das revisões a repassar aos implementadores: toda action exportada chama `requireUser` (fora do
   try) e valida com Zod, inclusive argumentos ligados por `.bind`; versões enviadas pelo cliente devem
   coincidir com a lida na autorização; checagens de autorização sensíveis a corrida são refeitas dentro da

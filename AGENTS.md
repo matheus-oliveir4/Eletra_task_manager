@@ -286,3 +286,26 @@ O loop de verificação deste projeto é: `npm run lint`, `npm run typecheck`, `
 ## Tarefas em andamento
 
 - O estado de tarefas longas (datas, commits, backups, contagens, próximos passos) fica em `docs/tarefas/`, um arquivo por tarefa. Leia o arquivo da tarefa antes de retomá-la e reconfirme o estado atual em vez de presumir que nada mudou.
+
+## Execução com agentes
+
+Vale para qualquer ferramenta (Claude Code, Codex ou outra). Ao continuar ou retomar o trabalho, siga `docs/agentes/retomar.md`. No Claude Code, o atalho é `/retomar`.
+
+- **Papéis:** a sessão principal é o orquestrador. Para cada tarefa do plano, ela delega a subagentes novos, com contexto limpo e um de cada vez, nesta ordem:
+  1. implementador (`docs/agentes/implementador.md`);
+  2. revisor de conformidade com o plano (`docs/agentes/revisor-conformidade.md`);
+  3. revisor de qualidade (`docs/agentes/revisor-qualidade.md`), só depois da conformidade aprovada.
+- **Delegação explícita:** use subagentes sempre que a ferramenta oferecer, sem esperar a pessoa pedir. Se a ferramenta não tiver subagentes, rode cada papel numa sessão separada.
+- **Modelos:** o modelo padrão implementa. As revisões usam o modelo mais capaz disponível, obrigatoriamente nas tarefas de segurança, autenticação ou interface.
+- **Regras repetidas no roteiro:** os subagentes podem não herdar este arquivo. Envie a cada um o roteiro do seu papel preenchido, que repete as regras críticas: nunca ler `.env`, TDD, verificação completa, não fazer push.
+- **Ciclo de correções:**
+  - os problemas apontados voltam ao mesmo implementador;
+  - cada correção vai em commit novo, nunca `--amend`;
+  - o mesmo revisor revê até aprovar.
+- **Antes de repassar uma correção:** o orquestrador confere no código as alegações do revisor.
+- **Pare e pergunte à pessoa** quando a correção tocar autenticação, autorização, schema ou dados de usuários.
+- **Fechamento, pelo orquestrador:**
+  1. roda a verificação completa ele mesmo;
+  2. faz o push em `homologacao`;
+  3. atualiza o documento de estado em `docs/tarefas/`, incluindo as lições novas das revisões;
+  4. para e pergunta se deve seguir para a próxima tarefa.

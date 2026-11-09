@@ -5,7 +5,7 @@
 - Execução: subagentes por tarefa, com revisão de especificação e de qualidade antes do push.
 - Branch: `homologacao` (remoto `matheus-oliveir4/Eletra_task_manager`).
 
-## Estado em 2026-11-08
+## Estado em 2026-11-09
 
 | Tarefa | Situação | Commits |
 |---|---|---|
@@ -24,7 +24,8 @@
 | 13. Formulários e telas de autenticação | Concluída, revisada e publicada (310 testes) | `94f6b88`, `7bc093f`, `4cc0c47` |
 | 14. Área logada, Início e Meu perfil | Concluída, revisada e publicada (360 testes) | `ab94d3d`, `0ed25ac`, `b9ac838`, `6f866a0`, `1edb96d` |
 | 15. Administração > Usuários | Concluída, revisada, publicada e com conferência visual aprovada (388 testes) | `d276d0c`, `13cc45f`, `9b98bd4` |
-| 16 e 17 | Não iniciadas | — |
+| 16. Testes E2E e acessibilidade | Concluída, revisada e publicada (389 Vitest; 25 E2E) | `59f6d07`, `fe2a57f`, `c525033` |
+| 17. CI, documentação e entrega | Não iniciada | — |
 
 ## Como retomar (fluxo de trabalho)
 
@@ -37,10 +38,9 @@
   `git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push origin homologacao`
   (PowerShell, com sessão `gh auth status` válida).
 - Ao mudar comportamento já descrito no plano, o implementador sincroniza o bloco de código do plano.
-- Próximo passo: Tarefa 16 (testes E2E e acessibilidade; plano em
-  `grep -n "### Tarefa 16" docs/superpowers/plans/2026-11-07-fundacao.md`). Não iniciar sem novo pedido da
-  pessoa responsável. O implementador não usa nem altera a conta do master no `eletra_dev`; a conferência
-  logada das telas continua com a pessoa responsável.
+- Próximo passo: Tarefa 17 (CI, documentação e entrega; plano em
+  `docs/superpowers/plans/2026-11-07-fundacao.md`). Não iniciar sem novo pedido da pessoa responsável.
+  A conta do master no `eletra_dev` permanece reservada à pessoa responsável.
 - A Tarefa 15 foi conferida localmente com `npm run dev` + `curl` sem sessão (`307` para `/login`). A pessoa
   responsável aprovou a conferência visual da Tarefa 15 em 2026-11-08. Não promover `homologacao` para `main`
   antes da homologação configurada e validada e da aprovação da pessoa responsável para a promoção.
@@ -74,6 +74,11 @@
   rolagem. `router.refresh()` preserva o estado do Client Component: após conflito, remonte o formulário
   quando a versão recebida do servidor mudar para exibir os dados atuais. A skill `frontend-design:frontend-design`
   citada no plano não está instalada neste ambiente; nenhum pacote ou skill foi instalado na Tarefa 15.
+- E2E (lições da Tarefa 16): o setup confirma host local, nome exato `eletra_test` e `current_database()` antes
+  de migrations, limpeza e seed; o link do seed é capturado sem aparecer nos logs. Como o Playwright repete
+  casos no CI sem repetir o setup global, cada tentativa que cadastra usuário usa matrícula distinta.
+  Se houver homônimos, selecione a linha pela matrícula exata. O próprio Playwright limpa `test-results/`
+  ao iniciar; capturas persistentes ficam em `output/playwright/task16/` (ignorado pelo Git).
 - Páginas com token na URL usam `Referrer-Policy: strict-origin` (cabeçalho no `next.config.ts` + metadata).
   Não usar `no-referrer`: o POST nativo sem JS sairia com `Origin: null` e o Next rejeita a Server Action.
 - Na Tarefa 13 em diante: gerar de novo o link do master com `npm run db:seed` e entregá-lo à pessoa
@@ -120,6 +125,13 @@ Migrations aplicadas em `eletra_dev`: `20261107185012_init`, `20261107185408_res
   `/redefinir-senha/[token]`; classes de campo em `src/components/ui/control-styles.ts` (usadas por `Input` e
   `SelectField`); `SelectField` ainda sem uso (entra na Tarefa 15).
 - `agentRules: false` no `next.config.ts`: impede o `next dev` de reescrever o `AGENTS.md`.
+- Tarefa 16: 25 E2E cobrem convite sem JavaScript e uso único, cópia do link, login, troca de senha em
+  `/perfil`, saída por clique e teclado, desativação, permissões, páginas de erro, auditoria axe nos temas
+  claro e escuro e navegação mobile. O axe revelou um nome acessível incompleto no menu de usuário, corrigido.
+  Revisões de conformidade e qualidade aprovaram após correções de retry e de homônimos. O orquestrador rodou
+  `npm run lint`, `npm run typecheck`, `npm test` (389/389), `npm run build`, `npm run format:check` e
+  `npm run test:e2e` (25/25, código 0). A conferência visual de login e link inválido foi feita em desktop e
+  celular, nos dois temas; capturas locais em `output/playwright/task16/`.
 
 ## Pendências fora da Fundação
 
@@ -128,10 +140,6 @@ Migrations aplicadas em `eletra_dev`: `20261107185012_init`, `20261107185408_res
 - Homologação (Vercel, VPS, PgBouncer, bancos) ainda não configurada. Variáveis a criar na Vercel (Preview e
   Production): `DATABASE_URL`, `DIRECT_URL` (também exigida pelo `prisma generate` do postinstall),
   `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `ORG_NAME`, `ORG_TIMEZONE`; opcional `DATABASE_POOL_MAX`.
-- Tarefa 16 (E2E): cobrir o envio do convite com `javaScriptEnabled: false` (POST nativo da Server Action com
-  `strict-origin`), que não foi possível provar por curl; e a revisão visual das telas de autenticação.
-- Tarefa 16 (E2E): trocar a senha em `/perfil`, continuar na página vendo "Senha alterada…" e entrar com a
-  senha nova; "Sair" pelo menu (clique e teclado); páginas de erro em português.
 - Conferência visual logada da Tarefa 14 pela pessoa responsável (menu, celular, temas, perfil, troca de senha).
 - Risco aceito: o caminho com o token aparece nos logs de acesso da Vercel (token de uso único, com validade,
   só o hash no banco).

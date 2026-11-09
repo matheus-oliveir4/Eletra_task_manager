@@ -1,5 +1,6 @@
 "use client";
 
+import type { RefObject } from "react";
 import {
   Dialog,
   DialogContent,
@@ -16,11 +17,13 @@ export function LinkDialog({
   userName,
   timeZone,
   onClose,
+  returnFocusRef,
 }: {
   link: LinkResult | null;
   userName: string;
   timeZone: string;
   onClose: () => void;
+  returnFocusRef: RefObject<HTMLButtonElement | null>;
 }) {
   return (
     <Dialog
@@ -29,7 +32,12 @@ export function LinkDialog({
         if (!open) onClose();
       }}
     >
-      <DialogContent>
+      <DialogContent
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          returnFocusRef.current?.focus();
+        }}
+      >
         <DialogHeader>
           <DialogTitle>
             {link ? LINK_PURPOSE_LABELS[link.purpose] : "Link de acesso"}

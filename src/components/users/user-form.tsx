@@ -118,7 +118,7 @@ export function UserForm<T>({
         </>
       ) : (
         <Field
-          key={values?.matricula ?? "new-matricula"}
+          key={`matricula:${values?.matricula ?? ""}`}
           label="Matrícula"
           name="matricula"
           autoCapitalize="characters"
@@ -128,7 +128,7 @@ export function UserForm<T>({
         />
       )}
       <Field
-        key={values?.name ?? `initial:${initial?.name ?? ""}`}
+        key={`name:${values?.name ?? initial?.name ?? ""}`}
         label="Nome"
         name="name"
         autoComplete="off"
@@ -137,7 +137,7 @@ export function UserForm<T>({
         errors={errors?.name}
       />
       <SelectField
-        key={values?.role ?? `initial:${initial?.role ?? "MEMBER"}`}
+        key={`role:${values?.role ?? initial?.role ?? "MEMBER"}`}
         label="Papel"
         name="role"
         options={roleOptions}
@@ -145,7 +145,7 @@ export function UserForm<T>({
         errors={errors?.role}
       />
       <Field
-        key={values?.contactEmail ?? `initial:${initial?.contactEmail ?? ""}`}
+        key={`contactEmail:${values?.contactEmail ?? initial?.contactEmail ?? ""}`}
         label="E-mail de contato (opcional)"
         name="contactEmail"
         type="email"

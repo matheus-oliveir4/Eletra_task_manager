@@ -231,4 +231,65 @@ describe("ações da linha de usuário", () => {
     await userEvent.click(screen.getByRole("button", { name: "Desativar" }));
     await vi.waitFor(() => expect(disableUserAction).toHaveBeenCalledTimes(2));
   });
+
+  it("teclado: Escape na edição devolve foco ao botão de ações", async () => {
+    render(<UserRowActions user={row} {...props} />);
+    const trigger = screen.getByRole("button", {
+      name: "Ações para João Silva",
+    });
+    trigger.focus();
+    await userEvent.keyboard("{Enter}");
+    screen.getByRole("menuitem", { name: "Editar" }).focus();
+    await userEvent.keyboard("{Enter}");
+    expect(
+      await screen.findByRole("dialog", { name: "Editar João Silva" }),
+    ).toBeInTheDocument();
+    await userEvent.keyboard("{Escape}");
+    await vi.waitFor(() => expect(trigger).toHaveFocus());
+  });
+
+  it("teclado: fechar link devolve foco ao botão de ações", async () => {
+    issueAccessLinkAction.mockResolvedValue({
+      status: "success",
+      message: "Link gerado.",
+      data: {
+        url: "https://example.com/convite/novo",
+        purpose: "INVITE",
+        expiresAt: "2026-11-14T12:00:00Z",
+      },
+    });
+    render(<UserRowActions user={row} {...props} />);
+    const trigger = screen.getByRole("button", {
+      name: "Ações para João Silva",
+    });
+    trigger.focus();
+    await userEvent.keyboard("{Enter}");
+    screen
+      .getByRole("menuitem", { name: "Gerar link de redefinição de senha" })
+      .focus();
+    await userEvent.keyboard("{Enter}");
+    expect(
+      await screen.findByRole("dialog", { name: "Convite" }),
+    ).toBeInTheDocument();
+    screen.getByRole("button", { name: "Fechar" }).focus();
+    await userEvent.keyboard("{Enter}");
+    await vi.waitFor(() => expect(trigger).toHaveFocus());
+  });
+
+  it("teclado: cancelar confirmação devolve foco ao botão de ações", async () => {
+    render(<UserRowActions user={row} {...props} />);
+    const trigger = screen.getByRole("button", {
+      name: "Ações para João Silva",
+    });
+    trigger.focus();
+    await userEvent.keyboard("{Enter}");
+    screen.getByRole("menuitem", { name: "Desativar" }).focus();
+    await userEvent.keyboard("{Enter}");
+    expect(
+      await screen.findByRole("alertdialog", { name: "Desativar João Silva?" }),
+    ).toBeInTheDocument();
+    screen.getByRole("button", { name: "Cancelar" }).focus();
+    await userEvent.keyboard("{Enter}");
+    await vi.waitFor(() => expect(trigger).toHaveFocus());
+  });
 });

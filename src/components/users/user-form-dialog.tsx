@@ -1,7 +1,7 @@
 "use client";
 
 import { Pencil, UserPlus } from "lucide-react";
-import { useCallback, useState } from "react";
+import { useCallback, useState, type RefObject } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -52,7 +52,7 @@ export function CreateUserDialog({
           Novo usuário
         </Button>
       </DialogTrigger>
-      <DialogContent>
+      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>
             {created ? "Usuário cadastrado" : "Novo usuário"}
@@ -89,17 +89,25 @@ export function EditUserDialog({
   timeZone,
   open,
   onOpenChange,
+  returnFocusRef,
 }: {
   initial: UserFormInitial;
   assignableRoles: AssignableRole[];
   timeZone: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  returnFocusRef: RefObject<HTMLButtonElement | null>;
 }) {
   const close = useCallback(() => onOpenChange(false), [onOpenChange]);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent
+        className="max-h-[calc(100dvh-2rem)] overflow-y-auto"
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          returnFocusRef.current?.focus();
+        }}
+      >
         <DialogHeader>
           <DialogTitle>
             <Pencil className="mr-2 inline size-4" aria-hidden />
@@ -110,6 +118,7 @@ export function EditUserDialog({
           </DialogDescription>
         </DialogHeader>
         <UserForm
+          key={`${initial.userId}:${initial.version}`}
           mode="edit"
           action={updateUserAction}
           assignableRoles={assignableRoles}

@@ -8,7 +8,7 @@ import {
   Pencil,
   RotateCcw,
 } from "lucide-react";
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 import {
   AlertDialog,
@@ -56,6 +56,12 @@ export function UserRowActions({
   const [editOpen, setEditOpen] = useState(false);
   const [confirm, setConfirm] = useState<Confirm>(null);
   const [link, setLink] = useState<LinkResult | null>(null);
+  const actionsButtonRef = useRef<HTMLButtonElement>(null);
+
+  function restoreActionsFocus(event: Event) {
+    event.preventDefault();
+    actionsButtonRef.current?.focus();
+  }
 
   function notify(result: FormState<unknown>) {
     if (result.status === "success") toast.success(result.message);
@@ -128,6 +134,7 @@ export function UserRowActions({
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button
+            ref={actionsButtonRef}
             variant="ghost"
             size="icon"
             aria-label={`Ações para ${user.name}`}
@@ -175,6 +182,7 @@ export function UserRowActions({
         onOpenChange={setEditOpen}
         assignableRoles={assignableRoles}
         timeZone={timeZone}
+        returnFocusRef={actionsButtonRef}
         initial={{
           userId: user.id,
           version: user.version,
@@ -191,7 +199,7 @@ export function UserRowActions({
         }}
       >
         {confirm ? (
-          <AlertDialogContent>
+          <AlertDialogContent onCloseAutoFocus={restoreActionsFocus}>
             <AlertDialogHeader>
               <AlertDialogTitle>{copy[confirm].title}</AlertDialogTitle>
               <AlertDialogDescription>
@@ -218,6 +226,7 @@ export function UserRowActions({
         userName={user.name}
         timeZone={timeZone}
         onClose={() => setLink(null)}
+        returnFocusRef={actionsButtonRef}
       />
     </>
   );

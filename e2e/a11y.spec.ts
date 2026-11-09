@@ -4,7 +4,12 @@ import { MASTER_STATE } from "./helpers";
 
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
-async function seriousViolations(page: Page) {
+async function seriousViolations(page: Page, theme: "light" | "dark") {
+  if (theme === "dark") {
+    await expect(page.locator("html")).toHaveClass(/\bdark\b/);
+  } else {
+    await expect(page.locator("html")).not.toHaveClass(/\bdark\b/);
+  }
   const results = await new AxeBuilder({ page }).withTags(TAGS).analyze();
   return results.violations
     .filter(({ impact }) => impact === "serious" || impact === "critical")
@@ -25,7 +30,7 @@ for (const theme of ["light", "dark"] as const) {
 
     test("login sem violações sérias", async ({ page }) => {
       await page.goto("/login");
-      expect(await seriousViolations(page)).toEqual([]);
+      expect(await seriousViolations(page, theme)).toEqual([]);
     });
 
     test.describe("logado como master", () => {
@@ -34,7 +39,7 @@ for (const theme of ["light", "dark"] as const) {
         test(`${path} sem violações sérias`, async ({ page }) => {
           await page.goto(path);
           await expect(page.locator("main h1")).toBeVisible();
-          expect(await seriousViolations(page)).toEqual([]);
+          expect(await seriousViolations(page, theme)).toEqual([]);
         });
       }
     });

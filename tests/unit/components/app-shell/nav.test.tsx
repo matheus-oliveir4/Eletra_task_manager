@@ -1,0 +1,103 @@
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { MobileNav } from "@/components/app-shell/mobile-nav";
+import { navItemsFor } from "@/components/app-shell/nav-items";
+import { SidebarNav } from "@/components/app-shell/sidebar-nav";
+
+// next/image exige StaticImageData que o Vitest não gera para PNGs (mesmo contorno de logo.test.tsx).
+vi.mock("next/image", () => ({
+  // eslint-disable-next-line @next/next/no-img-element
+  default: ({ alt }: { alt: string }) => <img src="" alt={alt} />,
+}));
+
+let pathname = "/inicio";
+vi.mock("next/navigation", () => ({ usePathname: () => pathname }));
+
+beforeEach(() => {
+  pathname = "/inicio";
+});
+
+describe("navItemsFor", () => {
+  it("sem permissão de gerir usuários, só Início", () => {
+    expect(navItemsFor({ canManageUsers: false }).map((i) => i.href)).toEqual([
+      "/inicio",
+    ]);
+  });
+  it("com permissão, inclui Usuários", () => {
+    expect(navItemsFor({ canManageUsers: true }).map((i) => i.href)).toEqual([
+      "/inicio",
+      "/admin/usuarios",
+    ]);
+  });
+});
+
+describe("SidebarNav", () => {
+  it("tem rótulo em português e marca o item ativo com aria-current", () => {
+    render(<SidebarNav canManageUsers />);
+    expect(
+      screen.getByRole("navigation", { name: "Principal" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Início" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    expect(screen.getByRole("link", { name: "Usuários" })).not.toHaveAttribute(
+      "aria-current",
+    );
+  });
+
+  it("subrotas mantêm o item ativo", () => {
+    pathname = "/admin/usuarios/abc";
+    render(<SidebarNav canManageUsers />);
+    expect(screen.getByRole("link", { name: "Usuários" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+  });
+
+  it("não mostra Usuários sem permissão", () => {
+    render(<SidebarNav canManageUsers={false} />);
+    expect(
+      screen.queryByRole("link", { name: "Usuários" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("chama onNavigate ao clicar em um link", async () => {
+    const onNavigate = vi.fn();
+    render(<SidebarNav canManageUsers onNavigate={onNavigate} />);
+    await userEvent.click(screen.getByRole("link", { name: "Usuários" }));
+    expect(onNavigate).toHaveBeenCalled();
+  });
+});
+
+describe("MobileNav", () => {
+  it("abre pelo botão rotulado, mostra a navegação e fecha", async () => {
+    render(<MobileNav canManageUsers />);
+    expect(
+      screen.queryByRole("navigation", { name: "Principal" }),
+    ).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Abrir menu" }));
+    expect(
+      await screen.findByRole("dialog", { name: /Eletra Task Manager/ }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("navigation", { name: "Principal" }),
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Fechar" }));
+    await vi.waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
+  });
+
+  it("fecha ao navegar por um link", async () => {
+    render(<MobileNav canManageUsers />);
+    await userEvent.click(screen.getByRole("button", { name: "Abrir menu" }));
+    await userEvent.click(
+      await screen.findByRole("link", { name: "Usuários" }),
+    );
+    await vi.waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
+  });
+});

@@ -72,10 +72,13 @@ describe("ProfileForm", () => {
     await userEvent.clear(screen.getByLabelText("Nome"));
     await userEvent.type(screen.getByLabelText("Nome"), "AB");
     await userEvent.click(submit);
-    await vi.waitFor(() =>
-      expect(screen.getByLabelText("Nome")).toHaveValue("AB"),
-    );
-    expect(screen.getByLabelText("Nome")).toHaveFocus();
+    // "AB" já está no campo antes da resposta: espera a segunda chamada e o foco (só ocorre
+    // após o novo estado de erro) para então conferir que o valor sobreviveu ao reset do form.
+    await vi.waitFor(() => {
+      expect(updateProfileAction).toHaveBeenCalledTimes(2);
+      expect(screen.getByLabelText("Nome")).toHaveFocus();
+    });
+    expect(screen.getByLabelText("Nome")).toHaveValue("AB");
   });
 
   it("mostra a mensagem de sucesso", async () => {

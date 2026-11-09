@@ -1,14 +1,20 @@
 import { betterAuth } from "better-auth";
+import {
+  RequestCookies,
+  ResponseCookies,
+} from "next/dist/compiled/@edge-runtime/cookies";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { auth, createAuthOptions } from "@/server/auth/auth";
 import { db } from "@/server/db";
 import { createOrganization, createUser } from "./helpers/fixtures";
 
 const headersMock = vi.hoisted(() => ({ current: new Headers() }));
-const cookiesMock = vi.hoisted(() => ({ current: "" }));
+const cookiesMock = vi.hoisted(() => ({
+  current: { getAll: () => [] as { name: string; value: string }[] },
+}));
 vi.mock("next/headers", () => ({
   headers: async () => headersMock.current,
-  cookies: async () => ({ toString: () => cookiesMock.current }),
+  cookies: async () => cookiesMock.current,
 }));
 
 const ORIGIN = "http://localhost:3100";
@@ -57,65 +63,89 @@ describe("superfície HTTP do Better Auth", () => {
   });
 });
 
+/** Cabeçalhos passados ao getSession na primeira chamada. */
+function sentHeaders(spy: { mock: { calls: unknown[][] } }): Headers {
+  const options = spy.mock.calls[0][0] as { headers: Headers };
+  return options.headers;
+}
+
+async function signIn(matricula: string) {
+  const org = await createOrganization();
+  const user = await createUser({
+    organizationId: org.id,
+    role: "MEMBER",
+    matricula,
+    password: "senha-forte-123",
+  });
+  const response = await auth.api.signInUsername({
+    body: { username: matricula, password: "senha-forte-123" },
+    asResponse: true,
+  });
+  const setCookies = response.headers.getSetCookie();
+  const pairs = setCookies.map((value) => value.split(";")[0]);
+  return { user, setCookies, cookieHeader: pairs.join("; ") };
+}
+
 describe("getCurrentUser", () => {
   beforeEach(() => {
     headersMock.current = new Headers();
-    cookiesMock.current = "";
+    cookiesMock.current = new RequestCookies(new Headers());
+    vi.restoreAllMocks();
   });
 
-  it("usa o cookie de cookies() mesmo quando headers() traz outro (cookie trocado na mesma resposta)", async () => {
+  it("fase de render (RequestCookies): usa cookies() mesmo com outro cookie em headers() e envia só nome=valor", async () => {
     const { getCurrentUser } = await import("@/server/auth/session");
-    const org = await createOrganization();
-    const user = await createUser({
-      organizationId: org.id,
-      role: "MEMBER",
-      matricula: "CK123",
-      password: "senha-forte-123",
-    });
-    const response = await auth.api.signInUsername({
-      body: { username: "CK123", password: "senha-forte-123" },
-      asResponse: true,
-    });
-    cookiesMock.current = response.headers
-      .getSetCookie()
-      .map((value) => value.split(";")[0])
-      .join("; ");
+    const { user, cookieHeader } = await signIn("CK123");
+    const spy = vi.spyOn(auth.api, "getSession");
+    cookiesMock.current = new RequestCookies(
+      new Headers({ cookie: cookieHeader }),
+    );
     headersMock.current = new Headers({
       cookie: "better-auth.session_token=antigo",
     });
     expect((await getCurrentUser())?.id).toBe(user.id);
+    const sent = sentHeaders(spy).get("cookie");
+    expect(sent).toBe(cookieHeader);
+    expect(sent).not.toMatch(/Path=|HttpOnly|Expires|Max-Age/i);
+  });
+
+  it("fase de action (ResponseCookies): não serializa como Set-Cookie e preserva o token com +, / e =", async () => {
+    const { getCurrentUser } = await import("@/server/auth/session");
+    const { user, setCookies, cookieHeader } = await signIn("CK456");
+    const spy = vi.spyOn(auth.api, "getSession");
+    const responseHeaders = new Headers();
+    for (const value of setCookies) responseHeaders.append("set-cookie", value);
+    const store = new ResponseCookies(responseHeaders);
+    store.set("outro", "a+b/c=", {
+      path: "/",
+      httpOnly: true,
+      maxAge: 60,
+    });
+    cookiesMock.current = store;
+    expect((await getCurrentUser())?.id).toBe(user.id);
+    const sent = sentHeaders(spy).get("cookie") ?? "";
+    expect(sent).not.toMatch(/Path=|HttpOnly|Expires|Max-Age/i);
+    expect(sent).toContain(cookieHeader);
+    expect(sent).toContain("outro=a%2Bb%2Fc%3D");
   });
 
   it("cookies() vazio não envia cabeçalho cookie e não há sessão", async () => {
     const { getCurrentUser } = await import("@/server/auth/session");
+    const spy = vi.spyOn(auth.api, "getSession");
     headersMock.current = new Headers({
       cookie: "better-auth.session_token=x",
     });
-    cookiesMock.current = "";
     expect(await getCurrentUser()).toBeNull();
+    expect(sentHeaders(spy).has("cookie")).toBe(false);
   });
 
   it("devolve o usuário ativo e null depois que ele é desativado, mesmo com sessão válida", async () => {
     const { getCurrentUser } = await import("@/server/auth/session");
-    const org = await createOrganization();
-    const user = await createUser({
-      organizationId: org.id,
-      role: "MEMBER",
-      matricula: "AB123",
-      password: "senha-forte-123",
-    });
-    const response = await auth.api.signInUsername({
-      body: { username: "AB123", password: "senha-forte-123" },
-      asResponse: true,
-    });
-    const cookie = response.headers
-      .getSetCookie()
-      .map((value) => value.split(";")[0])
-      .join("; ");
-    cookiesMock.current = cookie;
-
+    const { user, cookieHeader } = await signIn("AB123");
+    cookiesMock.current = new RequestCookies(
+      new Headers({ cookie: cookieHeader }),
+    );
     expect((await getCurrentUser())?.id).toBe(user.id);
-
     await db.user.update({
       where: { id: user.id },
       data: { status: "DISABLED" },

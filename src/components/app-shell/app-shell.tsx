@@ -20,7 +20,7 @@ export function AppShell({
     <div className="flex min-h-dvh">
       <aside className="bg-sidebar border-sidebar-border hidden w-64 shrink-0 border-r md:flex md:flex-col">
         <div className="flex h-16 items-center gap-2 px-5">
-          <LogoMark className="h-8 w-auto" alt="" />
+          <LogoMark className="h-8 w-auto" />
           <span className="font-display text-lg font-semibold">
             Task Manager
           </span>

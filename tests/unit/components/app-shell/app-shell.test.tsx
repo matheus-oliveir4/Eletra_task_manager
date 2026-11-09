@@ -46,6 +46,19 @@ describe("AppShell", () => {
     expect(mains[0]).not.toContainElement(nav);
   });
 
+  it("a barra lateral mostra a marca com o nome acessível Eletra Task Manager", () => {
+    render(
+      <AppShell user={user} canManageUsers>
+        <p>x</p>
+      </AppShell>,
+    );
+    const aside = screen.getByRole("complementary");
+    expect(
+      within(aside).getByRole("img", { name: "Eletra" }),
+    ).toBeInTheDocument();
+    expect(aside).toHaveTextContent("Task Manager");
+  });
+
   it("não mostra Usuários sem permissão", () => {
     render(
       <AppShell user={user} canManageUsers={false}>

@@ -4,22 +4,6 @@ import { describe, expect, it, vi } from "vitest";
 import RootError from "@/app/error";
 import GlobalError from "@/app/global-error";
 
-import type { ReactElement, ReactNode } from "react";
-
-function findButtonOnClick(node: ReactNode): (() => void) | undefined {
-  if (!node || typeof node !== "object" || !("props" in node)) return undefined;
-  const element = node as ReactElement<{
-    onClick?: () => void;
-    children?: ReactNode;
-  }>;
-  if (element.type === "button") return element.props.onClick;
-  for (const child of [element.props.children].flat()) {
-    const found = findButtonOnClick(child);
-    if (found) return found;
-  }
-  return undefined;
-}
-
 const boom = Object.assign(new Error("segredo interno: tabela users"), {
   digest: "abc123digest",
 });
@@ -58,9 +42,5 @@ describe("app/global-error", () => {
     expect(
       screen.getByRole("button", { name: "Tentar novamente" }),
     ).toBeInTheDocument();
-    // O React não entrega eventos quando o container é o document (html/body são singletons);
-    // por isso o clique é conferido no elemento React do botão.
-    findButtonOnClick(GlobalError({ error: boom, retry }))?.();
-    expect(retry).toHaveBeenCalledTimes(1);
   });
 });

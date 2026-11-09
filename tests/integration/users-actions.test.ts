@@ -214,7 +214,7 @@ describe("updateProfileAction", () => {
 });
 
 describe("updateProfileAction: conflito de versão", () => {
-  it("revalida /perfil, mantém o nome digitado e orienta a recarregar", async () => {
+  it("revalida /perfil, mantém o nome digitado e orienta a conferir o nome", async () => {
     await loginAs("MEMBER");
     vi.mocked(revalidatePath).mockClear();
     const state = await updateProfileAction(
@@ -226,7 +226,7 @@ describe("updateProfileAction: conflito de versão", () => {
       values: { name: "Nome Digitado" },
     });
     expect(state.status === "error" && state.message).toMatch(
-      /Recarregue a página ou salve de novo\.$/,
+      /^Seu perfil foi alterado em outra sessão\. Confira o nome e salve de novo\.$/,
     );
     expect(revalidatePath).toHaveBeenCalledWith("/perfil");
   });

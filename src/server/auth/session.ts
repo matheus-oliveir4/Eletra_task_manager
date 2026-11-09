@@ -22,7 +22,11 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   // Depois de uma action que troca o cookie de sessão (ex.: troca de senha), o Next atualiza
   // cookies() no re-render da mesma resposta, mas não headers(). Lê o cookie de cookies().
   const requestHeaders = new Headers(await headers());
-  const cookieHeader = (await cookies()).toString();
+  // getAll() em vez de toString(): na action o objeto é ResponseCookies e serializaria como Set-Cookie.
+  const cookieHeader = (await cookies())
+    .getAll()
+    .map((c) => `${c.name}=${encodeURIComponent(c.value)}`)
+    .join("; ");
   if (cookieHeader) requestHeaders.set("cookie", cookieHeader);
   else requestHeaders.delete("cookie");
   const session = await auth.api.getSession({ headers: requestHeaders });

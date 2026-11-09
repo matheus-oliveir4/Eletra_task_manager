@@ -89,7 +89,8 @@ export async function updateProfileAction(
       revalidatePath("/perfil");
       return {
         ...state,
-        message: `${state.message} Recarregue a página ou salve de novo.`,
+        message:
+          "Seu perfil foi alterado em outra sessão. Confira o nome e salve de novo.",
       };
     }
     return state;

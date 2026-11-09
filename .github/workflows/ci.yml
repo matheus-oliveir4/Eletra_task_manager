@@ -1,0 +1,62 @@
+name: CI
+
+on:
+  push:
+    branches: [homologacao, main]
+  pull_request:
+    branches: [main, homologacao]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verificar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: eletra
+          POSTGRES_PASSWORD: eletra_test
+          POSTGRES_DB: eletra_test
+        ports:
+          - 54330:5432
+        options: >-
+          --health-cmd "pg_isready -U eletra -d eletra_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      CI: "true"
+      # Credenciais fictícias, exclusivas do banco descartável deste job.
+      DATABASE_URL: postgresql://eletra:eletra_test@localhost:54330/eletra_test
+      DIRECT_URL: postgresql://eletra:eletra_test@localhost:54330/eletra_test
+      TEST_DATABASE_URL: postgresql://eletra:eletra_test@localhost:54330/eletra_test
+      BETTER_AUTH_SECRET: ci-secret-ci-secret-ci-secret-ci-0001
+      BETTER_AUTH_URL: http://localhost:3000
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm run typecheck
+      - run: npm test
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+      - run: npm run build
+      - uses: actions/upload-artifact@v7.0.2
+        if: failure()
+        with:
+          name: test-results
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 3

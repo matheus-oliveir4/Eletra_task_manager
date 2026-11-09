@@ -51,7 +51,9 @@ export default async function HomePage() {
               <Card className="group-hover:border-primary h-full transition-colors">
                 <CardHeader>
                   <Icon className="text-primary size-6" aria-hidden />
-                  <CardTitle className="font-display">{title}</CardTitle>
+                  <CardTitle>
+                    <h2 className="font-display text-lg">{title}</h2>
+                  </CardTitle>
                   <CardDescription>{description}</CardDescription>
                 </CardHeader>
               </Card>

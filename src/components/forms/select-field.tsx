@@ -1,12 +1,14 @@
 import type { ComponentProps } from "react";
+import { cn } from "cn";
+import { controlClassName } from "@/components/forms/control-styles";
 import { Label } from "@/components/ui/label";
-import { cn } from "@/lib/utils";
 
 type SelectFieldProps = ComponentProps<"select"> & {
   label: string;
   name: string;
   options: { value: string; label: string }[];
   errors?: string[];
+  hint?: string;
 };
 
 /** Select nativo: acessível, funciona sem JS e em formulários. Mesmas classes do Input. */
@@ -15,13 +17,20 @@ export function SelectField({
   name,
   options,
   errors,
+  hint,
   id,
   className,
+  "aria-describedby": describedByProp,
   ...props
 }: SelectFieldProps) {
   const fieldId = id ?? `campo-${name}`;
+  const hintId = `${fieldId}-dica`;
   const errorId = `${fieldId}-erro`;
   const hasError = Boolean(errors?.length);
+  const describedBy =
+    [describedByProp, hint ? hintId : null, hasError ? errorId : null]
+      .filter(Boolean)
+      .join(" ") || undefined;
   return (
     <div className="grid gap-1.5">
       <Label htmlFor={fieldId}>{label}</Label>
@@ -29,11 +38,8 @@ export function SelectField({
         id={fieldId}
         name={name}
         aria-invalid={hasError || undefined}
-        aria-describedby={hasError ? errorId : undefined}
-        className={cn(
-          "border-input focus-visible:border-ring focus-visible:ring-ring/50 disabled:bg-input/50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:bg-input/30 dark:disabled:bg-input/80 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 h-8 w-full min-w-0 rounded-lg border bg-transparent px-2.5 py-1 text-base transition-colors outline-none focus-visible:ring-3 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:ring-3 md:text-sm",
-          className,
-        )}
+        aria-describedby={describedBy}
+        className={cn(controlClassName, className)}
         {...props}
       >
         {options.map((option) => (
@@ -42,6 +48,11 @@ export function SelectField({
           </option>
         ))}
       </select>
+      {hint ? (
+        <p id={hintId} className="text-muted-foreground text-sm">
+          {hint}
+        </p>
+      ) : null}
       {hasError ? (
         <p id={errorId} className="text-destructive text-sm">
           {errors?.join(" ")}

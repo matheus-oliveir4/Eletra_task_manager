@@ -1,16 +1,30 @@
 "use client";
 
-import { CircleAlert, LoaderCircle } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent } from "react";
 import { z } from "zod";
 import { Field } from "@/components/forms/field";
+import { FormMessage } from "@/components/forms/form-message";
+import { SubmitButton } from "@/components/forms/submit-button";
+import { useFocusFirstError } from "@/components/forms/use-focus-first-error";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
+import { IDLE_STATE } from "@/lib/form-state";
 import { loginSchema } from "@/lib/validation/users";
 
 type Errors = { matricula?: string[]; password?: string[] };
+
+const MSG_RATE_LIMIT =
+  "Muitas tentativas. Aguarde um minuto e tente novamente.";
+const MSG_INVALID = "Matrícula ou senha inválidas.";
+const MSG_GENERIC = "Não foi possível entrar agora. Tente novamente.";
+
+function messageForStatus(status: number | undefined) {
+  if (status === 429) return MSG_RATE_LIMIT;
+  // Qualquer outro 4xx (inclusive conta bloqueada) fica igual a senha errada.
+  if (status !== undefined && status >= 400 && status < 500) return MSG_INVALID;
+  return MSG_GENERIC;
+}
 
 export function LoginForm({ passwordJustSet }: { passwordJustSet: boolean }) {
   const router = useRouter();
@@ -18,6 +32,8 @@ export function LoginForm({ passwordJustSet }: { passwordJustSet: boolean }) {
   const [errors, setErrors] = useState<Errors>({});
   const [message, setMessage] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [failure, setFailure] = useState<object | null>(null);
+  useFocusFirstError(formRef, failure);
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -27,26 +43,25 @@ export function LoginForm({ passwordJustSet }: { passwordJustSet: boolean }) {
     );
     if (!parsed.success) {
       setErrors(z.flattenError(parsed.error).fieldErrors);
-      requestAnimationFrame(() =>
-        formRef.current
-          ?.querySelector<HTMLElement>('[aria-invalid="true"]')
-          ?.focus(),
-      );
+      setFailure({});
       return;
     }
     setErrors({});
     setPending(true);
-    const { error } = await authClient.signIn.username({
-      username: parsed.data.matricula,
-      password: parsed.data.password,
-    });
-    if (error) {
+    let failureMessage: string | null = null;
+    try {
+      const { error } = await authClient.signIn.username({
+        username: parsed.data.matricula,
+        password: parsed.data.password,
+      });
+      if (error) failureMessage = messageForStatus(error.status);
+    } catch {
+      failureMessage = MSG_GENERIC;
+    }
+    if (failureMessage) {
       setPending(false);
-      setMessage(
-        error.status === 429
-          ? "Muitas tentativas. Aguarde um minuto e tente novamente."
-          : "Matrícula ou senha inválidas.",
-      );
+      setMessage(failureMessage);
+      setFailure({});
       return;
     }
     router.replace("/inicio");
@@ -62,12 +77,9 @@ export function LoginForm({ passwordJustSet }: { passwordJustSet: boolean }) {
           </AlertDescription>
         </Alert>
       ) : null}
-      {message ? (
-        <Alert variant="destructive" role="alert">
-          <CircleAlert aria-hidden />
-          <AlertDescription>{message}</AlertDescription>
-        </Alert>
-      ) : null}
+      <FormMessage
+        state={message ? { status: "error", message } : IDLE_STATE}
+      />
       <Field
         label="Matrícula"
         name="matricula"
@@ -84,19 +96,9 @@ export function LoginForm({ passwordJustSet }: { passwordJustSet: boolean }) {
         required
         errors={errors.password}
       />
-      <Button type="submit" disabled={pending}>
-        {pending ? (
-          <>
-            <LoaderCircle
-              className="size-4 motion-safe:animate-spin"
-              aria-hidden
-            />{" "}
-            Entrando…
-          </>
-        ) : (
-          "Entrar"
-        )}
-      </Button>
+      <SubmitButton pending={pending} pendingLabel="Entrando…">
+        Entrar
+      </SubmitButton>
       <p className="text-muted-foreground text-sm">
         Esqueceu a senha? Peça um link de redefinição ao administrador.
       </p>

@@ -16,7 +16,7 @@ type Props = {
 export function SetPasswordForm({ action, submitLabel }: Props) {
   const [state, formAction] = useActionState(action, IDLE_STATE);
   const formRef = useRef<HTMLFormElement>(null);
-  useFocusFirstError(formRef, state);
+  useFocusFirstError(formRef, state.status === "error" ? state : null);
   const errors = state.status === "error" ? state.fieldErrors : undefined;
   return (
     <form ref={formRef} action={formAction} className="grid gap-4" noValidate>

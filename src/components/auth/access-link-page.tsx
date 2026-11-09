@@ -33,11 +33,18 @@ export async function AccessLinkPage({
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="font-display text-2xl">{title}</CardTitle>
+        <CardTitle>
+          <h1 className="font-display text-2xl">{title}</h1>
+        </CardTitle>
         <CardDescription>
-          {link.name} · matrícula{" "}
-          <span className="tabular-nums">{link.matricula}</span>. Defina sua
-          senha para entrar.
+          {link.name}
+          {link.matricula ? (
+            <>
+              {" "}
+              · matrícula <span className="tabular-nums">{link.matricula}</span>
+            </>
+          ) : null}
+          . Defina sua senha para entrar.
         </CardDescription>
       </CardHeader>
       <CardContent>

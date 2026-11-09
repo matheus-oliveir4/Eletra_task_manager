@@ -21,4 +21,21 @@ describe("Field", () => {
     expect(input).not.toHaveAttribute("aria-invalid");
     expect(input).not.toHaveAttribute("aria-describedby");
   });
+
+  it("junta o aria-describedby recebido aos ids internos", () => {
+    render(
+      <Field
+        label="Senha"
+        name="senha"
+        aria-describedby="externo"
+        errors={["Erro A"]}
+      />,
+    );
+    const ids = screen
+      .getByLabelText("Senha")
+      .getAttribute("aria-describedby")
+      ?.split(" ");
+    expect(ids).toContain("externo");
+    expect(ids).toContain("campo-senha-erro");
+  });
 });

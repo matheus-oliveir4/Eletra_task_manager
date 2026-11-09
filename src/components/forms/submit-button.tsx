@@ -5,14 +5,20 @@ import { useFormStatus } from "react-dom";
 import type { ComponentProps } from "react";
 import { Button } from "@/components/ui/button";
 
+/** `pending` explícito serve a formulários sem Server Action; senão usa o estado do <form action>. */
 export function SubmitButton({
   children,
   pendingLabel = "Salvando…",
+  pending: pendingProp,
   ...props
-}: ComponentProps<typeof Button> & { pendingLabel?: string }) {
-  const { pending } = useFormStatus();
+}: ComponentProps<typeof Button> & {
+  pendingLabel?: string;
+  pending?: boolean;
+}) {
+  const status = useFormStatus();
+  const pending = pendingProp ?? status.pending;
   return (
-    <Button type="submit" disabled={pending} aria-disabled={pending} {...props}>
+    <Button type="submit" {...props} disabled={pending || props.disabled}>
       {pending ? (
         <>
           <LoaderCircle

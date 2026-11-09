@@ -8,9 +8,9 @@ export default function AuthLayout({
 }) {
   return (
     <div className="bg-muted/40 relative flex min-h-dvh flex-col items-center justify-center px-4 py-10">
-      <div className="absolute top-3 right-3">
+      <header className="absolute top-3 right-3">
         <ThemeToggle />
-      </div>
+      </header>
       <main
         id="conteudo"
         tabIndex={-1}

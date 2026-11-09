@@ -38,6 +38,47 @@ describe("LoginForm", () => {
     expect(signIn).not.toHaveBeenCalled();
   });
 
+  it("401 move o foco para a mensagem de erro", async () => {
+    signIn.mockResolvedValue({ error: { status: 401 } });
+    render(<LoginForm passwordJustSet={false} />);
+    await fill("EL001", "senha-errada");
+    const alert = await screen.findByRole("alert");
+    await vi.waitFor(() => expect(alert).toHaveFocus());
+  });
+
+  it("outro 4xx (conta bloqueada) mostra a mesma mensagem do 401", async () => {
+    signIn.mockResolvedValue({ error: { status: 403 } });
+    render(<LoginForm passwordJustSet={false} />);
+    await fill("EL001", "qualquer");
+    expect(
+      await screen.findByText("Matrícula ou senha inválidas."),
+    ).toBeInTheDocument();
+  });
+
+  it("exceção de rede mostra mensagem genérica e reabilita o botão", async () => {
+    signIn.mockRejectedValue(new TypeError("Failed to fetch"));
+    render(<LoginForm passwordJustSet={false} />);
+    await fill("EL001", "qualquer");
+    expect(
+      await screen.findByText(
+        "Não foi possível entrar agora. Tente novamente.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Entrar" })).toBeEnabled();
+  });
+
+  it("erro 5xx mostra mensagem genérica e reabilita o botão", async () => {
+    signIn.mockResolvedValue({ error: { status: 500 } });
+    render(<LoginForm passwordJustSet={false} />);
+    await fill("EL001", "qualquer");
+    expect(
+      await screen.findByText(
+        "Não foi possível entrar agora. Tente novamente.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Entrar" })).toBeEnabled();
+  });
+
   it("401 mostra matrícula ou senha inválidas", async () => {
     signIn.mockResolvedValue({ error: { status: 401 } });
     render(<LoginForm passwordJustSet={false} />);

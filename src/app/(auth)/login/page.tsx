@@ -16,14 +16,16 @@ export const dynamic = "force-dynamic";
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ senha?: string }>;
+  searchParams: Promise<{ senha?: string | string[] }>;
 }) {
   if (await getCurrentUser()) redirect("/inicio");
   const { senha } = await searchParams;
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="font-display text-2xl">Entrar</CardTitle>
+        <CardTitle>
+          <h1 className="font-display text-2xl">Entrar</h1>
+        </CardTitle>
         <CardDescription>Use sua matrícula e senha.</CardDescription>
       </CardHeader>
       <CardContent>

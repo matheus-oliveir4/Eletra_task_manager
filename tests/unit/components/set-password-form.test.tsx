@@ -56,4 +56,18 @@ describe("SetPasswordForm", () => {
     const parsed = setPasswordSchema.safeParse(Object.fromEntries(formData));
     expect(parsed.success).toBe(true);
   });
+
+  it("erro só com mensagem geral move o foco para a mensagem", async () => {
+    const action = async (): Promise<FormState> => ({
+      status: "error",
+      message: "Link expirado.",
+    });
+    render(<SetPasswordForm action={action} submitLabel="Definir senha" />);
+    await userEvent.click(
+      screen.getByRole("button", { name: "Definir senha" }),
+    );
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Link expirado.");
+    await vi.waitFor(() => expect(alert).toHaveFocus());
+  });
 });

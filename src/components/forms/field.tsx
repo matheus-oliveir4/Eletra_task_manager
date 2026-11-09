@@ -15,6 +15,7 @@ export function Field({
   errors,
   hint,
   id,
+  "aria-describedby": describedByProp,
   ...inputProps
 }: FieldProps) {
   const fieldId = id ?? `campo-${name}`;
@@ -22,7 +23,7 @@ export function Field({
   const errorId = `${fieldId}-erro`;
   const hasError = Boolean(errors?.length);
   const describedBy =
-    [hint ? hintId : null, hasError ? errorId : null]
+    [describedByProp, hint ? hintId : null, hasError ? errorId : null]
       .filter(Boolean)
       .join(" ") || undefined;
   return (

@@ -12,8 +12,8 @@ export function InvalidLink() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="font-display text-xl">
-          Link indisponível
+        <CardTitle>
+          <h1 className="font-display text-xl">Link indisponível</h1>
         </CardTitle>
         <CardDescription>
           Este link é inválido, já foi usado ou expirou. Peça um novo link ao

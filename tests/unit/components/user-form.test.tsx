@@ -167,4 +167,31 @@ describe("UserForm", () => {
     );
     await vi.waitFor(() => expect(onSuccess).toHaveBeenCalledTimes(1));
   });
+
+  it("desabilita o envio enquanto a action está pendente", async () => {
+    let finish!: (value: FormState) => void;
+    action.mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+    const onSuccess = vi.fn();
+    render(
+      <UserForm
+        mode="edit"
+        action={action}
+        initial={initial}
+        onSuccess={onSuccess}
+        {...shared}
+      />,
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: "Salvar alterações" }),
+    );
+    await vi.waitFor(() =>
+      expect(screen.getByRole("button", { name: "Salvando…" })).toBeDisabled(),
+    );
+    finish({ status: "success", message: "Salvo." });
+    await vi.waitFor(() => expect(onSuccess).toHaveBeenCalledTimes(1));
+  });
 });

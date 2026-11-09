@@ -1,6 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { toast } from "sonner";
 import { UserRowActions } from "@/components/users/user-row-actions";
 import {
   linkIdSchema,
@@ -52,6 +53,7 @@ beforeEach(() => {
   enableUserAction.mockReset();
   issueAccessLinkAction.mockReset();
   revokeAccessLinkAction.mockReset();
+  vi.mocked(toast.error).mockClear();
 });
 
 async function openMenu() {
@@ -162,5 +164,71 @@ describe("ações da linha de usuário", () => {
     expect(
       userVersionSchema.safeParse(enableUserAction.mock.calls[0][0]).success,
     ).toBe(true);
+  });
+
+  it("mostra erro retornado ao gerar link e permite nova tentativa", async () => {
+    issueAccessLinkAction
+      .mockResolvedValueOnce({
+        status: "error",
+        message: "Limite de links atingido.",
+      })
+      .mockResolvedValueOnce({
+        status: "success",
+        message: "Link gerado.",
+        data: {
+          url: "https://example.com/convite/novo",
+          purpose: "INVITE",
+          expiresAt: "2026-11-14T12:00:00Z",
+        },
+      });
+    render(<UserRowActions user={row} {...props} />);
+    await openMenu();
+    await userEvent.click(
+      screen.getByRole("menuitem", {
+        name: "Gerar link de redefinição de senha",
+      }),
+    );
+    await vi.waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith("Limite de links atingido."),
+    );
+    await vi.waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: "Ações para João Silva" }),
+      ).toBeEnabled(),
+    );
+    await openMenu();
+    await userEvent.click(
+      screen.getByRole("menuitem", {
+        name: "Gerar link de redefinição de senha",
+      }),
+    );
+    expect(
+      await screen.findByRole("textbox", { name: "Link de acesso" }),
+    ).toHaveValue("https://example.com/convite/novo");
+    expect(issueAccessLinkAction).toHaveBeenCalledTimes(2);
+  });
+
+  it("mostra falha de rede ao desativar, libera pending e permite nova tentativa", async () => {
+    disableUserAction
+      .mockRejectedValueOnce(new Error("network"))
+      .mockResolvedValueOnce({ status: "success", message: "Desativado." });
+    render(<UserRowActions user={row} {...props} />);
+    await openMenu();
+    await userEvent.click(screen.getByRole("menuitem", { name: "Desativar" }));
+    await userEvent.click(screen.getByRole("button", { name: "Desativar" }));
+    await vi.waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(
+        "Não foi possível concluir a ação. Tente novamente.",
+      ),
+    );
+    await vi.waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: "Ações para João Silva" }),
+      ).toBeEnabled(),
+    );
+    await openMenu();
+    await userEvent.click(screen.getByRole("menuitem", { name: "Desativar" }));
+    await userEvent.click(screen.getByRole("button", { name: "Desativar" }));
+    await vi.waitFor(() => expect(disableUserAction).toHaveBeenCalledTimes(2));
   });
 });

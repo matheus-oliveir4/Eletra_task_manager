@@ -29,11 +29,30 @@ Uma tarefa por vez. Cada papel roda num **subagente novo, com contexto limpo**, 
 papel preenchido (não a conversa do orquestrador). Se a ferramenta não tiver subagentes, rode cada papel numa
 sessão separada.
 
-| Papel | Roteiro | Modelo |
+| Papel | Roteiro | Modelo e esforço |
 |---|---|---|
-| Implementador | `docs/agentes/implementador.md` | padrão (ex.: Claude Sonnet) |
-| Revisor de conformidade | `docs/agentes/revisor-conformidade.md` | o mais capaz (ex.: Claude Opus) |
-| Revisor de qualidade | `docs/agentes/revisor-qualidade.md` | o mais capaz (ex.: Claude Opus) |
+| Implementador | `docs/agentes/implementador.md` | padrão, esforço médio; alto só para depurar falha que persiste |
+| Revisor de conformidade | `docs/agentes/revisor-conformidade.md` | o mais capaz |
+| Revisor de qualidade | `docs/agentes/revisor-qualidade.md` | o mais capaz |
+
+**Nível de revisão.** Defina antes de começar e informe à pessoa:
+
+- **Completa** (conformidade e depois qualidade, em subagentes separados): obrigatória quando o diff toca
+  `src/`, `prisma/` (schema ou migrations), autenticação, autorização, dados de usuários ou interface.
+- **Única** (um só revisor, o mais capaz): permitida quando o diff toca só documentação, configuração de CI ou
+  de ferramentas e testes. O orquestrador envia ao revisor o roteiro de conformidade preenchido e acrescenta o
+  bloco "Foque em" do roteiro de qualidade; o relatório traz as duas partes. Se a tarefa acabar tocando algo
+  da lista da revisão completa, ela passa a ser completa.
+
+**Economia de contexto (vale para todos os papéis):**
+
+- Comandos com saída longa (testes, build, E2E, lint) gravam em um arquivo de log fora do repositório. Leia o
+  resumo (as últimas ~40 linhas) e, se falhar, só o trecho de cada erro, por inteiro. Nunca despeje o log
+  inteiro no contexto. Os exemplos com `/tmp` neste e nos outros roteiros são do Git Bash; no PowerShell, rode
+  um comando por vez:
+  `npm test *> "$env:TEMP\test.log"; "EXIT=$LASTEXITCODE"; Get-Content "$env:TEMP\test.log" -Tail 40`.
+- Leia só a seção da tarefa no plano, pelo intervalo de linhas; o plano tem milhares de linhas.
+- Uma tarefa por sessão. Ao fechar uma tarefa, a próxima começa numa sessão nova.
 
 Fluxo:
 
@@ -41,8 +60,8 @@ Fluxo:
    deixe-o seguir. Nunca rode dois implementadores ao mesmo tempo.
 2. **Revisor de conformidade** compara o diff com a seção do plano e os ajustes obrigatórios.
    Pendências → volte ao **mesmo** implementador (mantém o contexto) → nova revisão até ✅.
-3. **Revisor de qualidade** só depois do ✅ de conformidade. Problemas → mesmo implementador → re-revisão
-   (pelo mesmo revisor) até aprovar.
+3. **Revisor de qualidade** só depois do ✅ de conformidade (na revisão completa). Problemas → mesmo
+   implementador → re-revisão (pelo mesmo revisor) até aprovar. Na revisão única, o passo 2 já cobre os dois.
 4. **Antes de repassar uma correção**, confirme no código (do projeto ou das dependências em
    `node_modules`) as alegações do revisor que mudam comportamento. Revisores erram.
 5. **Pare e pergunte à pessoa** se a correção mexer em autenticação, autorização, schema do banco ou dados de
@@ -53,8 +72,9 @@ Fluxo:
 
 ## 3. Fechamento da tarefa (pelo orquestrador)
 
-1. Rode você mesmo a verificação completa e leia a saída:
-   `npm run lint && npm run typecheck && npm test && npm run build && npm run format:check`.
+1. Rode você mesmo a verificação completa, com a saída em arquivo, e leia o resumo e os erros:
+   `(npm run lint && npm run typecheck && npm test && npm run build && npm run format:check) > /tmp/verif.log 2>&1; echo "EXIT=$?"`.
+   Em mudança de fluxo de tela, rode também `npm run test:e2e` (com nenhum `npm run dev` aberto na pasta).
    Teste que falhar só às vezes: rode de novo isolado e na suíte inteira, ache a causa (em geral corrida no
    teste) e corrija; não ignore.
 2. Revise o diff final por cima (`git diff <base>..HEAD --stat` e os arquivos sensíveis).

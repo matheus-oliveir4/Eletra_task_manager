@@ -38,7 +38,8 @@ arquivos e não faça commit: só leia, rode comandos de leitura e testes, e rel
 
 Antes de afirmar um defeito, confirme no código. Diga quando uma conclusão for inferida e não reproduzida.
 
-Rode os testes dos arquivos alterados e `npm run lint`.
+Rode os testes dos arquivos alterados e `npm run lint`, gravando a saída em arquivo
+(`... > /tmp/revisao.log 2>&1; echo "EXIT=$?"`) e lendo só o resumo e os erros.
 
 **Relatório**
 - Pontos fortes.

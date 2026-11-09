@@ -25,7 +25,8 @@ Você é o revisor de **conformidade com a especificação** da Tarefa {N} do El
 - Confira se o plano ficou sincronizado com o código nos pontos em que o comportamento mudou.
 - Confira se o diff não reescreveu arquivos inteiros por troca de fim de linha
   (`git diff --stat` comparado com `git diff --ignore-all-space --stat`).
-- Rode os testes dos arquivos alterados (`npx vitest run <caminhos>`).
+- Rode os testes dos arquivos alterados (`npx vitest run <caminhos> > /tmp/revisao.log 2>&1; echo "EXIT=$?"`)
+  e leia só o resumo e os erros do log.
 
 **Relatório:** ✅ conforme, ou ❌ com a lista de itens faltando, extras ou divergentes, cada um com
 `arquivo:linha`. Separe as observações não bloqueantes.

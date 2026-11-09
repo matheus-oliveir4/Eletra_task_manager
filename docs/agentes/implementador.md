@@ -54,9 +54,11 @@ Nunca altere um teste só para ele passar. Se um teste parecer errado, explique 
 ## Verificação e commit
 
 1. `npm run format`.
-2. Verificação COMPLETA, sem atalhos, lendo a saída inteira:
-   `npm run lint && npm run typecheck && npm test && npm run build && npm run format:check`.
-   Corrija a causa, nunca o teste nem as regras do lint ou do type-check.
+2. Verificação COMPLETA, sem atalhos, com a saída gravada em arquivo para não encher o contexto:
+   `(npm run lint && npm run typecheck && npm test && npm run build && npm run format:check) > /tmp/verif.log 2>&1; echo "EXIT=$?"`
+   e depois `tail -40 /tmp/verif.log`. Se o código de saída não for 0, leia no log a mensagem completa
+   de cada erro (`grep -n -E -B5 -A30 "erro|Error|FAIL" /tmp/verif.log` ou o trecho que importar). Não pule
+   nenhum comando. Corrija a causa, nunca o teste nem as regras do lint ou do type-check.
 3. Conferência mínima da tela: `npm run dev` em segundo plano numa porta livre (ex.: `-p 3111`) e `curl` nas
    rotas da tarefa (códigos de status, redirecionamentos, `<h1>`, cabeçalhos). Encerre o servidor ao final.
 4. Commit em Conventional Commits (`feat:`, `fix:`, `test:`, `docs:`), com o rodapé de coautoria da sua

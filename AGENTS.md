@@ -295,8 +295,14 @@ Vale para qualquer ferramenta (Claude Code, Codex ou outra). Ao continuar ou ret
   1. implementador (`docs/agentes/implementador.md`);
   2. revisor de conformidade com o plano (`docs/agentes/revisor-conformidade.md`);
   3. revisor de qualidade (`docs/agentes/revisor-qualidade.md`), só depois da conformidade aprovada.
+
+  Tarefas que tocam só documentação, configuração de CI ou de ferramentas e testes podem ter uma revisão
+  única, que cobre conformidade e qualidade. Qualquer mudança em `src/`, `prisma/`, autenticação,
+  autorização, dados de usuários ou interface exige as duas revisões. Critérios em `docs/agentes/retomar.md`.
+- **Economia de contexto:** comandos com saída longa gravam em arquivo e o agente lê o resumo e o trecho
+  completo de cada erro; o plano é lido só pela seção da tarefa; uma tarefa por sessão.
 - **Delegação explícita:** use subagentes sempre que a ferramenta oferecer, sem esperar a pessoa pedir. Se a ferramenta não tiver subagentes, rode cada papel numa sessão separada.
-- **Modelos:** o modelo padrão implementa. As revisões usam o modelo mais capaz disponível, obrigatoriamente nas tarefas de segurança, autenticação ou interface.
+- **Modelos:** o modelo padrão implementa, com esforço médio (alto só para depurar falha que persiste). As revisões usam o modelo mais capaz disponível, obrigatoriamente nas tarefas de segurança, autenticação ou interface.
 - **Regras repetidas no roteiro:** os subagentes podem não herdar este arquivo. Envie a cada um o roteiro do seu papel preenchido, que repete as regras críticas: nunca ler `.env`, TDD, verificação completa, não fazer push.
 - **Ciclo de correções:**
   - os problemas apontados voltam ao mesmo implementador;

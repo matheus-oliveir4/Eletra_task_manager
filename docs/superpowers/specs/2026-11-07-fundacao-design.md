@@ -1,6 +1,6 @@
 # Tarefa: Fundação do Eletra Task Manager (subprojeto 0)
 
-Status: especificação aprovada em conversa em 2026-11-07, aguardando revisão do arquivo.
+Status: especificação aprovada em conversa em 2026-11-07; alinhada às decisões da implementação da Fundação.
 
 ## Contexto
 
@@ -36,14 +36,14 @@ camada central de permissões, auditoria, design system e verificação automati
 | Permissões | Autorização na aplicação com escopo centralizado (abordagem A) | Testável, compatível com PgBouncer; pode evoluir para RLS sem reescrever regras. |
 | UI | Tailwind CSS 4 + shadcn/ui; temas claro e escuro | Componentes acessíveis (Radix) e personalizáveis por tokens. |
 | Identidade | Derivada de `Logo_eletra.png` | Não há Figma nem guia de marca. |
-| Ambiente | 100% local nesta etapa (Docker); GitHub, Vercel e VPS depois | Infraestrutura ainda não existe. |
+| Ambiente | PostgreSQL local como padrão; Docker opcional; código e CI no GitHub | Vercel, VPS e homologação ainda dependem de configuração. |
 
 ### Versões (conferidas no npm em 2026-11-07)
 
 Next.js 16.4, React 19.3, Prisma 7.10 (estável; o 8 está em RC e o Better Auth suporta até o 7),
 `@prisma/adapter-pg` 7.10, Better Auth 1.7, Tailwind 4.3, shadcn 4, Zod 4.6, Vitest 5.1,
-Playwright 1.65, ESLint 10. TypeScript: usar a versão mais recente suportada pelo `typescript-eslint`
-(verificar no plano se o 7.0 já é suportado). Node 24 (local).
+Playwright 1.65. Versões efetivas: ESLint 9.39.5 e TypeScript 5.9.3 (compatíveis com a configuração do
+Next e `typescript-eslint` instalada). Node 24 (local e CI).
 
 ## Requisitos
 
@@ -71,11 +71,16 @@ Playwright 1.65, ESLint 10. TypeScript: usar a versão mais recente suportada pe
 
 - Prisma 7 com `prisma.config.ts` e `@prisma/adapter-pg`. A aplicação usa `DATABASE_URL`; as
   migrations usam `DIRECT_URL`. Uma única instância de `PrismaClient` por processo.
-- `docker-compose.yml` com `db-dev` (porta 5432, volume persistente) e `db-test` (porta 5433, tmpfs,
-  descartável).
+- PostgreSQL local com `eletra_dev` e `eletra_test`; Docker é uma alternativa opcional via
+  `docker-compose.yml`, com `db-dev` (porta 54320, volume persistente) e `db-test` (porta 54330, tmpfs,
+  descartável). Testes só aceitam host local e nome terminado em `_test`, sem parâmetros na URL;
+  o E2E exige o nome exato `eletra_test` e confirma `current_database()` antes de escrever.
 - `.env.example` com todas as variáveis e valores fictícios: `DATABASE_URL`, `DIRECT_URL`,
   `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `SEED_MASTER_MATRICULA`, `SEED_MASTER_NAME`,
-  `ORG_NAME`, `ORG_TIMEZONE`. Todas declaradas e validadas em `src/lib/env.ts`.
+  `ORG_NAME`, `ORG_TIMEZONE`, `TEST_DATABASE_URL` e `DATABASE_POOL_MAX`. Variáveis da aplicação são
+  declaradas e validadas em `src/lib/env.ts`; `DIRECT_URL`, `TEST_DATABASE_URL` e `SEED_*` são validadas
+  nas ferramentas que as consomem. `AUTH_RATE_LIMIT_DISABLED` é exclusiva dos testes locais/E2E e
+  recusada com `NODE_ENV=production`; nunca deve ser configurada na hospedagem.
 - Seed idempotente: cria a organização e o master a partir das variáveis de seed. Não define senha:
   gera um link de definição de senha e o imprime no terminal. Se o master já existir e estiver ativo,
   não faz nada; se estiver pendente, gera um link novo e revoga o anterior.
@@ -86,12 +91,13 @@ Playwright 1.65, ESLint 10. TypeScript: usar a versão mais recente suportada pe
 
 - **Organization**: `id`, `name`, `timezone` (padrão `America/Sao_Paulo`), `createdAt`, `updatedAt`.
 - **User** (tabela do Better Auth, estendida):
-  - `name`, `username` (matrícula normalizada: sem espaços nas pontas, maiúsculas), `displayUsername`;
+  - `name`, `username` (matrícula normalizada: sem espaços nas pontas, minúsculas no Better Auth),
+    `displayUsername` (exibida em maiúsculas);
   - `email`: valor interno obrigatório do Better Auth, `<matrícula>@usuarios.invalid`; nunca exibido;
   - `contactEmail` (opcional), `role` (`MASTER | ADMIN | MEMBER | GUEST`),
     `status` (`PENDING | ACTIVE | DISABLED`), `organizationId`, `createdById`, `version` (inteiro,
     começa em 1), `disabledAt`, `createdAt`, `updatedAt`.
-  - Restrição: no máximo um `MASTER` por organização (índice único parcial).
+  - Restrição: no máximo um `MASTER` por organização (índice único parcial via preview `partialIndexes` do Prisma).
 - **Session, Account, Verification**: tabelas padrão do Better Auth.
 - **AccessLink**: `id`, `userId`, `purpose` (`INVITE | PASSWORD_RESET`), `tokenHash` (SHA-256, único),
   `status` (`PENDING | ACCEPTED | REVOKED`), `expiresAt`, `createdById`, `createdAt`, `acceptedAt`,
@@ -121,6 +127,10 @@ Playwright 1.65, ESLint 10. TypeScript: usar a versão mais recente suportada pe
    atual; encerra as outras sessões).
 8. **Senha**: mínimo 10 e máximo 128 caracteres, sem regras de composição. Hash pelo Better Auth.
 
+Páginas de convite e redefinição usam `Referrer-Policy: strict-origin` no cabeçalho e metadata para
+não enviar o caminho com token a outros destinos e preservar o POST nativo sem JavaScript. O caminho
+ainda pode aparecer nos logs de acesso da Vercel (risco aceito; validade limitada, uso único e só hash no banco).
+
 ### R4. Permissões
 
 Função pura `can(ator, ação, alvo)` em `src/server/authz/policy.ts`.
@@ -137,6 +147,9 @@ Função pura `can(ator, ação, alvo)` em `src/server/authz/policy.ts`.
 - Toda Server Action segue: `requireUser()` → validação Zod → `authorize()` → execução em transação
   com `AuditLog` na mesma transação. O retorno é um resultado tipado
   (`{ ok: true, data } | { ok: false, error }`) com erros por campo quando houver.
+- Exceção conhecida: a auditoria da troca de senha acontece após o sucesso, fora da transação do
+  Better Auth (seu adaptador Prisma não usa transação); falha de auditoria é registrada e não desfaz
+  a senha. A troca é limitada a 5 tentativas por 15 minutos por usuário, reservadas atomicamente.
 - `requireUser()` lê a sessão e o usuário do banco a cada requisição e rejeita `DISABLED` e `PENDING`,
   mesmo com sessão válida.
 - Páginas da Administração verificam a permissão no servidor e mostram o estado "sem permissão";
@@ -163,8 +176,8 @@ vale para as entidades dos próximos subprojetos.
 - **Tokens** como variáveis CSS do Tailwind 4 e do shadcn em `globals.css`, uma vez por tema. Sem cores
   hexadecimais nem tamanhos arbitrários nos componentes.
 - **Tema** com `next-themes`: claro, escuro e sistema.
-- **Logo**: versões com fundo transparente geradas a partir do PNG em `public/brand/` (uma para fundo
-  claro e uma para fundo escuro). Substituir pelo SVG oficial quando disponível.
+- **Logo**: um PNG transparente para ambos os temas e um símbolo em `public/brand/`.
+  Substituir pelo SVG oficial quando disponível.
 - Guia curto em `docs/design/README.md` com tokens, escalas e regras de uso.
 
 ### R7. Interface
@@ -189,10 +202,11 @@ vale para as entidades dos próximos subprojetos.
 
 ### R8. Qualidade e repositório
 
-- Scripts: `dev`, `build`, `start`, `lint`, `format`, `typecheck`, `test`, `test:e2e`, `postinstall`
+- Scripts: `dev`, `build`, `start`, `lint`, `format`, `format:check`, `typecheck`, `test`, `test:e2e`, `postinstall`
   (`prisma generate`), além de scripts auxiliares para banco (subir containers, migrar e semear).
-- CI do GitHub Actions (`.github/workflows/ci.yml`) com lint, typecheck, test (Postgres como serviço) e
-  build; passa a rodar quando o repositório remoto existir.
+- CI do GitHub Actions (`.github/workflows/ci.yml`) com Node 24, lint, `format:check`, typecheck, Vitest
+  (PostgreSQL 17 como serviço), Chromium/E2E e build, em pushes e PRs para `homologacao` e `main`.
+  Sem segredos externos nem deploy; credenciais fictícias exclusivas do banco descartável do job.
 - Git local com a branch `homologacao`, Conventional Commits, um commit por etapa verde.
 - `.gitignore` cobre `.env*` (exceto `.env.example`), `.local-keys/`, `node_modules/`, `.next/`,
   relatórios de teste.
@@ -201,7 +215,7 @@ vale para as entidades dos próximos subprojetos.
 
 - Seguir o AGENTS.md: Server Components por padrão, `"use client"` no menor componente, Zod em toda
   entrada, autorização dentro de cada ação, nada de segredos no código ou em logs.
-- Não usar banco de homologação nem de produção; testes de integração só no `db-test`.
+- Não usar banco de homologação nem de produção; testes só no banco local descartável de teste.
 - Não instalar dependências sem confirmar nome exato, existência e manutenção.
 - Não desativar regras de lint ou do type-check para fazer passar.
 
@@ -209,7 +223,7 @@ vale para as entidades dos próximos subprojetos.
 
 | ID | Critério | Coberto por |
 |---|---|---|
-| F-01 | `npm ci`, `docker compose up -d`, migrations e seed deixam a aplicação rodando localmente, com o link de definição de senha do master impresso no terminal. | Execução manual documentada + teste de integração do seed |
+| F-01 | `npm ci` (com `DIRECT_URL` definida), PostgreSQL local, migrations e seed deixam a aplicação rodando localmente, com o link de definição de senha do master impresso no terminal; Docker é opcional. | Execução manual documentada + teste de integração do seed |
 | F-02 | O master cria adm, integrante e convidado; cada um ativa a conta pelo link e entra com matrícula e senha. | Integração + E2E |
 | F-03 | Link de convite ou redefinição é de uso único, expira, pode ser revogado, e o estado aparece na lista. | Unitário (estado) + integração + E2E |
 | F-04 | Adm não cria nem altera adm ou master; integrante e convidado não acessam a Administração por página, ação ou link direto. | Unitário (política em tabela) + integração + E2E |
@@ -217,28 +231,28 @@ vale para as entidades dos próximos subprojetos.
 | F-06 | Edição concorrente de usuário mostra o conflito sem perder o que foi digitado. | Integração + componente |
 | F-07 | Toda mudança de usuário, papel, status ou link gera auditoria com antes e depois, sem dados sensíveis. | Integração |
 | F-08 | Temas claro e escuro, layouts de celular e desktop sem rolagem horizontal, axe sem violações sérias ou críticas. | E2E com `@axe-core/playwright` |
-| F-09 | `npm run lint`, `npm run typecheck`, `npm test`, `npm run test:e2e` e `npm run build` passam. | Loop de verificação |
+| F-09 | `npm run lint`, `npm run format:check`, `npm run typecheck`, `npm test`, `npm run test:e2e` e `npm run build` passam. | Loop local + CI |
 
 ## Testes
 
 - **Unitários (Vitest)**: política `can()` em tabela (todos os papéis contra todas as ações); schemas
   Zod; normalização da matrícula; geração e hash de token; cálculo de expiração; formatação de datas e
   fusos.
-- **Integração (Vitest + `db-test`)**: cada Server Action com entrada válida, inválida, sem permissão e,
+- **Integração (Vitest + banco local de teste)**: cada Server Action com entrada válida, inválida, sem permissão e,
   quando aplicável, conflito de versão; casos de link usado duas vezes, revogado e expirado; usuário
   desativado com sessão; auditoria gerada. Dados limpos a cada teste.
 - **Componentes (Testing Library)**: formulários com erro por campo, preservação dos dados e estado de
   salvamento.
-- **E2E (Playwright, contra `db-test`)**: fluxo completo de convite; login inválido; acesso direto à
+- **E2E (Playwright, contra `eletra_test`)**: fluxo completo de convite; login inválido; acesso direto à
   Administração por integrante; desativação com logout; navegação por teclado no login; viewport de
-  celular; axe nos dois temas.
+  celular; axe nos dois temas, conferindo a classe `dark` do `<html>` antes da análise.
 
 ## Fora do escopo
 
 - Equipes, espaços, projetos e todo o restante dos subprojetos 1 a 6.
 - Transferência do papel de master.
 - Envio de e-mail, login com Google ou SSO, autenticação em dois fatores.
-- Push para GitHub, deploy na Vercel, VPS, PgBouncer e bancos de homologação e produção. Ficam como
+- Deploy na Vercel, VPS, PgBouncer e bancos de homologação e produção. Ficam como
   pendência bloqueada em `docs/tarefas/00-fundacao.md` até a infraestrutura existir.
 
 ## Pendências de informação (AGENTS.md)

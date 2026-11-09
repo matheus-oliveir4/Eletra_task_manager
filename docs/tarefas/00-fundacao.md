@@ -25,7 +25,7 @@
 | 14. Área logada, Início e Meu perfil | Concluída, revisada e publicada (360 testes) | `ab94d3d`, `0ed25ac`, `b9ac838`, `6f866a0`, `1edb96d` |
 | 15. Administração > Usuários | Concluída, revisada, publicada e com conferência visual aprovada (388 testes) | `d276d0c`, `13cc45f`, `9b98bd4` |
 | 16. Testes E2E e acessibilidade | Concluída, revisada e publicada (389 Vitest; 25 E2E) | `59f6d07`, `fe2a57f`, `c525033` |
-| 17. CI, documentação e entrega | Não iniciada | — |
+| 17. CI, documentação e entrega | Implementada e verificada localmente (389 Vitest; 25 E2E); aguardando revisão, publicação e CI verde | `400a69f` (CI), `8720d47` (teste); documentação neste commit |
 
 ## Como retomar (fluxo de trabalho)
 
@@ -38,9 +38,10 @@
   `git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push origin homologacao`
   (PowerShell, com sessão `gh auth status` válida).
 - Ao mudar comportamento já descrito no plano, o implementador sincroniza o bloco de código do plano.
-- Próximo passo: Tarefa 17 (CI, documentação e entrega; plano em
-  `docs/superpowers/plans/2026-11-07-fundacao.md`). Não iniciar sem novo pedido da pessoa responsável.
-  A conta do master no `eletra_dev` permanece reservada à pessoa responsável.
+- Próximo passo: concluir a revisão e a publicação da Tarefa 17 e confirmar o primeiro CI verde.
+  A implementação local da Fundação está concluída; depois do CI, os próximos passos dependem da pessoa:
+  configurar e validar homologação e aprovar a promoção para `main`. A conta do master no `eletra_dev`
+  permanece reservada à pessoa responsável.
 - A Tarefa 15 foi conferida localmente com `npm run dev` + `curl` sem sessão (`307` para `/login`). A pessoa
   responsável aprovou a conferência visual da Tarefa 15 em 2026-11-08. Não promover `homologacao` para `main`
   antes da homologação configurada e validada e da aprovação da pessoa responsável para a promoção.
@@ -81,6 +82,11 @@
   ao iniciar; capturas persistentes ficam em `output/playwright/task16/` (ignorado pelo Git).
 - Páginas com token na URL usam `Referrer-Policy: strict-origin` (cabeçalho no `next.config.ts` + metadata).
   Não usar `no-referrer`: o POST nativo sem JS sairia com `Origin: null` e o Next rejeita a Server Action.
+- E2E (lição da Tarefa 17): feche qualquer `npm run dev` desta pasta antes de rodar o Playwright. O Next
+  recusa dois `next dev` no mesmo diretório, mesmo em portas diferentes ("Another next dev server is
+  already running"). Antes do axe, confira a classe `dark` do `<html>` para garantir o tema auditado.
+- Instalação inicial (Tarefa 17): `npm ci` executa `prisma generate` e já exige `DIRECT_URL`; o README
+  documenta um valor fictício temporário para o bootstrap, antes da cópia e configuração de `.env.local`.
 - Na Tarefa 13 em diante: gerar de novo o link do master com `npm run db:seed` e entregá-lo à pessoa
   responsável para o primeiro acesso (matrícula 5611).
 
@@ -132,6 +138,45 @@ Migrations aplicadas em `eletra_dev`: `20261107185012_init`, `20261107185408_res
   `npm run lint`, `npm run typecheck`, `npm test` (389/389), `npm run build`, `npm run format:check` e
   `npm run test:e2e` (25/25, código 0). A conferência visual de login e link inválido foi feita em desktop e
   celular, nos dois temas; capturas locais em `output/playwright/task16/`.
+
+## Tarefa 17 — CI, documentação e entrega
+
+- Contrato aprovado: `docs/tarefas/tarefa-17-briefing.md`, que complementa e prevalece sobre a seção 17
+  do plano. Só CI, documentação e teste; nenhum arquivo de `src/` ou `prisma/` alterado.
+- Workflow `CI`: Node 24, PostgreSQL 17 descartável em `eletra_test`, instalação, lint, formatação,
+  typecheck, Vitest, Chromium/E2E e build. Permissão somente `contents: read`, cancelamento por branch
+  e artefatos de falhas retidos por três dias. Actions verificadas via `gh release list`:
+  checkout `v7.0.1`, setup-node `v7.1.0`, upload-artifact `v7.0.2`. Não publica nem usa segredos externos.
+- README com PostgreSQL local como padrão, Docker opcional, instalação, variáveis por nome, comandos,
+  documentação e isolamento do banco de teste. Markdown permanece ignorado pelo `format:check` existente.
+- TDD no axe: a nova asserção verifica `dark` antes da análise. Controle negativo temporário inverteu o
+  tema salvo no teste e fez o caso `tema light › login sem violações sérias` falhar em
+  `expect(locator).not.toHaveClass`, recebendo a classe `dark`. O controle foi removido; não houve
+  alteração em produção. A execução restrita travou ao encerrar o servidor no Windows após a falha;
+  somente sua árvore de processos foi encerrada para prosseguir com a validação.
+- Verificação final local em 2026-11-09: `npm run format`, `npm run lint`, `npm run format:check`,
+  `npm run typecheck`, `npm test` (48 arquivos, 389 testes), `npm run build` e `npm run test:e2e`
+  (25 testes, incluindo os oito casos axe) passaram, código 0. README novo formatado explicitamente,
+  sem alterar o ignore de Markdown. No Windows, usamos `npm.cmd` devido à política de execução de
+  scripts do PowerShell; a verificação completa foi executada com acesso ao banco e navegador locais.
+  O orquestrador registra revisão e run do CI após a publicação; a tarefa só termina com CI verde.
+- Capturas de login e link inválido em desktop/celular e ambos os temas já estão em
+  `output/playwright/task16/` (não versionadas). Capturas adicionais de convite e área logada ficam com
+  a pessoa responsável; nenhum uso do master de desenvolvimento nesta tarefa.
+
+### Critérios F-01 a F-09 — resultados e evidências
+
+| ID | Resultado observado | Evidência |
+|---|---|---|
+| F-01 | Aplicação executada com PostgreSQL 17 local (`eletra_dev` / `eletra_test`), migrations e seed idempotente; Docker opcional. O master de desenvolvimento foi preservado nesta tarefa. | Banco local documentado acima; `tests/integration/seed.test.ts` cobre criação, link, revogação e master ativo; setup E2E aplica migrations e ativa o master só em `eletra_test`. |
+| F-02 | Master cadastra os papéis permitidos; convite ativa a conta e permite login por matrícula/senha. | `tests/integration/users-mutations.test.ts`, `tests/integration/access-links.test.ts` e `e2e/auth-flow.spec.ts` (convite, cópia e login). |
+| F-03 | Links de uso único, expirados e revogados são rejeitados; lista mostra o estado. | `tests/unit/lib/access-links.test.ts`, `tests/integration/access-links.test.ts`, `tests/integration/users-queries.test.ts` e E2E de convite reutilizado. |
+| F-04 | Política central restringe adm, integrante e convidado por página, serviço e action. | `tests/unit/server/policy.test.ts`, `tests/integration/users-actions.test.ts`, `tests/integration/users-mutations.test.ts` e `e2e/permissions.spec.ts`. |
+| F-05 | Desativação encerra sessões e bloqueia login, preservando usuário e autoria. | `tests/integration/auth.test.ts`, `tests/integration/users-mutations.test.ts` e E2E de desativação em `e2e/auth-flow.spec.ts`. |
+| F-06 | Versões conflitantes são recusadas; formulários preservam os valores digitados e permitem nova tentativa. | `tests/integration/users-mutations.test.ts`, `tests/integration/users-actions.test.ts`, `tests/unit/components/profile-forms.test.tsx` e `tests/unit/components/user-form.test.tsx`. |
+| F-07 | Mutações e links geram auditoria; campos sensíveis são recusados. Exceção conhecida da troca de senha registrada em Decisões. | `tests/integration/audit.test.ts`, `tests/integration/users-mutations.test.ts`, `tests/integration/access-links.test.ts` e `tests/integration/auth.test.ts`. |
+| F-08 | Axe sem violações sérias/críticas nos dois temas; rotas conferidas no viewport mobile sem rolagem horizontal. Nova asserção de tema detectou o controle negativo. | `e2e/a11y.spec.ts` verifica a classe no `<html>` antes do axe em login/início/perfil/usuários; `e2e/responsive.spec.ts` cobre mobile; 25 E2E verdes na Tarefa 17. |
+| F-09 | Loop completo local verde na Tarefa 17 (389 Vitest, 25 E2E, lint, formatação, tipos e build); CI remoto pendente de publicação. | `npm run lint`, `npm run format:check`, `npm run typecheck`, `npm test`, `npm run build`, `npm run test:e2e`; workflow `.github/workflows/ci.yml`. |
 
 ## Pendências fora da Fundação
 

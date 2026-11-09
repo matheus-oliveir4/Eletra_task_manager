@@ -41,7 +41,7 @@ describe("AppShell", () => {
     const nav = screen.getByRole("navigation", { name: "Principal" });
     expect(within(nav).getByRole("link", { name: "Usuários" })).toBeVisible();
     expect(
-      screen.getByRole("button", { name: "Menu do usuário Maria Souza" }),
+      screen.getByRole("button", { name: "MS Maria Souza — menu do usuário" }),
     ).toBeInTheDocument();
     expect(mains[0]).not.toContainElement(nav);
   });

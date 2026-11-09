@@ -1,0 +1,42 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "@playwright/test";
+import { MASTER_STATE } from "./helpers";
+
+const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
+
+async function seriousViolations(page: Page) {
+  const results = await new AxeBuilder({ page }).withTags(TAGS).analyze();
+  return results.violations
+    .filter(({ impact }) => impact === "serious" || impact === "critical")
+    .map(
+      ({ id, nodes }) =>
+        `${id}: ${nodes.map(({ target }) => target.join(" ")).join(", ")}`,
+    );
+}
+
+for (const theme of ["light", "dark"] as const) {
+  test.describe(`tema ${theme}`, () => {
+    test.beforeEach(async ({ page }) => {
+      await page.addInitScript(
+        (value) => localStorage.setItem("theme", value),
+        theme,
+      );
+    });
+
+    test("login sem violações sérias", async ({ page }) => {
+      await page.goto("/login");
+      expect(await seriousViolations(page)).toEqual([]);
+    });
+
+    test.describe("logado como master", () => {
+      test.use({ storageState: MASTER_STATE });
+      for (const path of ["/inicio", "/perfil", "/admin/usuarios"]) {
+        test(`${path} sem violações sérias`, async ({ page }) => {
+          await page.goto(path);
+          await expect(page.locator("main h1")).toBeVisible();
+          expect(await seriousViolations(page)).toEqual([]);
+        });
+      }
+    });
+  });
+}

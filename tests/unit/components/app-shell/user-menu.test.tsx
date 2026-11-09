@@ -18,7 +18,7 @@ describe("UserMenu", () => {
   it("o gatilho identifica o usuário", () => {
     render(<UserMenu {...props} />);
     expect(
-      screen.getByRole("button", { name: "Menu do usuário Maria Souza" }),
+      screen.getByRole("button", { name: "MS Maria Souza — menu do usuário" }),
     ).toBeInTheDocument();
     expect(screen.getByText("MS")).toBeInTheDocument();
   });

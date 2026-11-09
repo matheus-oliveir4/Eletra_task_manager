@@ -34,14 +34,14 @@ export function UserMenu({
         <Button
           variant="ghost"
           className="gap-2 px-2"
-          aria-label={`Menu do usuário ${name}`}
+          aria-label={`${initials} ${name} — menu do usuário`}
         >
           <span
             className="bg-primary text-primary-foreground grid size-8 place-items-center rounded-full text-xs font-semibold"
             aria-hidden
           >
             {initials}
-          </span>
+          </span>{" "}
           <span className="hidden max-w-40 truncate text-sm sm:inline">
             {name}
           </span>

@@ -22,7 +22,8 @@
 | 11. Server Actions | Concluída, revisada e publicada (275 testes) | `87c0c3a`, `3e236cb`, `3c6e3af` |
 | 12. Design system | Concluída, revisada e publicada (281 testes) | `22e7509`, `2c774e3`, `0247191` |
 | 13. Formulários e telas de autenticação | Concluída, revisada e publicada (310 testes) | `94f6b88`, `7bc093f`, `4cc0c47` |
-| 14 a 17 | Não iniciadas | — |
+| 14. Área logada, Início e Meu perfil | Concluída, revisada e publicada (360 testes) | `ab94d3d`, `0ed25ac`, `b9ac838`, `6f866a0`, `1edb96d` |
+| 15 a 17 | Não iniciadas | — |
 
 ## Como retomar (fluxo de trabalho)
 
@@ -34,11 +35,13 @@
 - O controlador (sessão principal) publica após aprovação:
   `git -c credential.helper= -c credential.helper='!"/c/Program Files/GitHub CLI/gh.exe" auth git-credential' push origin homologacao`.
 - Ao mudar comportamento já descrito no plano, o implementador sincroniza o bloco de código do plano.
-- Próximo passo: Tarefa 14 (área logada, Início e Meu perfil; plano em
-  `grep -n "### Tarefa 14" docs/superpowers/plans/2026-11-07-fundacao.md`). O implementador carrega a skill
-  `frontend-design:frontend-design`. Tarefas 14 a 16 são de interface: além dos testes, abrir a tela no
+- Próximo passo: Tarefa 15 (Administração > Usuários; plano em
+  `grep -n "### Tarefa 15" docs/superpowers/plans/2026-11-07-fundacao.md`). O implementador carrega a skill
+  `frontend-design:frontend-design`. Tarefas 15 e 16 são de interface: além dos testes, abrir a tela no
   navegador (desktop e celular, temas claro e escuro) antes de concluir; até o Playwright existir (Tarefa 16),
-  a conferência mínima é `npm run dev` + `curl`. O implementador não consome o convite do master (só GET).
+  a conferência mínima é `npm run dev` + `curl` em outra porta. O implementador não usa nem altera a conta do
+  master no `eletra_dev` (a pessoa responsável já a ativou); a conferência logada é feita por ela.
+- Não promover `homologacao` para `main` antes da Tarefa 15: o menu já mostra "Usuários" (`/admin/usuarios`).
 - Para retomar em outra sessão: digite `/retomar` (skill do projeto em `.claude/skills/retomar/SKILL.md`).
 - Lições das revisões a repassar aos implementadores: toda action exportada chama `requireUser` (fora do
   try) e valida com Zod, inclusive argumentos ligados por `.bind`; versões enviadas pelo cliente devem
@@ -54,6 +57,13 @@
   `Field`/`SelectField` juntam o `aria-describedby` recebido; `SubmitButton` aceita `pending` explícito;
   parâmetros de rota validados com Zod antes de consultar. React 19 limpa campos não controlados após cada
   action: formulários de edição (Tarefas 14 e 15) devem repor `state.values` via `defaultValue`.
+- Área logada (lições da Tarefa 14): `getCurrentUser` monta o cabeçalho `cookie` a partir de
+  `cookies().getAll()` (não `headers()` nem `cookies().toString()`), para enxergar o cookie trocado por uma action
+  no re-render da mesma resposta; boundaries de erro usam `retry` (Next 16.3+) e o `ErrorFallback` compartilhado;
+  formulários de edição preservam o digitado com `defaultValue` vindo de `state.values` (+ `key`); conflito de
+  versão chama `revalidatePath` para atualizar a versão oculta; itens de menu que enviam form usam
+  `onSelect={(e) => e.preventDefault()}`; testes de form que digitam e reenviam esperam a chamada da action e o
+  foco antes de conferir o valor (evita corrida sob carga).
 - Páginas com token na URL usam `Referrer-Policy: strict-origin` (cabeçalho no `next.config.ts` + metadata).
   Não usar `no-referrer`: o POST nativo sem JS sairia com `Origin: null` e o Next rejeita a Server Action.
 - Na Tarefa 13 em diante: gerar de novo o link do master com `npm run db:seed` e entregá-lo à pessoa
@@ -110,6 +120,9 @@ Migrations aplicadas em `eletra_dev`: `20261107185012_init`, `20261107185408_res
   `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `ORG_NAME`, `ORG_TIMEZONE`; opcional `DATABASE_POOL_MAX`.
 - Tarefa 16 (E2E): cobrir o envio do convite com `javaScriptEnabled: false` (POST nativo da Server Action com
   `strict-origin`), que não foi possível provar por curl; e a revisão visual das telas de autenticação.
+- Tarefa 16 (E2E): trocar a senha em `/perfil`, continuar na página vendo "Senha alterada…" e entrar com a
+  senha nova; "Sair" pelo menu (clique e teclado); páginas de erro em português.
+- Conferência visual logada da Tarefa 14 pela pessoa responsável (menu, celular, temas, perfil, troca de senha).
 - Risco aceito: o caminho com o token aparece nos logs de acesso da Vercel (token de uso único, com validade,
   só o hash no banco).
 - Trocar a senha local do usuário `postgres` (ficou registrada na conversa).

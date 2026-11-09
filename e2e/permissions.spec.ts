@@ -1,12 +1,13 @@
 import { expect, test } from "@playwright/test";
 import { createViaMaster, MASTER, setPasswordViaLink } from "./helpers";
+import { matriculaForRetry } from "./identity";
 
 test("convidado não vê administração nem acessa por URL direta", async ({
   browser,
   page,
-}) => {
+}, testInfo) => {
   const guest = {
-    matricula: "E2E2001",
+    matricula: matriculaForRetry("E2E2001", testInfo.retry),
     name: "Gabi Convidada",
     password: "senha-convidada-2001",
   };
@@ -26,9 +27,9 @@ test("convidado não vê administração nem acessa por URL direta", async ({
 test("adm não pode cadastrar adm nem agir sobre o master", async ({
   browser,
   page,
-}) => {
+}, testInfo) => {
   const admin = {
-    matricula: "E2E2002",
+    matricula: matriculaForRetry("E2E2002", testInfo.retry),
     name: "Alice Adm",
     password: "senha-admin-e2e-2002",
   };

@@ -7,17 +7,18 @@ import {
   setPasswordViaLink,
   type TestUser,
 } from "./helpers";
+import { matriculaForRetry } from "./identity";
 
-const user = (suffix: string, name: string): TestUser => ({
-  matricula: `E2E1${suffix}`,
+const user = (suffix: string, name: string, retry: number): TestUser => ({
+  matricula: matriculaForRetry(`E2E1${suffix}`, retry),
   name,
   password: `senha-e2e-${suffix}-segura`,
 });
 
 test("convite ativa conta pelo POST nativo sem JavaScript e só pode ser usado uma vez", async ({
   browser,
-}) => {
-  const member = user("001", "Igor Integrante");
+}, testInfo) => {
+  const member = user("001", "Igor Integrante", testInfo.retry);
   const link = await createViaMaster(browser, member, "MEMBER");
   const context = await browser.newContext({ javaScriptEnabled: false });
   try {
@@ -36,8 +37,8 @@ test("convite ativa conta pelo POST nativo sem JavaScript e só pode ser usado u
   }
 });
 
-test("master copia o convite gerado", async ({ browser }) => {
-  const member = user("008", "Fábio Integrante");
+test("master copia o convite gerado", async ({ browser }, testInfo) => {
+  const member = user("008", "Fábio Integrante", testInfo.retry);
   const context = await browser.newContext({ storageState: MASTER_STATE });
   try {
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
@@ -61,8 +62,11 @@ test("master copia o convite gerado", async ({ browser }) => {
   }
 });
 
-test("senha incorreta recebe mensagem genérica", async ({ browser, page }) => {
-  const member = user("002", "Bia Integrante");
+test("senha incorreta recebe mensagem genérica", async ({
+  browser,
+  page,
+}, testInfo) => {
+  const member = user("002", "Bia Integrante", testInfo.retry);
   const link = await createViaMaster(browser, member, "MEMBER");
   await setPasswordViaLink(page, link, member.password);
   await page.context().clearCookies();
@@ -78,8 +82,8 @@ test("senha incorreta recebe mensagem genérica", async ({ browser, page }) => {
 test("login aceita matrícula minúscula e navegação por teclado", async ({
   browser,
   page,
-}) => {
-  const member = user("003", "Caio Integrante");
+}, testInfo) => {
+  const member = user("003", "Caio Integrante", testInfo.retry);
   const link = await createViaMaster(browser, member, "MEMBER");
   await setPasswordViaLink(page, link, member.password);
   await page.context().clearCookies();
@@ -95,8 +99,8 @@ test("login aceita matrícula minúscula e navegação por teclado", async ({
 test("troca de senha mantém a pessoa no perfil e permite entrar com senha nova", async ({
   browser,
   page,
-}) => {
-  const member = user("004", "Duda Integrante");
+}, testInfo) => {
+  const member = user("004", "Duda Integrante", testInfo.retry);
   const link = await createViaMaster(browser, member, "MEMBER");
   await setPasswordViaLink(page, link, member.password);
   await page.goto("/perfil");
@@ -113,8 +117,8 @@ test("troca de senha mantém a pessoa no perfil e permite entrar com senha nova"
 
 test("desativação encerra a sessão imediatamente e impede novo login", async ({
   browser,
-}) => {
-  const member = user("005", "Eva Integrante");
+}, testInfo) => {
+  const member = user("005", "Eva Integrante", testInfo.retry);
   const link = await createViaMaster(browser, member, "MEMBER");
   const memberContext = await browser.newContext();
   const masterContext = await browser.newContext({
@@ -153,8 +157,12 @@ for (const input of ["click", "keyboard"] as const) {
   test(`Sair pelo menu com ${input === "click" ? "clique" : "teclado"}`, async ({
     browser,
     page,
-  }) => {
-    const member = user(input === "click" ? "006" : "007", `Pessoa ${input}`);
+  }, testInfo) => {
+    const member = user(
+      input === "click" ? "006" : "007",
+      `Pessoa ${input}`,
+      testInfo.retry,
+    );
     const link = await createViaMaster(browser, member, "MEMBER");
     await setPasswordViaLink(page, link, member.password);
     const initials = member.name

@@ -59,11 +59,16 @@ Antes do primeiro E2E, execute `npx playwright install chromium` (no Linux, se n
 ```sh
 npm run lint
 npm run format:check
+npx next typegen
 npm run typecheck
 npm test
 npm run build
 npm run test:e2e
 ```
+
+Em um checkout limpo, execute `npx next typegen` antes do typecheck: ele gera `next-env.d.ts` e os
+tipos do Next, incluindo as declarações dos imports de imagens. Esse arquivo é gerado e ignorado pelo
+Git; `next dev` e `next build` também o recriam. O CI executa essa preparação explicitamente.
 
 O workflow [CI](.github/workflows/ci.yml) roda em pushes e PRs para `homologacao` e `main`, com Node 24,
 PostgreSQL 17 descartável, lint, formatação, tipos, Vitest, Chromium/E2E e build. Traces de falhas ficam
@@ -81,6 +86,7 @@ da Vercel; o CI não publica nem aplica migrations em ambientes externos.
 | Lint (ESLint)                                                                  | `npm run lint`                              |
 | Formatar (Prettier)                                                            | `npm run format`                            |
 | Conferir formatação                                                            | `npm run format:check`                      |
+| Preparar tipos do Next em checkout limpo                                        | `npx next typegen`                          |
 | Conferir tipos                                                                 | `npm run typecheck`                         |
 | Build                                                                          | `npm run build`                             |
 | Gerar cliente Prisma (também no `postinstall`)                                 | `npx prisma generate`                       |

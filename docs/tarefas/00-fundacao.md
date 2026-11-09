@@ -149,6 +149,15 @@ Migrations aplicadas em `eletra_dev`: `20261107185012_init`, `20261107185408_res
   checkout `v7.0.1`, setup-node `v7.1.0`, upload-artifact `v7.0.2`. Não publica nem usa segredos externos.
 - README com PostgreSQL local como padrão, Docker opcional, instalação, variáveis por nome, comandos,
   documentação e isolamento do banco de teste. Markdown permanece ignorado pelo `format:check` existente.
+- Primeiro CI (`42723811236`) falhou no typecheck com TS2307 nos imports PNG: o checkout limpo não
+  contém `next-env.d.ts`, arquivo gerado e ignorado pelo Git. A reprodução local sem esse arquivo
+  retornou código 2 com os mesmos dois erros; o arquivo original foi restaurado em `finally`.
+  O workflow agora executa `npx next typegen` antes do typecheck, conforme a documentação instalada
+  do Next 16.4.5 (`next-env.d.ts` em `node_modules/next/dist/docs/01-app/03-api-reference/05-config/02-typescript.md`).
+  README e YAML da Tarefa 17 no plano foram sincronizados; nenhuma alteração em produção é necessária.
+  No controle positivo, também sem o arquivo inicialmente, `next typegen` e typecheck retornaram 0.
+  Após a correção, format, lint, format:check, typegen, typecheck, Vitest (389) e build passaram;
+  o E2E completo passou com 25 testes em 57,6 s, código 0.
 - TDD no axe: a nova asserção verifica `dark` antes da análise. Controle negativo temporário inverteu o
   tema salvo no teste e fez o caso `tema light › login sem violações sérias` falhar em
   `expect(locator).not.toHaveClass`, recebendo a classe `dark`. O controle foi removido; não houve
@@ -159,7 +168,10 @@ Migrations aplicadas em `eletra_dev`: `20261107185012_init`, `20261107185408_res
   (25 testes, incluindo os oito casos axe) passaram, código 0. README novo formatado explicitamente,
   sem alterar o ignore de Markdown. No Windows, usamos `npm.cmd` devido à política de execução de
   scripts do PowerShell; a verificação completa foi executada com acesso ao banco e navegador locais.
-  O orquestrador registra revisão e run do CI após a publicação; a tarefa só termina com CI verde.
+  O orquestrador repetiu o loop completo com código 0 (389 Vitest e 25 E2E). Revisão única independente
+  de conformidade e qualidade aprovada sem apontamentos; o revisor também executou lint e oito E2E axe
+  com código 0. O primeiro run falhou pela geração de tipos descrita acima; a correção passou no loop
+  local completo e aguarda nova revisão, publicação e CI. A tarefa só termina com CI verde.
 - Capturas de login e link inválido em desktop/celular e ambos os temas já estão em
   `output/playwright/task16/` (não versionadas). Capturas adicionais de convite e área logada ficam com
   a pessoa responsável; nenhum uso do master de desenvolvimento nesta tarefa.
@@ -176,7 +188,7 @@ Migrations aplicadas em `eletra_dev`: `20261107185012_init`, `20261107185408_res
 | F-06 | Versões conflitantes são recusadas; formulários preservam os valores digitados e permitem nova tentativa. | `tests/integration/users-mutations.test.ts`, `tests/integration/users-actions.test.ts`, `tests/unit/components/profile-forms.test.tsx` e `tests/unit/components/user-form.test.tsx`. |
 | F-07 | Mutações e links geram auditoria; campos sensíveis são recusados. Exceção conhecida da troca de senha registrada em Decisões. | `tests/integration/audit.test.ts`, `tests/integration/users-mutations.test.ts`, `tests/integration/access-links.test.ts` e `tests/integration/auth.test.ts`. |
 | F-08 | Axe sem violações sérias/críticas nos dois temas; rotas conferidas no viewport mobile sem rolagem horizontal. Nova asserção de tema detectou o controle negativo. | `e2e/a11y.spec.ts` verifica a classe no `<html>` antes do axe em login/início/perfil/usuários; `e2e/responsive.spec.ts` cobre mobile; 25 E2E verdes na Tarefa 17. |
-| F-09 | Loop completo local verde na Tarefa 17 (389 Vitest, 25 E2E, lint, formatação, tipos e build); CI remoto pendente de publicação. | `npm run lint`, `npm run format:check`, `npm run typecheck`, `npm test`, `npm run build`, `npm run test:e2e`; workflow `.github/workflows/ci.yml`. |
+| F-09 | Loop completo local verde após a correção do CI (389 Vitest, 25 E2E, lint, formatação, tipos e build); primeiro CI falhou pela ausência de tipos gerados no checkout limpo, correção aguarda novo run remoto. | `npm run lint`, `npm run format:check`, `npx next typegen`, `npm run typecheck`, `npm test`, `npm run build`, `npm run test:e2e`; workflow `.github/workflows/ci.yml`. |
 
 ## Pendências fora da Fundação
 

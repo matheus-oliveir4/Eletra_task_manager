@@ -83,7 +83,16 @@ export async function updateProfileAction(
     revalidatePath("/", "layout");
     return { status: "success", message: "Perfil atualizado." };
   } catch (error) {
-    return toErrorState(error, values);
+    const state = toErrorState(error, values);
+    if (state.status === "error" && state.conflict) {
+      // Atualiza a versão oculta do formulário; o nome digitado fica em state.values.
+      revalidatePath("/perfil");
+      return {
+        ...state,
+        message: `${state.message} Recarregue a página ou salve de novo.`,
+      };
+    }
+    return state;
   }
 }
 

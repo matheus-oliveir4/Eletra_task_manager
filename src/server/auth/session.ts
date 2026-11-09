@@ -1,5 +1,5 @@
 import "server-only";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
 import type { Role, UserStatus } from "@/lib/roles";
@@ -19,7 +19,13 @@ export type CurrentUser = {
 
 /** Lê a sessão e confere o usuário no banco a cada requisição; desativado ou pendente = sem sessão. */
 export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
-  const session = await auth.api.getSession({ headers: await headers() });
+  // Depois de uma action que troca o cookie de sessão (ex.: troca de senha), o Next atualiza
+  // cookies() no re-render da mesma resposta, mas não headers(). Lê o cookie de cookies().
+  const requestHeaders = new Headers(await headers());
+  const cookieHeader = (await cookies()).toString();
+  if (cookieHeader) requestHeaders.set("cookie", cookieHeader);
+  else requestHeaders.delete("cookie");
+  const session = await auth.api.getSession({ headers: requestHeaders });
   if (!session) return null;
   const user = await db.user.findUnique({
     where: { id: session.user.id },

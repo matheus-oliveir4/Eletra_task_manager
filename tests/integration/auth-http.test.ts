@@ -5,7 +5,11 @@ import { db } from "@/server/db";
 import { createOrganization, createUser } from "./helpers/fixtures";
 
 const headersMock = vi.hoisted(() => ({ current: new Headers() }));
-vi.mock("next/headers", () => ({ headers: async () => headersMock.current }));
+const cookiesMock = vi.hoisted(() => ({ current: "" }));
+vi.mock("next/headers", () => ({
+  headers: async () => headersMock.current,
+  cookies: async () => ({ toString: () => cookiesMock.current }),
+}));
 
 const ORIGIN = "http://localhost:3100";
 
@@ -56,6 +60,39 @@ describe("superfície HTTP do Better Auth", () => {
 describe("getCurrentUser", () => {
   beforeEach(() => {
     headersMock.current = new Headers();
+    cookiesMock.current = "";
+  });
+
+  it("usa o cookie de cookies() mesmo quando headers() traz outro (cookie trocado na mesma resposta)", async () => {
+    const { getCurrentUser } = await import("@/server/auth/session");
+    const org = await createOrganization();
+    const user = await createUser({
+      organizationId: org.id,
+      role: "MEMBER",
+      matricula: "CK123",
+      password: "senha-forte-123",
+    });
+    const response = await auth.api.signInUsername({
+      body: { username: "CK123", password: "senha-forte-123" },
+      asResponse: true,
+    });
+    cookiesMock.current = response.headers
+      .getSetCookie()
+      .map((value) => value.split(";")[0])
+      .join("; ");
+    headersMock.current = new Headers({
+      cookie: "better-auth.session_token=antigo",
+    });
+    expect((await getCurrentUser())?.id).toBe(user.id);
+  });
+
+  it("cookies() vazio não envia cabeçalho cookie e não há sessão", async () => {
+    const { getCurrentUser } = await import("@/server/auth/session");
+    headersMock.current = new Headers({
+      cookie: "better-auth.session_token=x",
+    });
+    cookiesMock.current = "";
+    expect(await getCurrentUser()).toBeNull();
   });
 
   it("devolve o usuário ativo e null depois que ele é desativado, mesmo com sessão válida", async () => {
@@ -75,7 +112,7 @@ describe("getCurrentUser", () => {
       .getSetCookie()
       .map((value) => value.split(";")[0])
       .join("; ");
-    headersMock.current = new Headers({ cookie });
+    cookiesMock.current = cookie;
 
     expect((await getCurrentUser())?.id).toBe(user.id);
 

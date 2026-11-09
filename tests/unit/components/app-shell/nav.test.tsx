@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MobileNav } from "@/components/app-shell/mobile-nav";
 import { navItemsFor } from "@/components/app-shell/nav-items";
 import { SidebarNav } from "@/components/app-shell/sidebar-nav";
@@ -14,8 +14,16 @@ vi.mock("next/image", () => ({
 let pathname = "/inicio";
 vi.mock("next/navigation", () => ({ usePathname: () => pathname }));
 
+// O jsdom não implementa navegação; cancelamos o clique padrão dos links só nestes testes.
+const cancelNavigation = (event: MouseEvent) => event.preventDefault();
+
 beforeEach(() => {
   pathname = "/inicio";
+  document.addEventListener("click", cancelNavigation);
+});
+
+afterEach(() => {
+  document.removeEventListener("click", cancelNavigation);
 });
 
 describe("navItemsFor", () => {
@@ -79,7 +87,7 @@ describe("MobileNav", () => {
     ).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Abrir menu" }));
     expect(
-      await screen.findByRole("dialog", { name: /Eletra Task Manager/ }),
+      await screen.findByRole("dialog", { name: "Eletra Task Manager" }),
     ).toBeInTheDocument();
     expect(
       screen.getByRole("navigation", { name: "Principal" }),

@@ -28,6 +28,7 @@ import {
 } from "@/server/auth/actions";
 import { issueAccessLink } from "@/server/users/access-links";
 import { toErrorState } from "@/server/action-utils";
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createOrganization, createUser } from "./helpers/fixtures";
 
@@ -209,6 +210,32 @@ describe("updateProfileAction", () => {
     expect(
       (await db.user.findUniqueOrThrow({ where: { id: user.id } })).name,
     ).toBe("Nome Novo");
+  });
+});
+
+describe("updateProfileAction: conflito de versão", () => {
+  it("revalida /perfil, mantém o nome digitado e orienta a recarregar", async () => {
+    await loginAs("MEMBER");
+    vi.mocked(revalidatePath).mockClear();
+    const state = await updateProfileAction(
+      IDLE,
+      form({ version: "99", name: "Nome Digitado" }),
+    );
+    expect(state).toMatchObject({
+      status: "error",
+      values: { name: "Nome Digitado" },
+    });
+    expect(state.status === "error" && state.message).toMatch(
+      /Recarregue a página ou salve de novo\.$/,
+    );
+    expect(revalidatePath).toHaveBeenCalledWith("/perfil");
+  });
+
+  it("erro de validação não revalida", async () => {
+    await loginAs("MEMBER");
+    vi.mocked(revalidatePath).mockClear();
+    await updateProfileAction(IDLE, form({ version: "1", name: "" }));
+    expect(revalidatePath).not.toHaveBeenCalled();
   });
 });
 

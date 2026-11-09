@@ -144,6 +144,61 @@ describe("ChangePasswordForm", () => {
     await vi.waitFor(() => expect(field).toHaveFocus());
   });
 
+  it("os campos de senha ficam vazios depois do erro", async () => {
+    changeOwnPasswordAction.mockResolvedValue({
+      status: "error",
+      message: "Revise os campos destacados.",
+      fieldErrors: { currentPassword: ["Senha atual incorreta."] },
+    });
+    render(<ChangePasswordForm />);
+    await fill();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Alterar senha" }),
+    );
+    await screen.findByText("Senha atual incorreta.");
+    for (const label of ["Senha atual", "Nova senha", "Confirme a nova senha"])
+      expect(screen.getByLabelText(label)).toHaveValue("");
+  });
+
+  it("os campos de senha ficam vazios depois do sucesso", async () => {
+    changeOwnPasswordAction.mockResolvedValue({
+      status: "success",
+      message: "Senha alterada. Suas outras sessões foram encerradas.",
+    });
+    render(<ChangePasswordForm />);
+    await fill();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Alterar senha" }),
+    );
+    await screen.findByRole("status");
+    for (const label of ["Senha atual", "Nova senha", "Confirme a nova senha"])
+      expect(screen.getByLabelText(label)).toHaveValue("");
+  });
+
+  it("inclui o campo de usuário oculto para gerenciadores de senha, sem enviá-lo à action", async () => {
+    changeOwnPasswordAction.mockResolvedValue({ status: "idle" });
+    const { container } = render(<ChangePasswordForm username="EL001" />);
+    const username = container.querySelector<HTMLInputElement>(
+      'input[autocomplete="username"]',
+    );
+    expect(username).toHaveValue("EL001");
+    expect(username).toHaveAttribute("readonly");
+    expect(username).toHaveAttribute("aria-hidden", "true");
+    await fill();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Alterar senha" }),
+    );
+    const keys = [...changeOwnPasswordAction.mock.calls[0][1].keys()];
+    expect(keys).not.toContain("username");
+  });
+
+  it("sem matrícula não renderiza o campo de usuário", () => {
+    const { container } = render(<ChangePasswordForm username={null} />);
+    expect(
+      container.querySelector('input[autocomplete="username"]'),
+    ).toBeNull();
+  });
+
   it("erro geral foca a mensagem", async () => {
     changeOwnPasswordAction.mockResolvedValue({
       status: "error",

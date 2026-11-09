@@ -67,7 +67,8 @@ export function UserMenu({
           </Link>
         </DropdownMenuItem>
         <form action={signOutAction}>
-          <DropdownMenuItem asChild>
+          {/* preventDefault no onSelect evita que o menu desmonte o form antes do envio. */}
+          <DropdownMenuItem asChild onSelect={(e) => e.preventDefault()}>
             <button type="submit" className="w-full">
               <LogOut className="size-4" aria-hidden /> Sair
             </button>

@@ -30,8 +30,9 @@ export function ProfileForm({
     >
       <FormMessage state={state} />
       <input type="hidden" name="version" value={version} />
-      {/* O React 19 limpa campos não controlados após cada action: o valor digitado
-          volta por defaultValue e a key remonta o campo quando ele muda. */}
+      {/* O React 19 limpa campos não controlados após cada action. O valor digitado volta
+          por defaultValue; a key é uma garantia extra: remonta o campo quando o valor
+          devolvido pelo servidor (ou o nome salvo) muda, evitando valor desatualizado. */}
       <Field
         key={typedName ?? `salvo:${name}:${version}`}
         label="Nome"

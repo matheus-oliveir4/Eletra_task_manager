@@ -9,7 +9,8 @@ import { IDLE_STATE } from "@/lib/form-state";
 import { PASSWORD_MIN } from "@/lib/validation/users";
 import { changeOwnPasswordAction } from "@/server/auth/actions";
 
-export function ChangePasswordForm() {
+/** `username` (matrícula) alimenta um campo oculto só para gerenciadores de senha; não vai à action. */
+export function ChangePasswordForm({ username }: { username?: string | null }) {
   const [state, formAction] = useActionState(
     changeOwnPasswordAction,
     IDLE_STATE,
@@ -26,6 +27,17 @@ export function ChangePasswordForm() {
       noValidate
     >
       <FormMessage state={state} />
+      {username ? (
+        <input
+          type="text"
+          autoComplete="username"
+          value={username}
+          readOnly
+          tabIndex={-1}
+          aria-hidden="true"
+          className="sr-only"
+        />
+      ) : null}
       <Field
         label="Senha atual"
         name="currentPassword"

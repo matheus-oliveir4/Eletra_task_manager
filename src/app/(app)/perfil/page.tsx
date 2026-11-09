@@ -54,7 +54,7 @@ export default async function ProfilePage() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <ChangePasswordForm />
+          <ChangePasswordForm username={user.displayUsername} />
         </CardContent>
       </Card>
     </div>

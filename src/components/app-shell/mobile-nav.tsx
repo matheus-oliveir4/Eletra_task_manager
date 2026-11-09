@@ -31,7 +31,7 @@ export function MobileNav({ canManageUsers }: { canManageUsers: boolean }) {
       <SheetContent side="left" className="bg-sidebar w-72">
         <SheetHeader>
           <SheetTitle className="font-display flex items-center gap-2">
-            <LogoMark className="h-7 w-auto" /> Eletra Task Manager
+            <LogoMark className="h-7 w-auto" alt="" /> Eletra Task Manager
           </SheetTitle>
           <SheetDescription className="sr-only">
             Navegação principal

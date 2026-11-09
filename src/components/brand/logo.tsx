@@ -19,6 +19,13 @@ export function Logo({
   );
 }
 
-export function LogoMark({ className }: { className?: string }) {
-  return <Image src={mark} alt="Eletra" className={className} />;
+/** `alt=""` marca o símbolo como decorativo quando o nome da marca já está no texto ao lado. */
+export function LogoMark({
+  className,
+  alt = "Eletra",
+}: {
+  className?: string;
+  alt?: string;
+}) {
+  return <Image src={mark} alt={alt} className={className} />;
 }

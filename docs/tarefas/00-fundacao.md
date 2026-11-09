@@ -23,7 +23,7 @@
 | 12. Design system | Concluída, revisada e publicada (281 testes) | `22e7509`, `2c774e3`, `0247191` |
 | 13. Formulários e telas de autenticação | Concluída, revisada e publicada (310 testes) | `94f6b88`, `7bc093f`, `4cc0c47` |
 | 14. Área logada, Início e Meu perfil | Concluída, revisada e publicada (360 testes) | `ab94d3d`, `0ed25ac`, `b9ac838`, `6f866a0`, `1edb96d` |
-| 15. Administração > Usuários | Concluída, revisada e publicada (388 testes) | `d276d0c`, `13cc45f`, `9b98bd4` |
+| 15. Administração > Usuários | Concluída, revisada, publicada e com conferência visual aprovada (388 testes) | `d276d0c`, `13cc45f`, `9b98bd4` |
 | 16 e 17 | Não iniciadas | — |
 
 ## Como retomar (fluxo de trabalho)
@@ -41,9 +41,9 @@
   `grep -n "### Tarefa 16" docs/superpowers/plans/2026-11-07-fundacao.md`). Não iniciar sem novo pedido da
   pessoa responsável. O implementador não usa nem altera a conta do master no `eletra_dev`; a conferência
   logada das telas continua com a pessoa responsável.
-- A Tarefa 15 foi conferida localmente com `npm run dev` + `curl` sem sessão (`307` para `/login`). A revisão
-  visual logada em desktop, celular e temas claro/escuro permanece pendente. Não promover `homologacao` para
-  `main` antes da homologação configurada e validada e da aprovação da pessoa responsável.
+- A Tarefa 15 foi conferida localmente com `npm run dev` + `curl` sem sessão (`307` para `/login`). A pessoa
+  responsável aprovou a conferência visual da Tarefa 15 em 2026-11-08. Não promover `homologacao` para `main`
+  antes da homologação configurada e validada e da aprovação da pessoa responsável para a promoção.
 - Para retomar em outra sessão: no Claude Code, `/retomar`; no Codex ou em outra ferramenta, peça para seguir
   `docs/agentes/retomar.md`.
 - Lições das revisões a repassar aos implementadores: toda action exportada chama `requireUser` (fora do
@@ -133,9 +133,6 @@ Migrations aplicadas em `eletra_dev`: `20261107185012_init`, `20261107185408_res
 - Tarefa 16 (E2E): trocar a senha em `/perfil`, continuar na página vendo "Senha alterada…" e entrar com a
   senha nova; "Sair" pelo menu (clique e teclado); páginas de erro em português.
 - Conferência visual logada da Tarefa 14 pela pessoa responsável (menu, celular, temas, perfil, troca de senha).
-- Conferência visual logada da Tarefa 15 pela pessoa responsável: desktop e celular (390 px), temas claro e
-  escuro, cadastro/convite e cópia do link, edição e conflito, gerar/revogar link, desativar/reativar e
-  restrições de papel e menu para master e adm.
 - Risco aceito: o caminho com o token aparece nos logs de acesso da Vercel (token de uso único, com validade,
   só o hash no banco).
 - Trocar a senha local do usuário `postgres` (ficou registrada na conversa).

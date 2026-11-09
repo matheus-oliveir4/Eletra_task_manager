@@ -119,6 +119,8 @@ test("desativação encerra a sessão imediatamente e impede novo login", async 
   browser,
 }, testInfo) => {
   const member = user("005", "Eva Integrante", testInfo.retry);
+  const sameName = user("009", member.name, testInfo.retry);
+  await createViaMaster(browser, sameName, "MEMBER");
   const link = await createViaMaster(browser, member, "MEMBER");
   const memberContext = await browser.newContext();
   const masterContext = await browser.newContext({
@@ -129,8 +131,13 @@ test("desativação encerra a sessão imediatamente e impede novo login", async 
     await setPasswordViaLink(memberPage, link, member.password);
     const masterPage = await masterContext.newPage();
     await masterPage.goto("/admin/usuarios");
-    await masterPage
-      .locator("table")
+    const rowFor = (matricula: string) =>
+      masterPage.locator("table tbody tr").filter({
+        has: masterPage.getByRole("cell", { name: matricula, exact: true }),
+      });
+    await expect(rowFor(member.matricula)).toHaveCount(1);
+    await expect(rowFor(sameName.matricula)).toHaveCount(1);
+    await rowFor(member.matricula)
       .getByRole("button", { name: `Ações para ${member.name}` })
       .click();
     await masterPage.getByRole("menuitem", { name: "Desativar" }).click();
@@ -139,6 +146,13 @@ test("desativação encerra a sessão imediatamente e impede novo login", async 
       .getByRole("button", { name: "Desativar" })
       .click();
     await expect(masterPage.getByText("Usuário desativado")).toBeVisible();
+    await masterPage.reload();
+    await expect(
+      rowFor(member.matricula).getByText("Desativado", { exact: true }),
+    ).toBeVisible();
+    await expect(
+      rowFor(sameName.matricula).getByText("Pendente", { exact: true }),
+    ).toBeVisible();
     await memberPage.reload();
     await expect(memberPage).toHaveURL(/\/login$/);
     await memberPage.getByLabel("Matrícula").fill(member.matricula);

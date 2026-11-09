@@ -23,7 +23,8 @@
 | 12. Design system | Concluída, revisada e publicada (281 testes) | `22e7509`, `2c774e3`, `0247191` |
 | 13. Formulários e telas de autenticação | Concluída, revisada e publicada (310 testes) | `94f6b88`, `7bc093f`, `4cc0c47` |
 | 14. Área logada, Início e Meu perfil | Concluída, revisada e publicada (360 testes) | `ab94d3d`, `0ed25ac`, `b9ac838`, `6f866a0`, `1edb96d` |
-| 15 a 17 | Não iniciadas | — |
+| 15. Administração > Usuários | Concluída, revisada e publicada (388 testes) | `d276d0c`, `13cc45f`, `9b98bd4` |
+| 16 e 17 | Não iniciadas | — |
 
 ## Como retomar (fluxo de trabalho)
 
@@ -33,15 +34,16 @@
 - Todo implementador: TDD (vermelho antes do verde), `npm run format` antes do commit, verificação
   `npm test`, `lint`, `typecheck`, `build`, `format:check`; nunca ler/exibir `.env.local`; não faz push.
 - O controlador (sessão principal) publica após aprovação:
-  `git -c credential.helper= -c credential.helper='!"/c/Program Files/GitHub CLI/gh.exe" auth git-credential' push origin homologacao`.
+  `git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push origin homologacao`
+  (PowerShell, com sessão `gh auth status` válida).
 - Ao mudar comportamento já descrito no plano, o implementador sincroniza o bloco de código do plano.
-- Próximo passo: Tarefa 15 (Administração > Usuários; plano em
-  `grep -n "### Tarefa 15" docs/superpowers/plans/2026-11-07-fundacao.md`). O implementador carrega a skill
-  `frontend-design:frontend-design`. Tarefas 15 e 16 são de interface: além dos testes, abrir a tela no
-  navegador (desktop e celular, temas claro e escuro) antes de concluir; até o Playwright existir (Tarefa 16),
-  a conferência mínima é `npm run dev` + `curl` em outra porta. O implementador não usa nem altera a conta do
-  master no `eletra_dev` (a pessoa responsável já a ativou); a conferência logada é feita por ela.
-- Não promover `homologacao` para `main` antes da Tarefa 15: o menu já mostra "Usuários" (`/admin/usuarios`).
+- Próximo passo: Tarefa 16 (testes E2E e acessibilidade; plano em
+  `grep -n "### Tarefa 16" docs/superpowers/plans/2026-11-07-fundacao.md`). Não iniciar sem novo pedido da
+  pessoa responsável. O implementador não usa nem altera a conta do master no `eletra_dev`; a conferência
+  logada das telas continua com a pessoa responsável.
+- A Tarefa 15 foi conferida localmente com `npm run dev` + `curl` sem sessão (`307` para `/login`). A revisão
+  visual logada em desktop, celular e temas claro/escuro permanece pendente. Não promover `homologacao` para
+  `main` antes da homologação configurada e validada e da aprovação da pessoa responsável.
 - Para retomar em outra sessão: no Claude Code, `/retomar`; no Codex ou em outra ferramenta, peça para seguir
   `docs/agentes/retomar.md`.
 - Lições das revisões a repassar aos implementadores: toda action exportada chama `requireUser` (fora do
@@ -65,6 +67,13 @@
   versão chama `revalidatePath` para atualizar a versão oculta; itens de menu que enviam form usam
   `onSelect={(e) => e.preventDefault()}`; testes de form que digitam e reenviam esperam a chamada da action e o
   foco antes de conferir o valor (evita corrida sob carga).
+- Administração de usuários (lições da Tarefa 15): valide os filtros de URL com Zod, inclusive arrays de
+  parâmetros repetidos, e limite o tamanho da busca; formulários e ações de linha precisam de testes de
+  contrato, erro de rede, estado pendente e nova tentativa. Diálogos controlados sem `DialogTrigger` devem
+  restaurar o foco ao botão que abriu o menu; formulários em diálogo precisam de altura máxima em `dvh` e
+  rolagem. `router.refresh()` preserva o estado do Client Component: após conflito, remonte o formulário
+  quando a versão recebida do servidor mudar para exibir os dados atuais. A skill `frontend-design:frontend-design`
+  citada no plano não está instalada neste ambiente; nenhum pacote ou skill foi instalado na Tarefa 15.
 - Páginas com token na URL usam `Referrer-Policy: strict-origin` (cabeçalho no `next.config.ts` + metadata).
   Não usar `no-referrer`: o POST nativo sem JS sairia com `Origin: null` e o Next rejeita a Server Action.
 - Na Tarefa 13 em diante: gerar de novo o link do master com `npm run db:seed` e entregá-lo à pessoa
@@ -124,6 +133,9 @@ Migrations aplicadas em `eletra_dev`: `20261107185012_init`, `20261107185408_res
 - Tarefa 16 (E2E): trocar a senha em `/perfil`, continuar na página vendo "Senha alterada…" e entrar com a
   senha nova; "Sair" pelo menu (clique e teclado); páginas de erro em português.
 - Conferência visual logada da Tarefa 14 pela pessoa responsável (menu, celular, temas, perfil, troca de senha).
+- Conferência visual logada da Tarefa 15 pela pessoa responsável: desktop e celular (390 px), temas claro e
+  escuro, cadastro/convite e cópia do link, edição e conflito, gerar/revogar link, desativar/reativar e
+  restrições de papel e menu para master e adm.
 - Risco aceito: o caminho com o token aparece nos logs de acesso da Vercel (token de uso único, com validade,
   só o hash no banco).
 - Trocar a senha local do usuário `postgres` (ficou registrada na conversa).

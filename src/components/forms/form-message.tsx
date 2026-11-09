@@ -10,7 +10,7 @@ export function FormMessage({ state }: { state: FormState<unknown> }) {
         role="alert"
         tabIndex={-1}
         data-form-message
-        className="outline-none"
+        className="focus-visible:ring-destructive/30 outline-none focus-visible:ring-3"
       >
         <CircleAlert aria-hidden />
         <AlertDescription>{state.message}</AlertDescription>

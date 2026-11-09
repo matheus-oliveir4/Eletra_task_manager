@@ -2,12 +2,12 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   agentRules: false,
-  // Impede que o token das páginas de convite/redefinição vaze pelo cabeçalho Referer.
+  // Referer só com a origem (strict-origin): o token não vaza e o POST nativo sem JS mantém Origin válida.
   async headers() {
-    const noReferrer = [{ key: "Referrer-Policy", value: "no-referrer" }];
+    const referrerPolicy = [{ key: "Referrer-Policy", value: "strict-origin" }];
     return [
-      { source: "/convite/:path*", headers: noReferrer },
-      { source: "/redefinir-senha/:path*", headers: noReferrer },
+      { source: "/convite/:path*", headers: referrerPolicy },
+      { source: "/redefinir-senha/:path*", headers: referrerPolicy },
     ];
   },
   turbopack: {

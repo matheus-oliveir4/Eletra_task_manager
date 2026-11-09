@@ -1,6 +1,6 @@
 import type { ComponentProps } from "react";
 import { cn } from "cn";
-import { controlClassName } from "@/components/forms/control-styles";
+import { controlClassName } from "@/components/ui/control-styles";
 import { Label } from "@/components/ui/label";
 
 type SelectFieldProps = ComponentProps<"select"> & {

@@ -1,6 +1,6 @@
 import * as React from "react";
 import { cn } from "cn";
-import { controlClassName } from "@/components/forms/control-styles";
+import { controlClassName } from "@/components/ui/control-styles";
 
 function Input({ className, type, ...props }: React.ComponentProps<"input">) {
   return (

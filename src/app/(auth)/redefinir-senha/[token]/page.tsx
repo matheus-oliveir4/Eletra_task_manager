@@ -3,7 +3,7 @@ import { AccessLinkPage } from "@/components/auth/access-link-page";
 
 export const metadata: Metadata = {
   title: "Redefinir senha",
-  referrer: "no-referrer",
+  referrer: "strict-origin",
 };
 export const dynamic = "force-dynamic";
 

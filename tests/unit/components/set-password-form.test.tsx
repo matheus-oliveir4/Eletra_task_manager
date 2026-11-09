@@ -70,4 +70,21 @@ describe("SetPasswordForm", () => {
     expect(alert).toHaveTextContent("Link expirado.");
     await vi.waitFor(() => expect(alert).toHaveFocus());
   });
+
+  it("falha repetida foca a mensagem de novo", async () => {
+    const action = async (): Promise<FormState> => ({
+      status: "error",
+      message: "Link expirado.",
+    });
+    render(<SetPasswordForm action={action} submitLabel="Definir senha" />);
+    const submit = screen.getByRole("button", { name: "Definir senha" });
+    await userEvent.click(submit);
+    const alert = await screen.findByRole("alert");
+    await vi.waitFor(() => expect(alert).toHaveFocus());
+
+    alert.blur();
+    expect(alert).not.toHaveFocus();
+    await userEvent.click(submit);
+    await vi.waitFor(() => expect(screen.getByRole("alert")).toHaveFocus());
+  });
 });

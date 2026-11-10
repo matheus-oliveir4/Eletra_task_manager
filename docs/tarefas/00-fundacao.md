@@ -211,6 +211,8 @@ Achados, com a ação correspondente (aplicar na Tarefa 01, Etapa 0):
 Lição para os próximos briefings: todo comando do loop oficial deve funcionar em checkout limpo, sem
 depender de arquivos gerados ou ignorados pelo Git; o CI usa os mesmos comandos do `AGENTS.md`, sem passos extras.
 
+- Tarefa 01, Etapa 0 — revisão única `gpt-6-astra`: conformidade e qualidade aprovadas; uma observação menor foi corrigida no commit `043cd04` e a nova revisão foi aprovada sem pendências.
+
 ## Pendências fora da Fundação
 
 - Apagar o repositório antigo `matheus-oliveir4/eletra-task-manager` (a autorização `delete_repo` expirou).

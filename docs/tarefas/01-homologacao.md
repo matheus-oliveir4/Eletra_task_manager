@@ -158,3 +158,5 @@ se repetir.
 
 - 2026-11-09: briefing criado após a auditoria da Tarefa 17. Nenhuma etapa iniciada. Execução combinada para
   2026-11-10, começando pela Etapa 0; a pergunta das "Entradas da pessoa" é feita no início da Etapa 1.
+- 2026-11-10: Etapa 0 concluída em `homologacao` (`c151110`, `4983102`, `043cd04`, `567fea3`). Sem `next-env.d.ts`, `npm run typecheck` recriou o arquivo e saiu com código 0. Loop local: lint, typecheck, Vitest (389/389), build e format:check verdes. Revisão única `gpt-6-astra`: conformidade e qualidade aprovadas após uma correção documental. `git log -1 --format=%B` preservou os acentos; nenhuma reescrita de histórico ou mudança em `src/` ou `prisma/`.
+- CI [42920622925](https://github.com/matheus-oliveir4/Eletra_task_manager/actions/runs/42920622925) da branch `homologacao`, commit `567fea3`, concluído com sucesso. O E2E registrou uma tentativa intermitente no caso de senha incorreta e passou no retry; investigar se reaparecer. Próximo passo: pedir as dez entradas da pessoa e só então iniciar a Etapa 1 em outra sessão.

@@ -70,6 +70,9 @@ O comando oficial `npm run typecheck` passa localmente e falha em checkout limpo
 - Verificação: apague temporariamente o `next-env.d.ts`, rode `npm run typecheck` (código 0) e confira
   que ele foi recriado. Depois rode o loop completo e confirme o CI verde após o push.
 - Commit `chore:` próprio. Revisão única.
+- Na mesma etapa, os demais achados da auditoria (`docs/tarefas/00-fundacao.md`, "Auditoria da Tarefa 17"):
+  A2 compactar a seção da Tarefa 17 daquele documento (commit `docs:` separado); A3 conferir que as
+  mensagens de commit saem com acentos; A4 registrar em uma linha o modelo e o veredito de cada revisão.
 
 ### Etapa 1 — Preparação (sem infraestrutura)
 
@@ -153,4 +156,5 @@ se repetir.
 
 ## Estado
 
-- 2026-11-09: briefing criado após a auditoria da Tarefa 17. Nenhuma etapa iniciada.
+- 2026-11-09: briefing criado após a auditoria da Tarefa 17. Nenhuma etapa iniciada. Execução combinada para
+  2026-11-10, começando pela Etapa 0; a pergunta das "Entradas da pessoa" é feita no início da Etapa 1.

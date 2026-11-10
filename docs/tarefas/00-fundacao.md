@@ -38,10 +38,10 @@
   `git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push origin homologacao`
   (PowerShell, com sessão `gh auth status` válida).
 - Ao mudar comportamento já descrito no plano, o implementador sincroniza o bloco de código do plano.
-- Próximo passo: Fundação concluída, com CI verde em `homologacao`. Os próximos passos dependem da pessoa:
-  configurar e validar homologação e aprovar a promoção para `main`. Nenhum PR para `main` foi aberto
-  nesta tarefa. A conta do master no `eletra_dev`
-  permanece reservada à pessoa responsável.
+- Próximo passo: Fundação concluída, com CI verde em `homologacao`. A próxima tarefa é a **Tarefa 01 —
+  Homologação**, com briefing e estado em `docs/tarefas/01-homologacao.md` (começa pela Etapa 0, herdada da
+  auditoria abaixo). Nenhum PR para `main` foi aberto. A conta do master no `eletra_dev` permanece reservada
+  à pessoa responsável.
 - A Tarefa 15 foi conferida localmente com `npm run dev` + `curl` sem sessão (`307` para `/login`). A pessoa
   responsável aprovou a conferência visual da Tarefa 15 em 2026-11-08. Não promover `homologacao` para `main`
   antes da homologação configurada e validada e da aprovação da pessoa responsável para a promoção.
@@ -196,6 +196,25 @@ Migrations aplicadas em `eletra_dev`: `20261107185012_init`, `20261107185408_res
 | F-07 | Mutações e links geram auditoria; campos sensíveis são recusados. Exceção conhecida da troca de senha registrada em Decisões. | `tests/integration/audit.test.ts`, `tests/integration/users-mutations.test.ts`, `tests/integration/access-links.test.ts` e `tests/integration/auth.test.ts`. |
 | F-08 | Axe sem violações sérias/críticas nos dois temas; rotas conferidas no viewport mobile sem rolagem horizontal. Nova asserção de tema detectou o controle negativo. | `e2e/a11y.spec.ts` verifica a classe no `<html>` antes do axe em login/início/perfil/usuários; `e2e/responsive.spec.ts` cobre mobile; 25 E2E verdes na Tarefa 17. |
 | F-09 | Loop completo local e CI remoto verdes na Tarefa 17 (389 Vitest, 25 E2E, lint, formatação, tipos e build). | `npm run lint`, `npm run format:check`, `npx next typegen`, `npm run typecheck`, `npm test`, `npm run build`, `npm run test:e2e`; [CI 42724967973](https://github.com/matheus-oliveir4/Eletra_task_manager/actions/runs/42724967973), commit `9f9eb8c`. |
+
+## Auditoria da Tarefa 17 (Claude Code, 2026-11-09)
+
+Execução feita no Codex e auditada contra `docs/tarefas/tarefa-17-briefing.md`. Resultado: **aprovada**. Os
+sete critérios de aceite foram atendidos; o CI ficou verde nos runs `42724967973` e `42725842231`. As afirmações
+novas da spec foram conferidas no código (portas do Compose, `partialIndexes`, arquivos da logo, caixa da
+matrícula). Nenhum arquivo de `src/` ou `prisma/` foi alterado e nenhum segredo foi versionado.
+
+Achados, com a ação correspondente (aplicar na Tarefa 01, Etapa 0):
+
+| # | Achado | Ação |
+|---|---|---|
+| A1 | `npm run typecheck` depende do `next-env.d.ts` gerado: passa na máquina local e falha em checkout limpo. O CI contorna com um passo extra; o loop local não detecta a falha. | `typecheck` passa a ser `next typegen && tsc --noEmit`; retirar o passo extra do CI, do README e do plano. |
+| A2 | Este documento passou de 35 KB; a seção da Tarefa 17 repete a mesma verificação várias vezes, contra a economia de contexto (toda retomada o lê). | Compactar a seção da Tarefa 17 sem perder evidências (runs, commits, F-01 a F-09) nem lições. |
+| A3 | Mensagens de commit do Codex sem acento ("conclusao", "evidencias"), fora do padrão do histórico. | Conferir a codificação UTF-8 do terminal do Codex no Windows; não reescrever o histórico. |
+| A4 | A revisão independente consta só como relato; o repositório não guarda rastro verificável dela. | Registrar no estado o modelo do revisor e o resumo do veredito (aprovado / apontamentos) em uma linha. |
+
+Lição para os próximos briefings: todo comando do loop oficial deve funcionar em checkout limpo, sem
+depender de arquivos gerados ou ignorados pelo Git; o CI usa os mesmos comandos do `AGENTS.md`, sem passos extras.
 
 ## Pendências fora da Fundação
 

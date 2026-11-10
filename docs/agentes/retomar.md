@@ -8,7 +8,7 @@ Siga na ordem, sem pular etapas. O `AGENTS.md` prevalece sobre este roteiro.
 ## 1. Contexto
 
 1. Leia `AGENTS.md` inteiro.
-2. Leia o documento da tarefa longa em andamento em `docs/tarefas/` (hoje `docs/tarefas/00-fundacao.md`):
+2. Leia o documento da tarefa longa em andamento em `docs/tarefas/` (hoje `docs/tarefas/01-homologacao.md`; o histórico e as lições da Fundação ficam em `docs/tarefas/00-fundacao.md`):
    tabela de tarefas, "Como retomar" (próximo passo, comando de push, lições das revisões), decisões e
    pendências.
 3. Confirme o estado real, sem presumir que nada mudou:
@@ -17,7 +17,8 @@ Siga na ordem, sem pular etapas. O `AGENTS.md` prevalece sobre este roteiro.
    - árvore limpa: `git pull --ff-only origin homologacao` (com o helper de credencial do documento, se preciso);
    - alterações locais: não as descarte; mostre-as à pessoa e pergunte.
 4. Localize a próxima tarefa com `grep -n "### Tarefa" docs/superpowers/plans/*.md` e anote o intervalo de
-   linhas da seção dela (do título até o título da tarefa seguinte). Leia só essa seção.
+   linhas da seção dela (do título até o título da tarefa seguinte). Leia só essa seção. Se a tarefa tiver
+   briefing próprio em `docs/tarefas/` (com Etapas e Critérios de aceite), ele é o contrato e substitui o plano.
 5. Confira no código que as dependências citadas na seção existem (arquivos, funções, assinaturas). Anote
    ajustes obrigatórios que o plano não traz: regras do `AGENTS.md` que ele omite (validação Zod, testes de
    contrato, `<h1>`, estados de erro etc.) e lições das revisões que se aplicam.

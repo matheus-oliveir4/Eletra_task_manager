@@ -1,0 +1,156 @@
+# Tarefa 01 — Homologação (Vercel + PostgreSQL na VPS)
+
+Briefing e documento de estado desta tarefa. Leia antes `AGENTS.md` (Parte 2: "Branches e homologação",
+"Banco de dados PostgreSQL na VPS", "Segredos e configuração", "Acesso à VPS") e o "Como retomar" de
+`docs/tarefas/00-fundacao.md`. Não há seção no plano da Fundação: **este arquivo é o contrato**.
+
+## Objetivo
+
+Colocar a Fundação no ar no ambiente de homologação: deploy Preview da branch `homologacao` na Vercel,
+conectado a um banco de homologação na VPS por um pooler com SSL, com migrations aplicadas, master de
+homologação ativo e os fluxos principais validados na URL estável da branch. Produção fica fora.
+
+## Divisão de responsabilidades
+
+A maior parte da infraestrutura é configurada **pela pessoa responsável**. O agente não altera VPS,
+firewall nem variáveis da Vercel (`AGENTS.md`); ele prepara, confere e valida.
+
+| Quem | O quê |
+|---|---|
+| Pessoa | PostgreSQL e pooler na VPS, TLS, firewall, usuários do banco, projeto e variáveis na Vercel, alias SSH local, autorização do MCP da Vercel (`/mcp`) |
+| Agente | Etapa 0, `docs/infra.md`, checklist para a pessoa, conferências, backup, `migrate deploy`, seed de homologação, validação na URL e registro das evidências |
+
+## Entradas da pessoa (pedir numa única pergunta, antes da Etapa 1)
+
+Campos `< >` do `AGENTS.md` que esta tarefa preenche (só nomes, nunca senhas ou URLs de conexão):
+
+1. `<url-preview-homologacao>`: URL estável da branch na Vercel (ou domínio próprio).
+2. `<nome_db_hml>` e `<nome_db_prod>`.
+3. `<usuario_leitura_hml>` e `<usuario_escrita_hml>`.
+4. `<alias-ssh-hml>`.
+5. `<caminho-doc-infra>`: proposta `docs/infra.md`.
+
+Estado da infraestrutura (perguntar, não presumir):
+
+6. A VPS já tem PostgreSQL? Qual versão? Qual pooler (PgBouncer?) e em qual modo (`transaction`)?
+7. O pooler terá certificado TLS válido para um hostname (ex.: Let's Encrypt) ou autoassinado? (ver Riscos)
+8. O projeto da Vercel já existe e está ligado ao repositório? Qual plano (IPs fixos de saída)?
+   A proteção de deployment (Vercel Authentication) fica ligada no Preview?
+9. Região das funções na Vercel (o padrão costuma ficar nos EUA; a VPS fica onde?).
+10. Matrícula e nome do master de homologação (variáveis `SEED_*` usadas só na execução local do seed).
+
+Depois das respostas, substitua os campos no `AGENTS.md` e inclua essa mudança no commit da etapa.
+
+## Requisitos
+
+- R1. A branch `homologacao` gera deploy Preview `Ready` com o commit esperado.
+- R2. As variáveis do Preview apontam **só** para o banco de homologação, de preferência limitadas à branch
+  `homologacao`: `DATABASE_URL` (pooler, SSL), `DIRECT_URL` (exigida também pelo `prisma generate` do
+  build), `BETTER_AUTH_SECRET` (diferente do local), `BETTER_AUTH_URL` (a URL estável com `https://`),
+  `ORG_NAME`, `ORG_TIMEZONE` e, se quiser, `DATABASE_POOL_MAX`. `AUTH_RATE_LIMIT_DISABLED` **não** pode existir.
+- R3. Migrations aplicadas em `<nome_db_hml>` com `npx prisma migrate deploy`, pelo túnel SSH, após
+  `SELECT current_database(), current_user;` e backup `pg_dump`.
+- R4. Seed executado uma vez em homologação. O link do master vai direto para a pessoa e não aparece em
+  logs, commits nem no documento.
+- R5. Validação na URL estável: login, ativação do master pelo link, Início, Perfil, Administração >
+  Usuários, convite de um usuário de teste, saída. Capturas em desktop e celular, nos dois temas.
+- R6. `docs/infra.md` descreve a topologia (Vercel → pooler com TLS → PostgreSQL), nomes de bancos e
+  usuários, alias SSH, procedimento de túnel, backup e migration, **sem host, IP, senha ou chave**.
+
+## Etapas
+
+### Etapa 0 — Ajuste herdado da auditoria da Tarefa 17 (pode começar já)
+
+O comando oficial `npm run typecheck` passa localmente e falha em checkout limpo, porque depende do
+`next-env.d.ts` gerado. O CI contorna com um passo extra, e o loop local não detectaria a mesma falha.
+
+- `package.json`: `"typecheck": "next typegen && tsc --noEmit"`.
+- Retire o passo `npx next typegen` do `ci.yml` e a instrução equivalente do README (linha da tabela e
+  parágrafo "Em um checkout limpo..."). Sincronize o bloco YAML da Tarefa 17 no plano.
+- Verificação: apague temporariamente o `next-env.d.ts`, rode `npm run typecheck` (código 0) e confira
+  que ele foi recriado. Depois rode o loop completo e confirme o CI verde após o push.
+- Commit `chore:` próprio. Revisão única.
+
+### Etapa 1 — Preparação (sem infraestrutura)
+
+- Faça a pergunta das "Entradas da pessoa" e preencha o `AGENTS.md`.
+- Crie `docs/infra.md` e um checklist curto para a pessoa, com variáveis por ambiente, regra do firewall,
+  TLS, `pool_mode`, usuário da aplicação sem superusuário e usuários de leitura e escrita separados.
+- Confira na documentação instalada (`node_modules`) os pontos dos Riscos 1 a 3 antes de recomendar valores.
+
+### Etapa 2 — Infraestrutura (pessoa)
+
+O agente espera, sem executar nada na VPS nem na Vercel. Quando a pessoa avisar, ele confere sem expor
+segredos: túnel aberto, `current_database()` e `current_user` corretos, e o pooler aceitando TLS.
+
+### Etapa 3 — Banco de homologação (agente, com aprovação explícita antes de escrever)
+
+1. Túnel: `ssh -L <porta-local>:localhost:5432 <alias-ssh-hml>`. Use uma porta local diferente da 5432,
+   onde já roda o PostgreSQL local.
+2. Leitura antes de escrita: `current_database()`, `current_user`, `_prisma_migrations` (se existir).
+3. `pg_dump` antes da migration, mesmo com o banco vazio. Guarde o dump fora do repositório.
+4. `npx prisma migrate deploy` com `DIRECT_URL` de homologação **só no ambiente do comando**. Nunca edite o
+   `.env.local` para isso e nunca rode `migrate dev`, `reset` ou `db push`.
+5. `npm run db:seed` com as variáveis de homologação no ambiente do comando. Entregue o link à pessoa.
+
+### Etapa 4 — Deploy e validação
+
+- Push em `homologacao` (pode ser o commit da Etapa 1). Acompanhe o deploy: com o MCP da Vercel autorizado,
+  leia status e logs; sem ele, peça à pessoa o status e o commit. Confira se o CI também ficou verde.
+- Smoke sem login: `curl -sI` na URL (200 em `/login`, `Referrer-Policy: strict-origin` em `/convite/x`,
+  307 de `/` para `/login`).
+- Fluxos do R5 no navegador. Use **só a URL estável**: a origem precisa coincidir com `BETTER_AUTH_URL` (Risco 4).
+- Registre as evidências neste arquivo, na seção "Estado".
+
+### Etapa 5 — Fechamento
+
+Loop completo, atualização deste arquivo e do `00-fundacao.md` (pendências de homologação resolvidas),
+entrega à pessoa e pergunta sobre a promoção. O PR `homologacao` → `main` só é aberto com aprovação explícita
+e com a produção configurada. Isso é outra tarefa.
+
+## Riscos e pontos a confirmar
+
+1. **SSL no `pg` 8.23.1 instalado:** `sslmode=require` é tratado como `verify-full` (conferido em
+   `node_modules/pg-connection-string/index.js`, aviso `deprecatedSslModeWarning`). Com certificado
+   autoassinado, a conexão da Vercel falha. Prefira certificado válido para o hostname do pooler com
+   `sslmode=verify-full`. A alternativa (`uselibpqcompat=true&sslmode=require`) cifra, mas não autentica o
+   servidor; só com aprovação.
+2. **PgBouncer em modo `transaction` com `@prisma/adapter-pg`:** confira na documentação do Prisma 7 e do
+   PgBouncer instalado se precisa de algum parâmetro (prepared statements, `max_prepared_statements`). Não presuma.
+3. **Conexões serverless:** mantenha `DATABASE_POOL_MAX` baixo (padrão 5). O limite real fica no pooler.
+4. **Origem do Better Auth:** só a origem de `BETTER_AUTH_URL` é confiável. Login pela URL de um deployment
+   específico (hash) será recusado. Não adicione `trustedOrigins` com curinga para contornar.
+5. **Proteção de deployment da Vercel:** se estiver ligada, o `curl` recebe 401/302 da Vercel e não da
+   aplicação. Combine com a pessoa antes do smoke.
+6. **Links de convite** usam `BETTER_AUTH_URL`. Se a URL estiver errada, o link aponta para outro lugar.
+7. **Rate limit do login** usa `x-forwarded-for`, que é confiável atrás da Vercel. Não desative em homologação.
+
+## Critérios de aceite
+
+1. `npm run typecheck` passa em checkout limpo, e o CI fica verde sem o passo extra de typegen.
+2. Campos `< >` da tarefa preenchidos no `AGENTS.md`; `docs/infra.md` sem nenhum segredo, host ou IP.
+3. Deploy Preview `Ready` com o commit esperado, conectado a `<nome_db_hml>` (conferido no banco, não só no código).
+4. Migrations de homologação iguais às de `prisma/migrations`, com backup anterior registrado (nome e data,
+   não o conteúdo).
+5. Fluxos do R5 validados na URL estável, com capturas fora do Git.
+6. Nenhum segredo, URL de conexão ou link de convite em arquivo versionado, log de commit ou captura.
+
+## Fora do escopo
+
+Produção (banco, variáveis, domínio), PR para `main`, mudanças de schema, novas funcionalidades, branch
+protection, envio de e-mail e a skill `deploy-homologacao`. A skill pode ser proposta no fechamento, se o fluxo
+se repetir.
+
+## Execução e revisão
+
+- **Nível de revisão:** única para a Etapa 0 e para a documentação. Se alguma correção tocar `src/` (ex.:
+  configuração de SSL no `db.ts` ou origem no Better Auth), passa a ser **completa** e a pessoa é avisada
+  antes (`AGENTS.md`, seção 5: autenticação).
+- **Modelos no Codex:** implementador com esforço Médio. Revisor: o mais capaz.
+- Saída de comandos em arquivo (`> /tmp/<nome>.log 2>&1; echo "EXIT=$?"`, depois `tail -40`).
+- Nunca leia nem exiba `.env.local`. Variáveis de homologação só no ambiente do comando, digitadas pela
+  pessoa ou carregadas de um arquivo fora do repositório que o agente não lê.
+
+## Estado
+
+- 2026-11-09: briefing criado após a auditoria da Tarefa 17. Nenhuma etapa iniciada.

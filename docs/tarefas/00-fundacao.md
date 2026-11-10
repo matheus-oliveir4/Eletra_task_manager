@@ -152,7 +152,7 @@ Migrations aplicadas em `eletra_dev`: `20261107185012_init`, `20261107185408_res
 - Primeiro CI (`42723811236`) falhou no typecheck com TS2307 nos imports PNG: o checkout limpo não
   contém `next-env.d.ts`, arquivo gerado e ignorado pelo Git. A reprodução local sem esse arquivo
   retornou código 2 com os mesmos dois erros; o arquivo original foi restaurado em `finally`.
-  O workflow agora executa `npx next typegen` antes do typecheck, conforme a documentação instalada
+  Na Tarefa 17, o workflow passou a executar `npx next typegen` antes do typecheck, conforme a documentação instalada
   do Next 16.4.5 (`next-env.d.ts` em `node_modules/next/dist/docs/01-app/03-api-reference/05-config/02-typescript.md`).
   README e YAML da Tarefa 17 no plano foram sincronizados; nenhuma alteração em produção é necessária.
   No controle positivo, também sem o arquivo inicialmente, `next typegen` e typecheck retornaram 0.

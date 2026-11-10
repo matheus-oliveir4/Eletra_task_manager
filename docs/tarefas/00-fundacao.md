@@ -25,7 +25,7 @@
 | 14. Área logada, Início e Meu perfil | Concluída, revisada e publicada (360 testes) | `ab94d3d`, `0ed25ac`, `b9ac838`, `6f866a0`, `1edb96d` |
 | 15. Administração > Usuários | Concluída, revisada, publicada e com conferência visual aprovada (388 testes) | `d276d0c`, `13cc45f`, `9b98bd4` |
 | 16. Testes E2E e acessibilidade | Concluída, revisada e publicada (389 Vitest; 25 E2E) | `59f6d07`, `fe2a57f`, `c525033` |
-| 17. CI, documentação e entrega | Implementada e verificada localmente (389 Vitest; 25 E2E); aguardando revisão, publicação e CI verde | `400a69f` (CI), `8720d47` (teste); documentação neste commit |
+| 17. CI, documentação e entrega | Concluída, revisada e publicada; CI verde (389 Vitest; 25 E2E) | `400a69f`, `8720d47`, `87c296b`, `9f9eb8c` |
 
 ## Como retomar (fluxo de trabalho)
 
@@ -38,9 +38,9 @@
   `git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push origin homologacao`
   (PowerShell, com sessão `gh auth status` válida).
 - Ao mudar comportamento já descrito no plano, o implementador sincroniza o bloco de código do plano.
-- Próximo passo: concluir a revisão e a publicação da Tarefa 17 e confirmar o primeiro CI verde.
-  A implementação local da Fundação está concluída; depois do CI, os próximos passos dependem da pessoa:
-  configurar e validar homologação e aprovar a promoção para `main`. A conta do master no `eletra_dev`
+- Próximo passo: Fundação concluída, com CI verde em `homologacao`. Os próximos passos dependem da pessoa:
+  configurar e validar homologação e aprovar a promoção para `main`. Nenhum PR para `main` foi aberto
+  nesta tarefa. A conta do master no `eletra_dev`
   permanece reservada à pessoa responsável.
 - A Tarefa 15 foi conferida localmente com `npm run dev` + `curl` sem sessão (`307` para `/login`). A pessoa
   responsável aprovou a conferência visual da Tarefa 15 em 2026-11-08. Não promover `homologacao` para `main`
@@ -171,7 +171,14 @@ Migrations aplicadas em `eletra_dev`: `20261107185012_init`, `20261107185408_res
   O orquestrador repetiu o loop completo com código 0 (389 Vitest e 25 E2E). Revisão única independente
   de conformidade e qualidade aprovada sem apontamentos; o revisor também executou lint e oito E2E axe
   com código 0. O primeiro run falhou pela geração de tipos descrita acima; a correção passou no loop
-  local completo e aguarda nova revisão, publicação e CI. A tarefa só termina com CI verde.
+  local completo, foi novamente aprovada pelo mesmo revisor sem apontamentos e publicada. O orquestrador
+  repetiu o loop completo após a correção (389 Vitest, 25 E2E, código 0).
+- CI verde confirmado: [run 42724967973](https://github.com/matheus-oliveir4/Eletra_task_manager/actions/runs/42724967973),
+  branch `homologacao`, commit `9f9eb8c12f4ff114f29a4eb94d9ace517d27e1ed`, status `completed`, conclusão
+  `success`. Instalação, lint, formatação, geração de tipos, typecheck, Vitest, E2E (25 testes) e build
+  passaram. O primeiro run falhou e foi corrigido conforme evidência acima; não houve reexecução sem mudança.
+- Publicação de workflows exige o escopo `workflow` no GitHub CLI. O primeiro push foi recusado sem
+  esse escopo; a pessoa concluiu a autorização pelo navegador antes do push bem-sucedido.
 - Capturas de login e link inválido em desktop/celular e ambos os temas já estão em
   `output/playwright/task16/` (não versionadas). Capturas adicionais de convite e área logada ficam com
   a pessoa responsável; nenhum uso do master de desenvolvimento nesta tarefa.
@@ -188,7 +195,7 @@ Migrations aplicadas em `eletra_dev`: `20261107185012_init`, `20261107185408_res
 | F-06 | Versões conflitantes são recusadas; formulários preservam os valores digitados e permitem nova tentativa. | `tests/integration/users-mutations.test.ts`, `tests/integration/users-actions.test.ts`, `tests/unit/components/profile-forms.test.tsx` e `tests/unit/components/user-form.test.tsx`. |
 | F-07 | Mutações e links geram auditoria; campos sensíveis são recusados. Exceção conhecida da troca de senha registrada em Decisões. | `tests/integration/audit.test.ts`, `tests/integration/users-mutations.test.ts`, `tests/integration/access-links.test.ts` e `tests/integration/auth.test.ts`. |
 | F-08 | Axe sem violações sérias/críticas nos dois temas; rotas conferidas no viewport mobile sem rolagem horizontal. Nova asserção de tema detectou o controle negativo. | `e2e/a11y.spec.ts` verifica a classe no `<html>` antes do axe em login/início/perfil/usuários; `e2e/responsive.spec.ts` cobre mobile; 25 E2E verdes na Tarefa 17. |
-| F-09 | Loop completo local verde após a correção do CI (389 Vitest, 25 E2E, lint, formatação, tipos e build); primeiro CI falhou pela ausência de tipos gerados no checkout limpo, correção aguarda novo run remoto. | `npm run lint`, `npm run format:check`, `npx next typegen`, `npm run typecheck`, `npm test`, `npm run build`, `npm run test:e2e`; workflow `.github/workflows/ci.yml`. |
+| F-09 | Loop completo local e CI remoto verdes na Tarefa 17 (389 Vitest, 25 E2E, lint, formatação, tipos e build). | `npm run lint`, `npm run format:check`, `npx next typegen`, `npm run typecheck`, `npm test`, `npm run build`, `npm run test:e2e`; [CI 42724967973](https://github.com/matheus-oliveir4/Eletra_task_manager/actions/runs/42724967973), commit `9f9eb8c`. |
 
 ## Pendências fora da Fundação
 

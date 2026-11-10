@@ -156,19 +156,14 @@ Migrations aplicadas em `eletra_dev`: `20261107185012_init`, `20261107185408_res
   do Next 16.4.5 (`next-env.d.ts` em `node_modules/next/dist/docs/01-app/03-api-reference/05-config/02-typescript.md`).
   README e YAML da Tarefa 17 no plano foram sincronizados; nenhuma alteração em produção é necessária.
   No controle positivo, também sem o arquivo inicialmente, `next typegen` e typecheck retornaram 0.
-  Após a correção, format, lint, format:check, typegen, typecheck, Vitest (389) e build passaram;
-  o E2E completo passou com 25 testes em 57,6 s, código 0.
 - TDD no axe: a nova asserção verifica `dark` antes da análise. Controle negativo temporário inverteu o
   tema salvo no teste e fez o caso `tema light › login sem violações sérias` falhar em
   `expect(locator).not.toHaveClass`, recebendo a classe `dark`. O controle foi removido; não houve
   alteração em produção. A execução restrita travou ao encerrar o servidor no Windows após a falha;
   somente sua árvore de processos foi encerrada para prosseguir com a validação.
-- Verificação final local em 2026-11-09: `npm run format`, `npm run lint`, `npm run format:check`,
-  `npm run typecheck`, `npm test` (48 arquivos, 389 testes), `npm run build` e `npm run test:e2e`
-  (25 testes, incluindo os oito casos axe) passaram, código 0. README novo formatado explicitamente,
-  sem alterar o ignore de Markdown. No Windows, usamos `npm.cmd` devido à política de execução de
-  scripts do PowerShell; a verificação completa foi executada com acesso ao banco e navegador locais.
-  O orquestrador repetiu o loop completo com código 0 (389 Vitest e 25 E2E). Revisão única independente
+- No Windows, usamos `npm.cmd` devido à política de execução do PowerShell; a verificação
+  usou banco e navegador locais. O Vitest passou com 48 arquivos; o README foi formatado explicitamente.
+- O orquestrador repetiu o loop completo com código 0 (389 Vitest e 25 E2E). Revisão única independente
   de conformidade e qualidade aprovada sem apontamentos; o revisor também executou lint e oito E2E axe
   com código 0. O primeiro run falhou pela geração de tipos descrita acima; a correção passou no loop
   local completo, foi novamente aprovada pelo mesmo revisor sem apontamentos e publicada. O orquestrador

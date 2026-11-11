@@ -211,3 +211,14 @@ se repetir.
   dados) e cinco usuários (`docs/infra.md`). Conferido: TLS `verify-full` com a CA, isolamento entre bancos, recusa
   sem TLS, sem CA e com senha errada; túnel e `prisma migrate status` (2 migrations pendentes) pela máquina local.
   Pendente: alcance externo da 6544 (desta máquina nem as portas compartilhadas respondem).
+- 2026-11-10: Etapa 0.1 concluída (`f212517`, `de32909`): `method="post"` e botão "Entrar" desativado até a
+  hidratação (`useHydrated`). Revisão completa: conformidade (Opus 5.5) ✅ com observações; qualidade (Opus 5.5)
+  pediu 2 ajustes importantes e 1 menor nos testes (espera da hidratação no E2E de teclado, E2E sem JavaScript
+  determinístico, unitário com hidratação real), corrigidos e aprovados na re-revisão. Verificação do
+  orquestrador: loop completo (392 Vitest) e E2E (26, 0 flaky). Uma falha do `globalSetup` na re-revisão
+  coincidiu com o `npm run build` do orquestrador rodando em paralelo; repetido sem concorrência, passou.
+- Pendências da Etapa 0.1: aviso em `<noscript>` no login ("Ative o JavaScript para entrar"); em
+  `e2e/helpers.ts:30`, afirmar o título esperado em vez de qualquer `h1`, para diagnosticar falhas do setup.
+- Próximo passo: Etapa 0.2 (`DATABASE_SSL_CA`). Depois, com autorização da pessoa, backup, migrations e seed
+  em `eletra_hml` (Etapa 3) e deploy (Etapa 4). Respostas pendentes da pessoa: liberação da 6544/TCP no
+  firewall do provedor, URL estável do Preview, matrícula e nome do master de homologação.

@@ -230,6 +230,9 @@ auditoria anterior estava errado (o documento tinha 22 KB); A2 encerrado sem nov
   estado não seguem a quebra de linha usada no resto do texto.
 
 Lição: teste intermitente é defeito a investigar na mesma tarefa, nunca pendência "se reaparecer".
+Lição (Etapa 0.1): E2E, build e dev disputam `.next` e CPU; nunca rode `npm run build` (nem o loop completo)
+em paralelo com `npm run test:e2e`, nem dois papéis rodando E2E ao mesmo tempo. Formulário com `onSubmit` e
+campos `name` precisa de `method="post"`: antes da hidratação, o navegador envia por GET e os campos vão para a URL.
 
 ## Pendências fora da Fundação
 

@@ -9,6 +9,17 @@ function isValidTimeZone(value: string): boolean {
   }
 }
 
+const SSL_URL_PARAMS = ["sslmode", "sslrootcert", "sslcert", "sslkey", "ssl"];
+
+function urlHasSslParams(value: string): boolean {
+  try {
+    const { searchParams } = new URL(value);
+    return SSL_URL_PARAMS.some((name) => searchParams.has(name));
+  } catch {
+    return false;
+  }
+}
+
 // DIRECT_URL, TEST_DATABASE_URL e SEED_* são usados só por ferramentas (Prisma CLI, testes, seed) e validados onde são lidos.
 const schema = z
   .object({
@@ -16,6 +27,14 @@ const schema = z
       .enum(["development", "test", "production"])
       .default("development"),
     DATABASE_URL: z.url(),
+    DATABASE_SSL_CA: z
+      .string()
+      .transform((value) => value.replaceAll("\\n", "\n"))
+      .refine(
+        (value) => value.includes("-----BEGIN CERTIFICATE-----"),
+        "DATABASE_SSL_CA precisa conter um certificado PEM (-----BEGIN CERTIFICATE-----).",
+      )
+      .optional(),
     DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(20).default(5),
     BETTER_AUTH_SECRET: z
       .string()
@@ -42,6 +61,26 @@ const schema = z
     {
       message: "BETTER_AUTH_URL precisa começar com https:// na Vercel.",
       path: ["BETTER_AUTH_URL"],
+    },
+  )
+  .refine(
+    (value) =>
+      !(
+        (value.VERCEL_ENV === "preview" || value.VERCEL_ENV === "production") &&
+        !value.DATABASE_SSL_CA
+      ),
+    {
+      message:
+        "DATABASE_SSL_CA é obrigatória na Vercel (preview e production): a conexão com o banco precisa de TLS verificado.",
+      path: ["DATABASE_SSL_CA"],
+    },
+  )
+  .refine(
+    (value) => !(value.DATABASE_SSL_CA && urlHasSslParams(value.DATABASE_URL)),
+    {
+      message:
+        "DATABASE_URL não pode ter sslmode, sslrootcert, sslcert, sslkey nem ssl quando DATABASE_SSL_CA está definida: no pg, os parâmetros da URL anulariam a CA.",
+      path: ["DATABASE_URL"],
     },
   )
   .refine(

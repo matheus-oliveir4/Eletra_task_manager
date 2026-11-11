@@ -88,6 +88,7 @@ test("login aceita matrícula minúscula e navegação por teclado", async ({
   await setPasswordViaLink(page, link, member.password);
   await page.context().clearCookies();
   await page.goto("/login");
+  await expect(page.getByRole("button", { name: "Entrar" })).toBeEnabled();
   await page.getByLabel("Matrícula").focus();
   await page.keyboard.type(member.matricula.toLowerCase());
   await page.keyboard.press("Tab");
@@ -228,12 +229,10 @@ test("login sem JavaScript não envia matrícula nem senha pela URL", async ({
     await page.goto("/login");
     await page.getByLabel("Matrícula").fill("EL-SEM-JS");
     await page.getByLabel("Senha", { exact: true }).fill("segredo-na-url-123");
+    await expect(page.locator("form")).toHaveAttribute("method", "post");
+    await expect(page.getByRole("button", { name: "Entrar" })).toBeDisabled();
     await page.getByLabel("Senha", { exact: true }).press("Enter");
-    await page
-      .getByRole("button", { name: "Entrar" })
-      .click({ force: true, timeout: 2_000 })
-      .catch(() => undefined);
-    await page.waitForLoadState("load");
+    await expect(page).toHaveURL(/\/login$/);
     const url = page.url();
     expect(url).not.toContain("password");
     expect(url).not.toContain("segredo-na-url-123");

@@ -27,7 +27,20 @@ describe("LoginForm antes da hidratação", () => {
   });
 
   it("depois da hidratação o botão Entrar fica ativo", () => {
-    render(<LoginForm passwordJustSet={false} />);
+    const consoleError = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => {});
+    const container = document.createElement("div");
+    container.innerHTML = renderToString(<LoginForm passwordJustSet={false} />);
+    document.body.appendChild(container);
+    expect(screen.getByRole("button", { name: "Entrar" })).toBeDisabled();
+    render(<LoginForm passwordJustSet={false} />, {
+      container,
+      hydrate: true,
+    });
     expect(screen.getByRole("button", { name: "Entrar" })).toBeEnabled();
+    expect(consoleError).not.toHaveBeenCalled();
+    consoleError.mockRestore();
+    container.remove();
   });
 });

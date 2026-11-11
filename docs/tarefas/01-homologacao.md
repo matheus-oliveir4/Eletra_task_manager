@@ -95,6 +95,26 @@ formulários usam Server Actions, que já enviam por POST.
 - Revisão **completa** (toca autenticação e interface). Fora do escopo: outros formulários, mudanças no
   Better Auth e no rate limit.
 
+### Etapa 0.2 — CA própria do banco na conexão da aplicação (`DATABASE_SSL_CA`)
+
+Decisão da pessoa (2026-11-10): o PgBouncer da Eletra usa certificado de uma CA própria (`docs/infra.md`). No
+`pg` 8.23.1, os parâmetros da URL sobrescrevem a opção `ssl` do código (`connection-parameters.js`, linha 60), e
+uma URL sem `sslmode` não cria a chave `ssl`. O `PrismaPg` repassa a configuração ao `pg.Pool`.
+
+- R0.2-1. `src/lib/env.ts`: `DATABASE_SSL_CA` opcional. Aceita o PEM com quebras reais ou com `\n` literais
+  (normalizar). Se definida: precisa conter `-----BEGIN CERTIFICATE-----`, e a `DATABASE_URL` não pode ter
+  `sslmode`, `sslrootcert`, `sslcert`, `sslkey` nem `ssl` (mensagem explicando que a URL anularia a CA).
+- R0.2-2. Com `VERCEL_ENV` igual a `preview` ou `production`, `DATABASE_SSL_CA` é obrigatória (falha fechada:
+  nada de conexão sem TLS verificado na Vercel). Local, CI e testes seguem sem ela.
+- R0.2-3. `src/server/db.ts`: com a CA definida, o `PrismaPg` recebe `ssl: { ca }`; sem ela, nada muda. Extraia
+  a montagem da configuração para uma função pura testável.
+- R0.2-4. `.env.example` (comentada, com a explicação), README (tabela de variáveis) e `docs/infra.md` coerentes.
+- Testes (TDD): unitários do schema (válida, sem `BEGIN CERTIFICATE`, com `sslmode` na URL, `\n` literal
+  normalizado, obrigatória em `preview` e `production`, opcional sem `VERCEL_ENV`) e da função de configuração
+  (com e sem CA). Teste manual pelo orquestrador: conexão pelo túnel com a função real e a CA.
+- Revisão **completa** (toca `src/` e a segurança da conexão). Fora do escopo: seed (usa
+  `sslmode=verify-full&sslrootcert=` na URL do comando), Better Auth, outros parâmetros do pool.
+
 ### Etapa 1 — Preparação (sem infraestrutura)
 
 - Faça a pergunta das "Entradas da pessoa" e preencha o `AGENTS.md`.

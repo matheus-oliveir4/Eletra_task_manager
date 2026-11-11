@@ -7,6 +7,7 @@ import { Field } from "@/components/forms/field";
 import { FormMessage } from "@/components/forms/form-message";
 import { SubmitButton } from "@/components/forms/submit-button";
 import { useFocusFirstError } from "@/components/forms/use-focus-first-error";
+import { useHydrated } from "@/components/forms/use-hydrated";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { authClient } from "@/lib/auth-client";
 import { IDLE_STATE } from "@/lib/form-state";
@@ -34,6 +35,7 @@ export function LoginForm({ passwordJustSet }: { passwordJustSet: boolean }) {
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<object | null>(null);
   useFocusFirstError(formRef, failure);
+  const hydrated = useHydrated();
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -69,7 +71,13 @@ export function LoginForm({ passwordJustSet }: { passwordJustSet: boolean }) {
   }
 
   return (
-    <form ref={formRef} onSubmit={onSubmit} className="grid gap-4" noValidate>
+    <form
+      ref={formRef}
+      method="post"
+      onSubmit={onSubmit}
+      className="grid gap-4"
+      noValidate
+    >
       {passwordJustSet && !message ? (
         <Alert role="status">
           <AlertDescription>
@@ -96,7 +104,11 @@ export function LoginForm({ passwordJustSet }: { passwordJustSet: boolean }) {
         required
         errors={errors.password}
       />
-      <SubmitButton pending={pending} pendingLabel="Entrando…">
+      <SubmitButton
+        pending={pending}
+        pendingLabel="Entrando…"
+        disabled={!hydrated}
+      >
         Entrar
       </SubmitButton>
       <p className="text-muted-foreground text-sm">

@@ -218,3 +218,27 @@ test("master do setup permanece disponível", async ({ browser }) => {
     await context.close();
   }
 });
+
+test("login sem JavaScript não envia matrícula nem senha pela URL", async ({
+  browser,
+}) => {
+  const context = await browser.newContext({ javaScriptEnabled: false });
+  try {
+    const page = await context.newPage();
+    await page.goto("/login");
+    await page.getByLabel("Matrícula").fill("EL-SEM-JS");
+    await page.getByLabel("Senha", { exact: true }).fill("segredo-na-url-123");
+    await page.getByLabel("Senha", { exact: true }).press("Enter");
+    await page
+      .getByRole("button", { name: "Entrar" })
+      .click({ force: true, timeout: 2_000 })
+      .catch(() => undefined);
+    await page.waitForLoadState("load");
+    const url = page.url();
+    expect(url).not.toContain("password");
+    expect(url).not.toContain("segredo-na-url-123");
+    expect(url).not.toContain("EL-SEM-JS");
+  } finally {
+    await context.close();
+  }
+});

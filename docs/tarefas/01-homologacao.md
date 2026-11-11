@@ -74,6 +74,27 @@ O comando oficial `npm run typecheck` passa localmente e falha em checkout limpo
   A2 compactar a seção da Tarefa 17 daquele documento (commit `docs:` separado); A3 conferir que as
   mensagens de commit saem com acentos; A4 registrar em uma linha o modelo e o veredito de cada revisão.
 
+### Etapa 0.1 — Login sem envio nativo da senha (achado B1 da auditoria da Etapa 0)
+
+Antes da hidratação, o `<form>` do login ([login-form.tsx](../../src/app/(auth)/login/login-form.tsx)) é
+enviado pelo navegador como `GET /login?matricula=…&password=…`: a senha vai para a URL e a tela recarrega
+sem mensagem (causa provável do E2E intermitente do run `42920622925`). Só o login usa `onSubmit`; os demais
+formulários usam Server Actions, que já enviam por POST.
+
+- R0.1-1. O `<form>` do login declara `method="post"`: um envio nativo nunca coloca credenciais na URL.
+- R0.1-2. O botão "Entrar" é renderizado desativado no HTML do servidor e só fica ativo depois da hidratação
+  (sem `setState` em efeito; preferir `useSyncExternalStore` com snapshot de servidor `false`). Com o botão
+  padrão desativado, Enter num campo também não envia.
+- R0.1-3. Nada muda no fluxo hidratado: validação Zod, mensagens 429/4xx/5xx, foco no erro, `pending`.
+- Testes (TDD): unitário de `method="post"`; unitário com `renderToString` provando o botão desativado no
+  HTML do servidor e ativo após `render`; E2E com JavaScript desativado (`javaScriptEnabled: false`)
+  preenchendo os campos e apertando Enter, conferindo que a URL não contém `password` nem a matrícula; o E2E
+  de senha incorreta passa a depender do botão ativo (o `click` do Playwright já espera `enabled`).
+- Critérios: testes acima vistos falhar antes; loop completo e `npm run test:e2e` verdes; CI verde sem
+  `flaky` no relatório do Playwright.
+- Revisão **completa** (toca autenticação e interface). Fora do escopo: outros formulários, mudanças no
+  Better Auth e no rate limit.
+
 ### Etapa 1 — Preparação (sem infraestrutura)
 
 - Faça a pergunta das "Entradas da pessoa" e preencha o `AGENTS.md`.

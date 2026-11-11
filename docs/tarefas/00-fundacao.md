@@ -211,7 +211,25 @@ Achados, com a ação correspondente (aplicar na Tarefa 01, Etapa 0):
 Lição para os próximos briefings: todo comando do loop oficial deve funcionar em checkout limpo, sem
 depender de arquivos gerados ou ignorados pelo Git; o CI usa os mesmos comandos do `AGENTS.md`, sem passos extras.
 
-- Tarefa 01, Etapa 0 — revisão única `gpt-6-astra`: conformidade e qualidade aprovadas; uma observação menor foi corrigida no commit `043cd04` e a nova revisão foi aprovada sem pendências.
+- Tarefa 01, Etapa 0 — revisão única `gpt-6-astra`: conformidade e qualidade aprovadas; uma observação menor
+  foi corrigida no commit `043cd04` e a nova revisão foi aprovada sem pendências.
+
+## Auditoria da Tarefa 01, Etapa 0 (Claude Code, 2026-11-10)
+
+Execução feita no Codex (`c151110`..`05c1b51`). Resultado: **aprovada com apontamentos**. Sem `next-env.d.ts`,
+`npm run typecheck` saiu com código 0 e recriou o arquivo idêntico; CI verde em `567fea3` (run `42920622925`) e
+em `05c1b51` (run `42921627506`). A3 e A4 atendidos. A2 teve efeito mínimo (22,3 → 22,1 KB), mas o "35 KB" da
+auditoria anterior estava errado (o documento tinha 22 KB); A2 encerrado sem nova compactação.
+
+- B1. O E2E `senha incorreta recebe mensagem genérica` falhou uma vez no run `42920622925` e passou no retry; foi
+  registrado como "investigar se reaparecer", contra o roteiro. Causa provável: clique antes da hidratação. O
+  `<form>` do login não tem `method` e os campos têm `name`, então o envio nativo vira
+  `GET /login?matricula=…&password=…` e a senha vai para a URL (logs de acesso da Vercel e histórico). A pessoa
+  aprovou a correção: Etapa 0.1 de `docs/tarefas/01-homologacao.md`.
+- Menores: os commits `567fea3` e `05c1b51` estão sem o rodapé de coautoria, e as linhas novas do documento de
+  estado não seguem a quebra de linha usada no resto do texto.
+
+Lição: teste intermitente é defeito a investigar na mesma tarefa, nunca pendência "se reaparecer".
 
 ## Pendências fora da Fundação
 

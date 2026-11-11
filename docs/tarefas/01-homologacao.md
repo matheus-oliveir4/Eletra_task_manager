@@ -181,3 +181,13 @@ se repetir.
   2026-11-10, começando pela Etapa 0; a pergunta das "Entradas da pessoa" é feita no início da Etapa 1.
 - 2026-11-10: Etapa 0 concluída em `homologacao` (`c151110`, `4983102`, `043cd04`, `567fea3`). Sem `next-env.d.ts`, `npm run typecheck` recriou o arquivo e saiu com código 0. Loop local: lint, typecheck, Vitest (389/389), build e format:check verdes. Revisão única `gpt-6-astra`: conformidade e qualidade aprovadas após uma correção documental. `git log -1 --format=%B` preservou os acentos; nenhuma reescrita de histórico ou mudança em `src/` ou `prisma/`.
 - CI [42920622925](https://github.com/matheus-oliveir4/Eletra_task_manager/actions/runs/42920622925) da branch `homologacao`, commit `567fea3`, concluído com sucesso. O E2E registrou uma tentativa intermitente no caso de senha incorreta e passou no retry; investigar se reaparecer. Próximo passo: pedir as dez entradas da pessoa e só então iniciar a Etapa 1 em outra sessão.
+- 2026-11-10 (Claude Code): auditoria da Etapa 0 em `00-fundacao.md`; Etapa 0.1 especificada.
+- 2026-11-10: a pessoa autorizou o agente a configurar a VPS pelo alias `airflow-vps` (chave já existente na
+  máquina) e pediu uma instância própria para a aplicação, com os bancos de homologação **e** produção. Decisões:
+  CA própria fixada para o TLS (variável `DATABASE_SSL_CA`, exige ajuste em `src/server/db.ts` e `env.ts`) e uma
+  instância com dois bancos. A VPS é compartilhada (Docker Swarm com n8n, Evolution, Typebot, Airflow, ERP);
+  nenhum serviço existente foi alterado ou reiniciado. Criado o stack `eletra`: PostgreSQL 17.11 sem porta
+  publicada, PgBouncer 1.26.1 na 6544 com TLS, bancos `eletra_hml` e `eletra_prod` vazios (sem migrations nem
+  dados) e cinco usuários (`docs/infra.md`). Conferido: TLS `verify-full` com a CA, isolamento entre bancos, recusa
+  sem TLS, sem CA e com senha errada; túnel e `prisma migrate status` (2 migrations pendentes) pela máquina local.
+  Pendente: alcance externo da 6544 (desta máquina nem as portas compartilhadas respondem).

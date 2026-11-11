@@ -1,0 +1,96 @@
+# Stack da Eletra Task Manager: PostgreSQL próprio (eletra_hml e eletra_prod) e PgBouncer com TLS.
+# Documentação: docs/infra.md no repositório. Não contém segredos.
+version: "3.8"
+services:
+  db:
+    image: postgres@sha256:3540c0362c809df084ffac0ae69fe794515f9de92692f02178bcdce0ef0302ac
+    environment:
+      POSTGRES_PASSWORD_FILE: /run/secrets/eletra_pg_superuser
+    command:
+      - postgres
+      - -c
+      - shared_buffers=128MB
+      - -c
+      - effective_cache_size=512MB
+      - -c
+      - work_mem=4MB
+      - -c
+      - maintenance_work_mem=64MB
+      - -c
+      - max_connections=60
+      - -c
+      - password_encryption=scram-sha-256
+    secrets:
+      - eletra_pg_superuser
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    networks:
+      - interna
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    deploy:
+      replicas: 1
+      restart_policy:
+        condition: any
+      resources:
+        limits:
+          memory: 640M
+  pgbouncer:
+    image: edoburu/pgbouncer@sha256:8638aa563607256d3c7440437534195f1066a92b68015d89ae9d6b935b444a6d
+    ports:
+      - target: 6432
+        published: 6544
+        protocol: tcp
+    configs:
+      - source: eletra_pgb_ini_v1
+        target: /etc/pgbouncer/pgbouncer.ini
+        mode: 0444
+      - source: eletra_pgb_server_crt_v1
+        target: /etc/pgbouncer/tls/server.crt
+        mode: 0444
+    secrets:
+      - source: eletra_pgb_userlist_v1
+        target: /etc/pgbouncer/userlist.txt
+        uid: "70"
+        gid: "70"
+        mode: 0400
+      - source: eletra_pgb_server_key_v1
+        target: eletra_pgb_server_key
+        uid: "70"
+        gid: "70"
+        mode: 0400
+    networks:
+      - interna
+      - publica
+    depends_on:
+      - db
+    deploy:
+      replicas: 1
+      restart_policy:
+        condition: any
+      resources:
+        limits:
+          memory: 128M
+volumes:
+  pg_data:
+networks:
+  interna:
+    driver: overlay
+    internal: true
+  publica:
+    driver: overlay
+secrets:
+  eletra_pg_superuser:
+    external: true
+  eletra_pgb_userlist_v1:
+    external: true
+  eletra_pgb_server_key_v1:
+    external: true
+configs:
+  eletra_pgb_ini_v1:
+    external: true
+  eletra_pgb_server_crt_v1:
+    external: true

@@ -126,7 +126,7 @@ Campos entre `< >` ainda não foram definidos. Na primeira implementação que d
 - **Front-end e back-end:** Next.js (App Router) com TypeScript em modo `strict`.
 - **ORM e migrations:** Prisma.
 - **Hospedagem da aplicação:** Vercel. A branch `homologacao` gera o deploy Preview e a branch `main` gera o deploy de produção.
-- **Banco:** PostgreSQL hospedado em VPS própria. Em desenvolvimento e testes, PostgreSQL local: os bancos `eletra_dev` e `eletra_test` (URLs em `DATABASE_URL`, `DIRECT_URL` e `TEST_DATABASE_URL` no `.env.local`). O `docker-compose.yml` é uma alternativa opcional para máquinas com Docker. Os testes só aceitam banco local com nome terminado em `_test`.
+- **Banco:** PostgreSQL 17 próprio (stack Docker `eletra`) numa VPS compartilhada com outros sistemas; topologia e procedimentos em `docs/infra.md`. Em desenvolvimento e testes, PostgreSQL local: os bancos `eletra_dev` e `eletra_test` (URLs em `DATABASE_URL`, `DIRECT_URL` e `TEST_DATABASE_URL` no `.env.local`). O `docker-compose.yml` é uma alternativa opcional para máquinas com Docker. Os testes só aceitam banco local com nome terminado em `_test`.
 - **Autenticação:** Better Auth com plugin de username. Login por matrícula + senha, sem autocadastro: master e adm cadastram usuários e geram link de convite (uso único, com validade). Uma organização (a empresa); o master é o administrador principal, único e protegido.
 - **Permissões:** aplicadas na aplicação por uma política central em `src/server/authz/` e por consultas com escopo em `src/server/`. Nenhum código fora de `src/server/` importa o cliente do banco.
 - **Estilo e componentes:** Tailwind CSS + shadcn/ui.
@@ -236,14 +236,14 @@ O loop de verificação deste projeto é: `npm run lint`, `npm run typecheck`, `
 
 ## Banco de dados PostgreSQL na VPS
 
-- Bancos: homologação `<nome_db_hml>`; produção `<nome_db_prod>`. O agente nunca usa o banco de produção.
-- Mantenha homologação e produção com usuários e senhas diferentes, e de preferência em instâncias separadas.
-- O agente usa um usuário com o mínimo de privilégio: `<usuario_leitura_hml>` para diagnóstico e consultas, e `<usuario_escrita_hml>` somente quando a tarefa autorizar escrita.
+- Bancos: homologação `eletra_hml`; produção `eletra_prod`. O agente nunca usa o banco de produção.
+- Mantenha homologação e produção com usuários e senhas diferentes, e de preferência em instâncias separadas. Exceção aprovada pela pessoa responsável: hoje os dois bancos ficam na mesma instância, com usuários restritos ao próprio banco (`docs/infra.md`).
+- O agente usa um usuário com o mínimo de privilégio: `eletra_leitura_hml` para diagnóstico e consultas, e `eletra_owner_hml` somente quando a tarefa autorizar escrita (migrations e seed).
 - Conexão da Vercel com a VPS:
   - A Vercel conecta pela internet, então exponha só o pooler de conexões (PgBouncer ou equivalente), nunca o Postgres direto na porta 5432.
-  - SSL obrigatório (`sslmode=require` ou mais restrito), senha forte e usuário da aplicação sem privilégio de superusuário.
+  - TLS obrigatório e verificado: o PgBouncer usa certificado de uma CA própria, que a aplicação recebe em `DATABASE_SSL_CA`; a `DATABASE_URL` não leva `sslmode` (no `pg`, a URL sobrescreveria a CA). Senha forte e usuário da aplicação sem privilégio de superusuário.
   - Se o plano da Vercel oferecer IPs fixos de saída, libere no firewall da VPS apenas esses IPs.
-- Acesso do agente e de pessoas ao banco: por túnel SSH (`ssh -L 5432:localhost:5432 <alias-ssh-hml>`), nunca pela porta pública.
+- Acesso do agente e de pessoas ao banco: por túnel SSH até o PgBouncer da Eletra (`ssh -N -L 16544:127.0.0.1:6544 airflow-vps`), nunca pela porta pública.
 - Antes de consultar ou alterar dados, confirme o alvo com `SELECT current_database(), current_user;` e pare se o banco não for o de homologação.
 - Nunca presuma o estado, o conteúdo ou a configuração do banco com base apenas no código, seeds, logs ou contexto anterior. Confira no banco real de homologação antes de diagnosticar, afirmar ou corrigir.
 - Faça leitura antes de escrita, use transação nas alterações e preserve dados e registros existentes.
@@ -270,8 +270,8 @@ O loop de verificação deste projeto é: `npm run lint`, `npm run typecheck`, `
 
 ## Acesso à VPS
 
-- A VPS hospeda apenas o PostgreSQL e o pooler de conexões. O deploy da aplicação acontece pela Vercel, nunca pela VPS.
-- Acesse a VPS de homologação pelo alias SSH `<alias-ssh-hml>`, configurado no `~/.ssh/config` de cada máquina. Detalhes de host e usuário ficam em `<caminho-doc-infra, ex.: docs/infra.md>`, sem senhas nem chaves.
+- A VPS é compartilhada com outros sistemas; a Eletra usa só o stack `eletra` (PostgreSQL e PgBouncer próprios). Não use nem altere serviços de outros stacks, inclusive o PostgreSQL e o PgBouncer compartilhados. O deploy da aplicação acontece pela Vercel, nunca pela VPS.
+- Acesse a VPS de homologação pelo alias SSH `airflow-vps` (a mesma VPS da produção), configurado no `~/.ssh/config` de cada máquina. A topologia e os procedimentos ficam em `docs/infra.md`, sem host, IP, senhas nem chaves.
 - Chaves privadas ficam fora do repositório ou em `.local-keys/`, que está no `.gitignore`. Nunca inclua uma chave no Git nem exiba seu conteúdo.
 - Use o acesso SSH só para o que a tarefa pede: túnel para o banco de homologação, leitura de logs do Postgres e do pooler, backup antes de migration. O acesso à VPS não autoriza escrita em produção.
 - Antes de reiniciar serviços ou alterar configuração na VPS (Postgres, PgBouncer, firewall), peça aprovação e registre o que mudou.

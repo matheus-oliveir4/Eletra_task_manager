@@ -241,7 +241,13 @@ se repetir.
   acima do `Drop`, e sincronizou. Conferido desta máquina: 22, 80, 443 e 6544 abertas; 5432 e 6543 continuam
   fechadas. Conexão direta pela internet (sem túnel) com `eletra_leitura_hml`: TLS com a CA → `eletra_hml`;
   sem TLS → `SSL required`.
-- Próximo passo: (1) revisão completa da Etapa 0.2 (`874ba5f`; o teste manual já foi feito) e push;
-  (2) Etapa 3 com aprovação da pessoa (matrícula e nome do master de homologação pendentes). Depois, com autorização da pessoa, backup, migrations e seed
+- 2026-11-12: Etapa 3 concluída com aprovação da pessoa ("complete toda essa task"), pelo túnel. Leitura antes:
+  `eletra_hml` / `eletra_leitura_hml`, nenhuma tabela, sem `_prisma_migrations`. Backup
+  `/opt/eletra-db/backups/eletra_hml_20261112T231050Z.dump` (2244 bytes, banco vazio). `prisma migrate deploy`
+  com `eletra_owner_hml` na entrada `eletra_hml_migrate`: `20261107185012_init` e
+  `20261107185408_restringe_exclusao_e_indice_links` aplicadas; 9 tabelas; `eletra_app_hml` com CRUD nas 8
+  tabelas da aplicação (privilégios padrão funcionando). Seed com todas as variáveis no ambiente do comando
+  (nenhuma herdada do `.env.local`): organização `Eletra` (`America/Sao_Paulo`) e master `5611` em `PENDING`. O
+  link do master foi gravado só em arquivo fora do repositório, com modo `600`, e entregue à pessoa. Depois, com autorização da pessoa, backup, migrations e seed
   em `eletra_hml` (Etapa 3) e deploy (Etapa 4). Respostas pendentes da pessoa: liberação da 6544/TCP no
   firewall do provedor, URL estável do Preview, matrícula e nome do master de homologação.

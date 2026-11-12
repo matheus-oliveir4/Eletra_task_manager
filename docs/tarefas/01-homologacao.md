@@ -226,6 +226,18 @@ se repetir.
   (`pool_mode=transaction`) e a CA em PEM com `\n` literais. Resultado: `current_database()` = `eletra_hml`,
   `current_user` = `eletra_leitura_hml`. Negativo: com uma CA descartável diferente, a conexão foi recusada
   (`unable to verify the first certificate`). Senha lida da VPS só no ambiente do comando; nada gravado.
-- Próximo passo: revisão completa da Etapa 0.2 (`874ba5f`; o teste manual já foi feito). Depois, com autorização da pessoa, backup, migrations e seed
+- 2026-11-12: projeto `eletra-task-manager` criado pela pessoa na Vercel (Hobby, preset Next.js). O deploy
+  inicial de `main` falhou como esperado (`main` só tem o commit inicial). Variáveis criadas só em Preview,
+  branch `homologacao`; a Vercel criou cópias em Production com os mesmos valores, e a pessoa foi orientada a
+  apagá-las (confirmar). URL estável:
+  `https://eletra-task-manager-git-homologacao-matheus-oliveir4s-projects.vercel.app`, com Deployment
+  Protection (Vercel Authentication) ligada: o `curl` recebe 302 para o SSO da Vercel. Deploy manual de
+  `199ea8c` `Ready`; o primeiro build falhou por `DATABASE_URL` mal colada (corrigida pela pessoa).
+- 2026-11-12: login no Preview falha com "Não foi possível entrar agora". Diagnóstico: nenhuma conexão chegou
+  ao PgBouncer (só linhas de `stats` no log), a VPS escuta em `*:6544`, `ufw` inativo e `iptables` INPUT
+  ACCEPT; desta máquina a 6544 não responde. Conclusão: bloqueio no firewall do **provedor** da VPS. Além
+  disso, `199ea8c` ainda não usa a `DATABASE_SSL_CA`, e o `eletra_hml` não tem migrations nem usuários.
+- Próximo passo: (1) a pessoa libera 6544/TCP no painel do provedor; (2) revisão completa da Etapa 0.2
+  (`874ba5f`; o teste manual já foi feito) e push; (3) Etapa 3 com aprovação da pessoa. Depois, com autorização da pessoa, backup, migrations e seed
   em `eletra_hml` (Etapa 3) e deploy (Etapa 4). Respostas pendentes da pessoa: liberação da 6544/TCP no
   firewall do provedor, URL estável do Preview, matrícula e nome do master de homologação.

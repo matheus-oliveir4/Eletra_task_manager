@@ -219,7 +219,7 @@ O loop de verificação deste projeto é: `npm run lint`, `npm run typecheck`, `
 - Antes de editar, confira `git status --short --branch` e preserve alterações locais existentes. Não descarte, sobrescreva ou inclua mudanças alheias à tarefa.
 - Se a árvore de trabalho estiver limpa, atualize a branch com `git pull --ff-only origin homologacao` antes de começar. Se houver alterações locais, não faça pull sobre elas. Se o pull não puder avançar em fast-forward, inspecione a divergência e resolva-a explicitamente; nunca use `reset --hard` para forçar alinhamento.
 - Faça commits pequenos no formato Conventional Commits (`feat:`, `fix:`, `refactor:`, `test:`, `docs:`, `chore:`) e publique com `git push origin homologacao`.
-- Após o push, acompanhe o deploy Preview da branch `homologacao` na Vercel. Confirme branch, commit e status `Ready`, e valide a aplicação na URL estável da branch: `<url-preview-homologacao>`.
+- Após o push, acompanhe o deploy Preview da branch `homologacao` na Vercel. Confirme branch, commit e status `Ready`, e valide a aplicação na URL estável da branch: `https://eletra-task-manager-git-homologacao-matheus-oliveir4s-projects.vercel.app` (com Deployment Protection da Vercel ligada: acesso só com login na Vercel).
 - Se o deploy falhar, leia o log de build da Vercel, corrija a causa e publique de novo; não reexecute o deploy sem mudança esperando outro resultado.
 - Se houver migration, confirme que ela foi aplicada no banco de homologação antes de validar a tela; um deploy de código bem-sucedido não confirma o schema.
 - Não faça push direto para `main` nem altere a produção durante a validação. Depois que a pessoa aprovar os testes, promova as mudanças por um Pull Request de `homologacao` para `main`, com CI verde.

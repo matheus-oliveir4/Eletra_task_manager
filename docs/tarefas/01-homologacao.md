@@ -219,6 +219,13 @@ se repetir.
   coincidiu com o `npm run build` do orquestrador rodando em paralelo; repetido sem concorrência, passou.
 - Pendências da Etapa 0.1: aviso em `<noscript>` no login ("Ative o JavaScript para entrar"); em
   `e2e/helpers.ts:30`, afirmar o título esperado em vez de qualquer `h1`, para diagnosticar falhas do setup.
-- Próximo passo: Etapa 0.2 (`DATABASE_SSL_CA`). Depois, com autorização da pessoa, backup, migrations e seed
+- 2026-11-10: Etapa 0.2 implementada em `874ba5f` (só local, sem revisões registradas).
+- 2026-11-12 (Claude Code): teste manual da Etapa 0.2 pelo túnel (`airflow-vps`, porta local 16544), pelo
+  caminho real `env` → `buildPoolConfig` → `PrismaPg` (script fora do repositório importando `src/server/db.ts`),
+  com `NODE_ENV=production`, `VERCEL_ENV=preview`, usuário `eletra_leitura_hml`, entrada `eletra_hml`
+  (`pool_mode=transaction`) e a CA em PEM com `\n` literais. Resultado: `current_database()` = `eletra_hml`,
+  `current_user` = `eletra_leitura_hml`. Negativo: com uma CA descartável diferente, a conexão foi recusada
+  (`unable to verify the first certificate`). Senha lida da VPS só no ambiente do comando; nada gravado.
+- Próximo passo: revisão completa da Etapa 0.2 (`874ba5f`; o teste manual já foi feito). Depois, com autorização da pessoa, backup, migrations e seed
   em `eletra_hml` (Etapa 3) e deploy (Etapa 4). Respostas pendentes da pessoa: liberação da 6544/TCP no
   firewall do provedor, URL estável do Preview, matrícula e nome do master de homologação.

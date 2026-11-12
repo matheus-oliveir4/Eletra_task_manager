@@ -248,6 +248,27 @@ se repetir.
   `20261107185408_restringe_exclusao_e_indice_links` aplicadas; 9 tabelas; `eletra_app_hml` com CRUD nas 8
   tabelas da aplicação (privilégios padrão funcionando). Seed com todas as variáveis no ambiente do comando
   (nenhuma herdada do `.env.local`): organização `Eletra` (`America/Sao_Paulo`) e master `5611` em `PENDING`. O
-  link do master foi gravado só em arquivo fora do repositório, com modo `600`, e entregue à pessoa. Depois, com autorização da pessoa, backup, migrations e seed
-  em `eletra_hml` (Etapa 3) e deploy (Etapa 4). Respostas pendentes da pessoa: liberação da 6544/TCP no
-  firewall do provedor, URL estável do Preview, matrícula e nome do master de homologação.
+  link do master foi gravado só em arquivo fora do repositório, com modo `600`, e entregue à pessoa.
+- 2026-11-12: Etapa 0.2 revisada e fechada (orquestrador Claude Code; subagentes):
+  - conformidade (Claude Opus 5.5): ❌ o teste de `\n` literal não exercitava a normalização
+    (`replaceAll("\n", "\n")`) → corrigido em `e7025d7` (visto falhar sem o `.transform`), README com os cinco
+    parâmetros → re-revisão ✅;
+  - qualidade (Claude Opus 5.5): validação do PEM fraca e sem `trim` (espaço inicial, aspas, `\r\n` literal,
+    `PRIVATE KEY` passavam na env e o OpenSSL ignorava a CA) → `9b4333d`: `normalizePem`, regex ancorada com
+    um ou mais blocos, `sslnegotiation` recusado, CA vazia tratada como ausente, helper `errorMessage` nos testes
+    de vazamento (12 testes novos vistos falhar) → re-revisão aprovada;
+  - implementador: Claude Sonnet. Verificação do orquestrador: lint, typecheck, Vitest (50 arquivos, 419
+    testes), build e format:check verdes. Push `199ea8c..9b4333d`.
+- Pendências da Etapa 0.2: o seed (`prisma/seed.ts`) cria o `PrismaPg` só com a `DATABASE_URL`, sem
+  `buildPoolConfig` (contra o PgBouncer depende de `sslmode` na URL, que o `env` recusa com CA); mensagem da CA
+  poderia citar cabeçalhos (`subject=`, `Bag Attributes`); faltam testes de linha em branco entre blocos e `\n`
+  final duplo (funcionam hoje).
+- Lições: (1) separar commits `test:` e `feat:` para o TDD ficar comprovável pelo histórico; (2) no Windows,
+  rode o Vitest com o diretório atual em `C:\` maiúsculo: com `c:\` (como o VS Code às vezes abre o terminal),
+  todas as suítes falham com "Vitest failed to find the runner" (`cd "C:/eletra/Task_maganer"` resolve);
+  (3) o seed lê o `.env.local` para o que faltar: em homologação, passe todas as variáveis dele no comando.
+- 2026-11-12: Preview de `9b4333d` com status `success` na Vercel (o build valida a `DATABASE_SSL_CA` de Preview
+  com a regra nova, obrigatória com `VERCEL_ENV=preview`) e CI
+  [43328988489](https://github.com/matheus-oliveir4/Eletra_task_manager/actions/runs/43328988489) verde.
+- Próximo passo: a pessoa ativa o master pelo link e valida o R5 no navegador (Deployment Protection ligada:
+  o agente não abre a URL); o agente confere no banco e nos logs do PgBouncer. Depois, Etapa 5 (fechamento).

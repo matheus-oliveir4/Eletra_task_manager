@@ -97,8 +97,10 @@ describe("parseEnv: DATABASE_SSL_CA", () => {
     ).toBeUndefined();
   });
 
-  it("normaliza \n literais para quebras de linha reais", () => {
-    const literal = pem.trim().replaceAll("\n", "\n");
+  it("normaliza \\n literais para quebras de linha reais", () => {
+    const literal = pem.trim().replaceAll("\n", "\\n");
+    expect(literal).not.toContain("\n");
+    expect(literal).toContain("\\n");
     expect(
       parseEnv({ ...base, DATABASE_SSL_CA: literal }).DATABASE_SSL_CA,
     ).toBe(pem.trim());

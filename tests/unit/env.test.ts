@@ -8,6 +8,15 @@ const base = {
   BETTER_AUTH_URL: "http://localhost:3000",
 };
 
+function errorMessage(fn: () => unknown): string {
+  try {
+    fn();
+  } catch (error) {
+    return String(error);
+  }
+  throw new Error("Esperava que a função lançasse um erro.");
+}
+
 describe("parseEnv", () => {
   it("aceita variáveis válidas e aplica padrões", () => {
     const env = parseEnv(base);
@@ -106,17 +115,95 @@ describe("parseEnv: DATABASE_SSL_CA", () => {
     ).toBe(pem.trim());
   });
 
-  it("recusa valor sem BEGIN CERTIFICATE, sem vazar o valor", () => {
+  it("recusa valor que não é certificado, sem vazar o valor", () => {
     const bad = "segredo-que-nao-e-certificado";
-    expect(() => parseEnv({ ...base, DATABASE_SSL_CA: bad })).toThrow(
-      /DATABASE_SSL_CA[\s\S]*BEGIN CERTIFICATE/,
+    const message = errorMessage(() =>
+      parseEnv({ ...base, DATABASE_SSL_CA: bad }),
     );
-    try {
-      parseEnv({ ...base, DATABASE_SSL_CA: bad });
-    } catch (error) {
-      expect(String(error)).not.toContain(bad);
-    }
+    expect(message).toMatch(/DATABASE_SSL_CA[\s\S]*BEGIN CERTIFICATE/);
+    expect(message).not.toContain(bad);
   });
+
+  it("normaliza espaço antes do BEGIN e depois do END", () => {
+    expect(
+      parseEnv({ ...base, DATABASE_SSL_CA: `  	${pem.trim()}  ` })
+        .DATABASE_SSL_CA,
+    ).toBe(pem.trim());
+  });
+
+  it("normaliza espaços no início e no fim de cada linha", () => {
+    const spaced = pem.trim().replaceAll("\n", " \n  ");
+    expect(parseEnv({ ...base, DATABASE_SSL_CA: spaced }).DATABASE_SSL_CA).toBe(
+      pem.trim(),
+    );
+  });
+
+  it("normaliza \\r\\n literais", () => {
+    const literal = pem.trim().replaceAll("\n", "\\r\\n");
+    expect(literal).toContain("\\r\\n");
+    expect(literal).not.toContain("\n");
+    expect(
+      parseEnv({ ...base, DATABASE_SSL_CA: literal }).DATABASE_SSL_CA,
+    ).toBe(pem.trim());
+  });
+
+  it("normaliza CRLF real", () => {
+    const crlf = pem.trim().replaceAll("\n", "\r\n");
+    expect(crlf).toContain("\r\n");
+    expect(parseEnv({ ...base, DATABASE_SSL_CA: crlf }).DATABASE_SSL_CA).toBe(
+      pem.trim(),
+    );
+  });
+
+  it("aceita duas CAs concatenadas", () => {
+    const two = pem + pem;
+    expect(parseEnv({ ...base, DATABASE_SSL_CA: two }).DATABASE_SSL_CA).toBe(
+      two,
+    );
+  });
+
+  it.each([
+    ["aspas em volta", `"${pem.trim()}"`],
+    ["só a linha BEGIN", "-----BEGIN CERTIFICATE-----"],
+    [
+      "chave privada seguida de certificado",
+      `-----BEGIN PRIVATE KEY-----
+AAAA
+-----END PRIVATE KEY-----
+${pem}`,
+    ],
+    ["lixo depois do certificado", `${pem}lixo`],
+  ])("recusa %s, sem vazar o valor", (_nome, bad) => {
+    const message = errorMessage(() =>
+      parseEnv({ ...base, DATABASE_SSL_CA: bad }),
+    );
+    expect(message).toMatch(/DATABASE_SSL_CA/);
+    expect(message).not.toContain("MIIFAKE");
+    expect(message).not.toContain("AAAA");
+  });
+
+  it("trata DATABASE_SSL_CA vazia como não definida", () => {
+    expect(
+      parseEnv({ ...base, DATABASE_SSL_CA: "" }).DATABASE_SSL_CA,
+    ).toBeUndefined();
+  });
+
+  it.each(["preview", "production"] as const)(
+    "DATABASE_SSL_CA vazia com VERCEL_ENV=%s é recusada com uma única mensagem",
+    (vercelEnv) => {
+      const message = errorMessage(() =>
+        parseEnv({
+          ...base,
+          BETTER_AUTH_URL: "https://app.exemplo.com",
+          VERCEL_ENV: vercelEnv,
+          DATABASE_SSL_CA: "",
+        }),
+      );
+      expect(
+        message.split("\n").filter((line) => line.startsWith("- ")),
+      ).toHaveLength(1);
+    },
+  );
 
   it.each([
     "sslmode=verify-full",
@@ -124,17 +211,15 @@ describe("parseEnv: DATABASE_SSL_CA", () => {
     "sslcert=a",
     "sslkey=b",
     "ssl=true",
+    "sslnegotiation=direct",
   ])("recusa DATABASE_URL com %s quando há CA, sem vazar a URL", (query) => {
     const url = `postgresql://u:senha123@localhost:5432/db?${query}`;
-    expect(() =>
+    const message = errorMessage(() =>
       parseEnv({ ...base, DATABASE_URL: url, DATABASE_SSL_CA: pem }),
-    ).toThrow(/DATABASE_URL[\s\S]*anular/);
-    try {
-      parseEnv({ ...base, DATABASE_URL: url, DATABASE_SSL_CA: pem });
-    } catch (error) {
-      expect(String(error)).not.toContain("senha123");
-      expect(String(error)).not.toContain("MIIFAKE");
-    }
+    );
+    expect(message).toMatch(/DATABASE_URL[\s\S]*anular/);
+    expect(message).not.toContain("senha123");
+    expect(message).not.toContain("MIIFAKE");
   });
 
   it("aceita DATABASE_URL com outros parâmetros e CA", () => {

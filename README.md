@@ -32,7 +32,7 @@ com temas claro e escuro. Os módulos de projetos, tarefas e sprints são os pr�
    `Copy-Item .env.example .env.local`) e preencha os valores **somente no arquivo local**.
    Configure `DATABASE_URL` e `DIRECT_URL` para `eletra_dev`, `TEST_DATABASE_URL` para `eletra_test`,
    `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `ORG_NAME`, `ORG_TIMEZONE`, `SEED_MASTER_MATRICULA` e
-   `SEED_MASTER_NAME`. `DATABASE_POOL_MAX` é opcional, e `DATABASE_SSL_CA` (CA própria do banco) também, exceto na Vercel; ao defini-la, a `DATABASE_URL` não pode ter `sslmode`, `sslrootcert`, `sslcert`, `sslkey` nem `ssl`. O segredo deve ter pelo menos 32 caracteres e não
+   `SEED_MASTER_NAME`. `DATABASE_POOL_MAX` é opcional, e `DATABASE_SSL_CA` (CA própria do banco) também, exceto na Vercel; ao defini-la, a `DATABASE_URL` não pode ter `sslmode`, `sslrootcert`, `sslcert`, `sslkey`, `ssl` nem `sslnegotiation`. O segredo deve ter pelo menos 32 caracteres e não
    pode começar com `troque-`. Não publique o arquivo nem compartilhe os valores.
 3. Com o PostgreSQL rodando, aplique as migrations locais: `npx prisma migrate dev`.
 4. Execute `npm run db:seed`. Na primeira execução, ele imprime um link de uso único para definir a senha

@@ -9,7 +9,14 @@ function isValidTimeZone(value: string): boolean {
   }
 }
 
-const SSL_URL_PARAMS = ["sslmode", "sslrootcert", "sslcert", "sslkey", "ssl"];
+const SSL_URL_PARAMS = [
+  "sslmode",
+  "sslrootcert",
+  "sslcert",
+  "sslkey",
+  "ssl",
+  "sslnegotiation",
+];
 
 function urlHasSslParams(value: string): boolean {
   try {
@@ -20,6 +27,22 @@ function urlHasSslParams(value: string): boolean {
   }
 }
 
+// Aceita quebras de linha literais (barra invertida + r/n; valor colado em painel de variáveis) e CRLF real; remove espaços de cada linha.
+function normalizePem(value: string): string {
+  return value
+    .replaceAll("\\r\\n", "\n")
+    .replaceAll("\\n", "\n")
+    .replaceAll("\r\n", "\n")
+    .split("\n")
+    .map((line) => line.trim())
+    .join("\n")
+    .trimStart();
+}
+
+// Um ou mais blocos completos, sem nada antes, entre ou depois (o OpenSSL ignoraria o resto).
+const PEM_CERTIFICATES =
+  /^(?:-----BEGIN CERTIFICATE-----\n(?:[A-Za-z0-9+/=]+\n)+-----END CERTIFICATE-----(?:\n+|$))+$/;
+
 // DIRECT_URL, TEST_DATABASE_URL e SEED_* são usados só por ferramentas (Prisma CLI, testes, seed) e validados onde são lidos.
 const schema = z
   .object({
@@ -27,14 +50,18 @@ const schema = z
       .enum(["development", "test", "production"])
       .default("development"),
     DATABASE_URL: z.url(),
-    DATABASE_SSL_CA: z
-      .string()
-      .transform((value) => value.replaceAll("\\n", "\n"))
-      .refine(
-        (value) => value.includes("-----BEGIN CERTIFICATE-----"),
-        "DATABASE_SSL_CA precisa conter um certificado PEM (-----BEGIN CERTIFICATE-----).",
-      )
-      .optional(),
+    DATABASE_SSL_CA: z.preprocess(
+      (value) =>
+        typeof value === "string" && value.trim() === "" ? undefined : value,
+      z
+        .string()
+        .transform(normalizePem)
+        .refine(
+          (value) => PEM_CERTIFICATES.test(value),
+          "DATABASE_SSL_CA precisa conter só certificados PEM completos (de -----BEGIN CERTIFICATE----- a -----END CERTIFICATE-----), sem aspas.",
+        )
+        .optional(),
+    ),
     DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(20).default(5),
     BETTER_AUTH_SECRET: z
       .string()
@@ -79,7 +106,7 @@ const schema = z
     (value) => !(value.DATABASE_SSL_CA && urlHasSslParams(value.DATABASE_URL)),
     {
       message:
-        "DATABASE_URL não pode ter sslmode, sslrootcert, sslcert, sslkey nem ssl quando DATABASE_SSL_CA está definida: no pg, os parâmetros da URL anulariam a CA.",
+        "DATABASE_URL não pode ter sslmode, sslrootcert, sslcert, sslkey, ssl nem sslnegotiation quando DATABASE_SSL_CA está definida: no pg, os parâmetros da URL anulariam a CA.",
       path: ["DATABASE_URL"],
     },
   )

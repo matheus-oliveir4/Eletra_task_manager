@@ -237,7 +237,11 @@ se repetir.
   ao PgBouncer (só linhas de `stats` no log), a VPS escuta em `*:6544`, `ufw` inativo e `iptables` INPUT
   ACCEPT; desta máquina a 6544 não responde. Conclusão: bloqueio no firewall do **provedor** da VPS. Além
   disso, `199ea8c` ainda não usa a `DATABASE_SSL_CA`, e o `eletra_hml` não tem migrations nem usuários.
-- Próximo passo: (1) a pessoa libera 6544/TCP no painel do provedor; (2) revisão completa da Etapa 0.2
-  (`874ba5f`; o teste manual já foi feito) e push; (3) Etapa 3 com aprovação da pessoa. Depois, com autorização da pessoa, backup, migrations e seed
+- 2026-11-12: a pessoa acrescentou no firewall da Hostinger a regra `Accept` TCP 6544 de qualquer origem,
+  acima do `Drop`, e sincronizou. Conferido desta máquina: 22, 80, 443 e 6544 abertas; 5432 e 6543 continuam
+  fechadas. Conexão direta pela internet (sem túnel) com `eletra_leitura_hml`: TLS com a CA → `eletra_hml`;
+  sem TLS → `SSL required`.
+- Próximo passo: (1) revisão completa da Etapa 0.2 (`874ba5f`; o teste manual já foi feito) e push;
+  (2) Etapa 3 com aprovação da pessoa (matrícula e nome do master de homologação pendentes). Depois, com autorização da pessoa, backup, migrations e seed
   em `eletra_hml` (Etapa 3) e deploy (Etapa 4). Respostas pendentes da pessoa: liberação da 6544/TCP no
   firewall do provedor, URL estável do Preview, matrícula e nome do master de homologação.

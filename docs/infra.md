@@ -134,10 +134,10 @@ Assine um novo `server.crt` com a mesma CA (`/opt/eletra-db/tls/server.ext` tem 
 
 ## Riscos e pendências
 
-- **Alcance externo da porta 6544 não confirmado.** Da máquina de desenvolvimento, só a porta 22 da VPS
-  responde; as portas 5432 e 6543 dos serviços compartilhados também não. Pode ser o firewall do provedor da VPS
-  ou a rede local. Confira no painel do provedor se a 6544/TCP está liberada. A prova final é o Preview da
-  Vercel conectar.
+- **Firewall do provedor (Hostinger):** só libera TCP 22, 80, 443 e 6544, nessa ordem, antes de um `Drop` geral.
+  A regra da 6544 (`Accept`, TCP, origem `Any`) foi acrescentada pela pessoa responsável em 2026-11-12. Mudanças
+  nesse firewall só valem depois de **Sincronizar** no painel. As portas 5432 e 6543 dos serviços compartilhados
+  continuam fechadas para fora; não as libere.
 - A VPS não tem `ufw` ativo. Sem IPs fixos de saída na Vercel, a 6544 fica aberta à internet, protegida por TLS
   e SCRAM, com senhas aleatórias de 256 bits. Se o plano da Vercel oferecer IPs fixos, restrinja a porta a eles.
 - Fora do escopo da Eletra, mas registrado: o PostgreSQL compartilhado da VPS está publicado na porta 5432 em

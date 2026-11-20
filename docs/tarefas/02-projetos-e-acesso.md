@@ -185,6 +185,16 @@ Faça commit a cada etapa, separando `test:` de `feat:`, e push em `homologacao`
   `/admin/equipes`, `/admin/equipes/[id]`, `/admin/espacos` e `/admin/espacos/[id]`; menu com Equipes e
   Espaços para master e adm. Commits `bcbf721` a `eea1389`. Sem revisão própria: as telas entram na
   revisão agrupada da Etapa 7, conforme o plano. Próximo passo: Etapa 5 (projetos).
+- 2026-11-20: Etapa 5 concluída. Rótulos e validação (`src/lib/projects.ts`, `src/lib/validation/projects.ts`),
+  datas sem horário em `src/lib/dates.ts`; serviços e actions em `src/server/projects/` (`listProjects`,
+  `getProjectOverview`, `createProject`, `updateProject`, `changeProjectManager`); telas `/projetos`,
+  `/projetos/novo`, `/projetos/[id]` (com `not-found`) e `/projetos/[id]/configuracoes` (só a seção Dados);
+  item "Projetos" no menu para todos. Commits `e415b0b` a `8c9f402`. Revisão única do servidor das Etapas 4
+  e 5 (`3283f2d..8c9f402 -- src/server src/lib`): aprovada, sem críticos; o importante (D3) e dois menores
+  foram corrigidos em `521481a` e `faa8fce` (com os commits `test:` antes de cada um); re-revisão aprovada.
+  Testes de formulário com corrida (`folder-list`, `org-entity-form`, `project-form`) corrigidos em `a6e6e52`
+  e `02dd07d`. Suíte: 883 testes, verificação completa verde duas vezes seguidas. Próximo passo: Etapa 6
+  (compartilhamento).
 
 ## Lições e pendências
 
@@ -212,7 +222,35 @@ Faça commit a cada etapa, separando `test:` de `feat:`, e push em `homologacao`
 - Formulários que podem coexistir na mesma tela precisam de `id` próprio no `Field` (o padrão é
   `campo-<name>`, que colide). Use ids com prefixo, como em `EntityForm` e `FolderList`.
 - Pendência para a Etapa 8: conferência visual de `/admin/equipes` e `/admin/espacos` (desktop e celular,
-  dois temas) com capturas.
+  dois temas) com capturas. Inclui agora `/projetos`, `/projetos/novo`, `/projetos/[id]` e
+  `/projetos/[id]/configuracoes`.
+- Desvios do plano na Etapa 5: (1) `/projetos/[id]/configuracoes` foi criada já aqui, só com a seção Dados
+  (`ProjectForm` em modo edição), para o link "Configurações" da visão geral não levar a 404; a Etapa 6
+  acrescenta Gestor e Compartilhamento, a 7 o Arquivamento. Em projeto arquivado a página mostra só a faixa de
+  somente leitura; sem nível para editar, "sem permissão" (D13). O espaço atual arquivado continua como opção
+  no seletor (D7). (2) `parseProjectListFilters` devolve nomes de domínio (`q`, `spaceId`, `status`,
+  `archived`). (3) O título das páginas do projeto sai de `src/app/(app)/projetos/[id]/project-title.ts`,
+  porque `page.tsx` não aceita exports extras.
+- Decisão da pessoa após a revisão da Etapa 5 (D3 refinado): na troca de gestor, master ou adm anterior não
+  recebe compartilhamento; convidado anterior recebe Comentar sem Financeiro; os demais, Administrar com
+  Financeiro. Um compartilhamento individual ativo menor é elevado (`projectShare.update`, `reason:
+  "previousManager"`), nunca rebaixado.
+- React 19 chama `form.reset()` depois de uma action: select controlado (`value`) fica dessincronizado do DOM.
+  Nos formulários com action, use `defaultValue` e remonte por `key`; o estado só filtra opções.
+- No cliente, o `redirect()` de uma Server Action chega como exceção à função do `useActionState`. Se ela
+  tiver `try/catch`, chame `unstable_rethrow(error)` antes de transformar o erro em mensagem.
+- Nos testes de formulário com action, espere o estado final com `vi.waitFor` (valor, `aria-invalid`, foco,
+  toast): `findByLabelText` devolve o campo antigo antes do reset ou da remontagem, e o foco e o toast vêm em
+  efeitos depois do commit. Sob carga, a asserção única falhava às vezes.
+- Pendências menores da revisão da Etapa 5 (sem bloqueio): corridas checagem→escrita fora da transação em
+  `createProject` (espaço arquivado no meio), `createFolder` e `addTeamMember` (efeitos tolerados por D4 e
+  D7); a lista busca todos os projetos visíveis para montar o filtro de espaços (sem limite; trocar por
+  `space.findMany` com `NESTED_ALLOWED` revisado se o volume crescer); a busca remove `%`, `_` e `\` como em
+  `listUsers`; `findSpaceInOrg` duplicado entre `projects/` e `spaces/`; testes que faltam: troca de espaço
+  com pasta do novo espaço, conflito de versão na troca de gestor e o corte de 200 linhas. Da re-revisão:
+  conflito de versão ao elevar o compartilhamento do gestor anterior responde com a mensagem genérica e o
+  autor da última mudança do compartilhamento; trocar por um `CONFLICT` com texto próprio ("O acesso do
+  gestor anterior mudou; tente de novo.") se aparecer na prática.
 - Pendência opcional (revisão da Etapa 2): CHECKs de coerência `status = REVOKED ⇔ revokedAt` em
   `project_share` e `archivedAt`/`archivedById` juntos em `space` e `project`. Se a pessoa quiser no banco,
   o momento barato é uma migration aditiva antes da Etapa 9; senão, ficam como regra da aplicação.

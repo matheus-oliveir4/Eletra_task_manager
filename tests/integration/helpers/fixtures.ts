@@ -59,3 +59,95 @@ export async function createSession(userId: string) {
     },
   });
 }
+
+export async function createTeam(options: {
+  organizationId: string;
+  createdById: string;
+  name?: string;
+  disabled?: boolean;
+}) {
+  sequence += 1;
+  const name = options.name ?? `Equipe ${sequence}`;
+  return db.team.create({
+    data: {
+      organizationId: options.organizationId,
+      name,
+      nameKey: name.toLowerCase(),
+      createdById: options.createdById,
+      disabledAt: options.disabled ? new Date() : null,
+    },
+  });
+}
+
+export async function addMember(options: {
+  organizationId: string;
+  teamId: string;
+  userId: string;
+  addedById: string;
+}) {
+  return db.teamMember.create({ data: options });
+}
+
+export async function createSpace(options: {
+  organizationId: string;
+  createdById: string;
+  name?: string;
+  archived?: boolean;
+}) {
+  sequence += 1;
+  const name = options.name ?? `Espaço ${sequence}`;
+  return db.space.create({
+    data: {
+      organizationId: options.organizationId,
+      name,
+      nameKey: name.toLowerCase(),
+      createdById: options.createdById,
+      archivedAt: options.archived ? new Date() : null,
+    },
+  });
+}
+
+export async function createProject(options: {
+  organizationId: string;
+  spaceId: string;
+  managerId: string;
+  name?: string;
+  archived?: boolean;
+}) {
+  sequence += 1;
+  return db.project.create({
+    data: {
+      organizationId: options.organizationId,
+      spaceId: options.spaceId,
+      managerId: options.managerId,
+      createdById: options.managerId,
+      name: options.name ?? `Projeto ${sequence}`,
+      archivedAt: options.archived ? new Date() : null,
+    },
+  });
+}
+
+export async function shareWith(options: {
+  organizationId: string;
+  projectId: string;
+  createdById: string;
+  userId?: string;
+  teamId?: string;
+  level: "VIEW" | "COMMENT" | "EDIT" | "ADMIN";
+  finance?: boolean;
+  revoked?: boolean;
+}) {
+  return db.projectShare.create({
+    data: {
+      organizationId: options.organizationId,
+      projectId: options.projectId,
+      createdById: options.createdById,
+      userId: options.userId,
+      teamId: options.teamId,
+      level: options.level,
+      finance: options.finance ?? false,
+      status: options.revoked ? "REVOKED" : "ACTIVE",
+      revokedAt: options.revoked ? new Date() : null,
+    },
+  });
+}

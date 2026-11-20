@@ -21,6 +21,32 @@ enum UserStatus {
   DISABLED
 }
 
+enum ProjectStatus {
+  PLANNED
+  IN_PROGRESS
+  PAUSED
+  DONE
+}
+
+enum ProjectPriority {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum PermissionLevel {
+  VIEW
+  COMMENT
+  EDIT
+  ADMIN
+}
+
+enum ShareStatus {
+  ACTIVE
+  REVOKED
+}
+
 enum AccessLinkPurpose {
   INVITE
   PASSWORD_RESET
@@ -33,43 +59,61 @@ enum AccessLinkStatus {
 }
 
 model Organization {
-  id        String     @id @default(cuid())
-  name      String
-  timezone  String     @default("America/Sao_Paulo")
-  createdAt DateTime   @default(now())
-  updatedAt DateTime   @updatedAt
-  users     User[]
-  auditLogs AuditLog[]
+  id             String          @id @default(cuid())
+  name           String
+  timezone       String          @default("America/Sao_Paulo")
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  users          User[]
+  auditLogs      AuditLog[]
+  teams          Team[]
+  teamMembers    TeamMember[]
+  spaces         Space[]
+  projectFolders ProjectFolder[]
+  projects       Project[]
+  projectShares  ProjectShare[]
 
   @@map("organization")
 }
 
 model User {
-  id              String       @id @default(cuid())
-  name            String
-  email           String       @unique
-  emailVerified   Boolean      @default(false)
-  image           String?
-  username        String?      @unique
-  displayUsername String?
-  contactEmail    String?
-  role            Role         @default(MEMBER)
-  status          UserStatus   @default(PENDING)
-  version         Int          @default(1)
-  disabledAt      DateTime?
-  organizationId  String
-  organization    Organization @relation(fields: [organizationId], references: [id])
-  createdById     String?
-  createdBy       User?        @relation("UserCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
-  createdUsers    User[]       @relation("UserCreatedBy")
-  createdAt       DateTime     @default(now())
-  updatedAt       DateTime     @updatedAt
-  sessions        Session[]
-  accounts        Account[]
-  accessLinks     AccessLink[] @relation("AccessLinkUser")
-  issuedLinks     AccessLink[] @relation("AccessLinkCreatedBy")
-  revokedLinks    AccessLink[] @relation("AccessLinkRevokedBy")
-  auditLogs       AuditLog[]
+  id               String          @id @default(cuid())
+  name             String
+  email            String          @unique
+  emailVerified    Boolean         @default(false)
+  image            String?
+  username         String?         @unique
+  displayUsername  String?
+  contactEmail     String?
+  role             Role            @default(MEMBER)
+  status           UserStatus      @default(PENDING)
+  version          Int             @default(1)
+  disabledAt       DateTime?
+  organizationId   String
+  organization     Organization    @relation(fields: [organizationId], references: [id])
+  createdById      String?
+  createdBy        User?           @relation("UserCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  createdUsers     User[]          @relation("UserCreatedBy")
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+  sessions         Session[]
+  accounts         Account[]
+  accessLinks      AccessLink[]    @relation("AccessLinkUser")
+  issuedLinks      AccessLink[]    @relation("AccessLinkCreatedBy")
+  revokedLinks     AccessLink[]    @relation("AccessLinkRevokedBy")
+  auditLogs        AuditLog[]
+  createdTeams     Team[]          @relation("TeamCreatedBy")
+  teamMemberships  TeamMember[]    @relation("TeamMemberUser")
+  addedTeamMembers TeamMember[]    @relation("TeamMemberAddedBy")
+  createdSpaces    Space[]         @relation("SpaceCreatedBy")
+  archivedSpaces   Space[]         @relation("SpaceArchivedBy")
+  createdFolders   ProjectFolder[] @relation("FolderCreatedBy")
+  managedProjects  Project[]       @relation("ProjectManager")
+  createdProjects  Project[]       @relation("ProjectCreatedBy")
+  archivedProjects Project[]       @relation("ProjectArchivedBy")
+  projectShares    ProjectShare[]  @relation("ProjectShareUser")
+  createdShares    ProjectShare[]  @relation("ProjectShareCreatedBy")
+  revokedShares    ProjectShare[]  @relation("ProjectShareRevokedBy")
 
   @@unique([organizationId], map: "user_one_master_per_org", where: raw("\"role\" = 'MASTER'"))
   @@index([organizationId, status])
@@ -169,4 +213,145 @@ model AuditLog {
   @@index([entityType, entityId, createdAt])
   @@index([organizationId, createdAt])
   @@map("audit_log")
+}
+
+model Team {
+  id             String         @id @default(cuid())
+  organizationId String
+  organization   Organization   @relation(fields: [organizationId], references: [id])
+  name           String
+  nameKey        String
+  description    String?
+  disabledAt     DateTime?
+  version        Int            @default(1)
+  createdById    String
+  createdBy      User           @relation("TeamCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+  members        TeamMember[]
+  shares         ProjectShare[]
+
+  @@unique([organizationId, nameKey])
+  @@map("team")
+}
+
+model TeamMember {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  teamId         String
+  team           Team         @relation(fields: [teamId], references: [id], onDelete: Restrict)
+  userId         String
+  user           User         @relation("TeamMemberUser", fields: [userId], references: [id], onDelete: Restrict)
+  addedById      String
+  addedBy        User         @relation("TeamMemberAddedBy", fields: [addedById], references: [id], onDelete: Restrict)
+  createdAt      DateTime     @default(now())
+
+  @@unique([teamId, userId])
+  @@index([userId])
+  @@map("team_member")
+}
+
+model Space {
+  id             String          @id @default(cuid())
+  organizationId String
+  organization   Organization    @relation(fields: [organizationId], references: [id])
+  name           String
+  nameKey        String
+  description    String?
+  archivedAt     DateTime?
+  archivedById   String?
+  archivedBy     User?           @relation("SpaceArchivedBy", fields: [archivedById], references: [id], onDelete: Restrict)
+  version        Int             @default(1)
+  createdById    String
+  createdBy      User            @relation("SpaceCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  folders        ProjectFolder[]
+  projects       Project[]
+
+  @@unique([organizationId, nameKey])
+  @@map("space")
+}
+
+model ProjectFolder {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  spaceId        String
+  space          Space        @relation(fields: [spaceId], references: [id], onDelete: Restrict)
+  name           String
+  nameKey        String
+  version        Int          @default(1)
+  createdById    String
+  createdBy      User         @relation("FolderCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  projects       Project[]
+
+  @@unique([spaceId, nameKey])
+  @@map("project_folder")
+}
+
+model Project {
+  id             String          @id @default(cuid())
+  organizationId String
+  organization   Organization    @relation(fields: [organizationId], references: [id])
+  spaceId        String
+  space          Space           @relation(fields: [spaceId], references: [id], onDelete: Restrict)
+  folderId       String?
+  folder         ProjectFolder?  @relation(fields: [folderId], references: [id], onDelete: Restrict)
+  name           String
+  description    String?
+  objective      String?
+  scope          String?
+  managerId      String
+  manager        User            @relation("ProjectManager", fields: [managerId], references: [id], onDelete: Restrict)
+  plannedStart   DateTime?       @db.Date
+  plannedEnd     DateTime?       @db.Date
+  priority       ProjectPriority @default(MEDIUM)
+  status         ProjectStatus   @default(PLANNED)
+  archivedAt     DateTime?
+  archivedById   String?
+  archivedBy     User?           @relation("ProjectArchivedBy", fields: [archivedById], references: [id], onDelete: Restrict)
+  version        Int             @default(1)
+  createdById    String
+  createdBy      User            @relation("ProjectCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  shares         ProjectShare[]
+
+  @@index([organizationId, archivedAt])
+  @@index([spaceId])
+  @@index([managerId])
+  @@map("project")
+}
+
+model ProjectShare {
+  id             String          @id @default(cuid())
+  organizationId String
+  organization   Organization    @relation(fields: [organizationId], references: [id])
+  projectId      String
+  project        Project         @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  userId         String?
+  user           User?           @relation("ProjectShareUser", fields: [userId], references: [id], onDelete: Restrict)
+  teamId         String?
+  team           Team?           @relation(fields: [teamId], references: [id], onDelete: Restrict)
+  level          PermissionLevel
+  finance        Boolean         @default(false)
+  status         ShareStatus     @default(ACTIVE)
+  version        Int             @default(1)
+  createdById    String
+  createdBy      User            @relation("ProjectShareCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  revokedAt      DateTime?
+  revokedById    String?
+  revokedBy      User?           @relation("ProjectShareRevokedBy", fields: [revokedById], references: [id], onDelete: Restrict)
+
+  @@unique([projectId, userId], map: "project_share_active_user", where: raw("\"status\" = 'ACTIVE'"))
+  @@unique([projectId, teamId], map: "project_share_active_team", where: raw("\"status\" = 'ACTIVE'"))
+  @@index([userId])
+  @@index([teamId])
+  @@map("project_share")
 }

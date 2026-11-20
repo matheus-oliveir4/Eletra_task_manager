@@ -172,8 +172,13 @@ Faça commit a cada etapa, separando `test:` de `feat:`, e push em `homologacao`
 - 2026-11-20: Etapa 2 concluída. Migration `20261120213438_projetos_e_acesso` (aditiva: 4 enums, 6 tabelas,
   únicos parciais de compartilhamento ativo, CHECKs `project_share_one_target` e `project_planned_dates`)
   aplicada só em `eletra_dev` e `eletra_test`. Commits `153ee52` (test), `ecac847` (feat) e o ajuste dos
-  testes após a revisão. Revisão única aprovada sem críticos nem importantes. Suíte: 429 testes. Próximo
-  passo: Etapa 3 (política e escopo).
+  testes após a revisão. Revisão única aprovada sem críticos nem importantes. Suíte: 429 testes. CI verde.
+- 2026-11-20: Etapa 3 concluída. `maxLevel` e rótulos; `resolveProjectPermission` e `can`/`authorize` com
+  ações de organização e de projeto (`src/server/authz/policy.ts`); `visibleProjectsWhere` e
+  `getProjectAccess` (`src/server/authz/project-access.ts`). Commits `e356b9c` a `26c3b72` e, após a
+  revisão, `967cd0c` (varredura endurecida e testes de concessões inativas) e `2de22a6` (equipe restrita à
+  organização do ator). Revisão única aprovada; o item importante (varredura) foi corrigido. Suíte: 704
+  testes. Próximo passo: Etapa 4 (equipes e espaços).
 
 ## Lições e pendências
 
@@ -184,6 +189,14 @@ Faça commit a cada etapa, separando `test:` de `feat:`, e push em `homologacao`
 - Integridade entre tabelas fica na aplicação (revisão da Etapa 2): a pasta do projeto deve ser do mesmo
   espaço (teste na Etapa 5), e os serviços derivam o `organizationId` do ator ou do registro pai, nunca da
   entrada do formulário.
+- Escopo de projetos (revisão da Etapa 3): a varredura `tests/unit/server/project-scope-scan.test.ts` recusa
+  acesso direto ao modelo `project` fora de `ALLOWED` e leitura por relação (`projects:`,
+  `managedProjects:` etc.) em `src/server` fora de `NESTED_ALLOWED`. Toda entrada nova nessas listas é
+  revisada: o filtro aninhado precisa usar `visibleProjectsWhere(actor)`. A `permission` passada a `can`
+  vem sempre de `getProjectAccess`, nunca montada à mão.
+- Perguntas abertas sem resposta explícita (2026-11-20), seguindo o padrão recomendado até a pessoa dizer
+  outra coisa: os CHECKs de coerência opcionais abaixo não entram no banco (ficam como regra da
+  aplicação), e o `AGENTS.md` não foi alterado (a regra de economia de subagentes vale para esta tarefa).
 - Pendência opcional (revisão da Etapa 2): CHECKs de coerência `status = REVOKED ⇔ revokedAt` em
   `project_share` e `archivedAt`/`archivedById` juntos em `space` e `project`. Se a pessoa quiser no banco,
   o momento barato é uma migration aditiva antes da Etapa 9; senão, ficam como regra da aplicação.

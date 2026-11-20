@@ -190,7 +190,7 @@ export async function addTeamMember(
   if (team.disabledAt)
     throw new DomainError(
       "INVALID_STATE",
-      "Reative a equipe antes de mudar os integrantes.",
+      "Reative a equipe antes de adicionar integrantes.",
     );
   if (user.role === "GUEST")
     throw new DomainError("INVALID_STATE", "Convidados não entram em equipes.");

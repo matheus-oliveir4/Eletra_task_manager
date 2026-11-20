@@ -145,10 +145,9 @@ export async function changeProjectManager(
     actor,
     input.projectId,
   );
-  authorize(actor, "project.changeManager", {
-    permission,
-    archived: Boolean(project.archivedAt),
-  });
+  if (project.archivedAt)
+    throw new DomainError("INVALID_STATE", ARCHIVED_MESSAGE);
+  authorize(actor, "project.changeManager", { permission, archived: false });
   const invalidManager = (message: string) =>
     new DomainError("INVALID_STATE", message, { field: "managerId" });
   if (input.managerId === project.managerId)

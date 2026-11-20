@@ -1,0 +1,163 @@
+# Tarefa 02 — Subprojeto 1: equipes, espaços, projetos, compartilhamento e arquivamento
+
+Briefing e documento de estado. Leia antes o `AGENTS.md` inteiro, a tabela de subprojetos em
+`docs/superpowers/specs/2026-11-07-fundacao-design.md` e, em `prompt_implementacao_gestao_projetos.md`, só
+as seções 3, 4, 14 e 16 (linhas 27–72, 306–315 e 332–363). Este arquivo define o escopo. A especificação
+e o plano detalhados são escritos na primeira etapa e passam a ser o contrato depois de aprovados.
+
+## Objetivo
+
+Entregar o primeiro módulo de uso real. Master e adm organizam o trabalho em **espaços** e **equipes**;
+os projetos são criados, compartilhados com pessoas e equipes em níveis de acesso, consultados só por
+quem tem acesso, arquivados e restaurados sem perder histórico. Critérios do prompt: **AC-01, AC-02 e
+AC-19**.
+
+## Como executar (decisão da pessoa em 2026-11-20: economia de subagentes)
+
+- A sessão principal implementa direto, sem subagente implementador.
+- **Revisão:** um único subagente revisor (o modelo mais capaz), que cobre conformidade e qualidade num só
+  relatório (`docs/agentes/revisor-conformidade.md` mais o bloco "Foque em" de
+  `docs/agentes/revisor-qualidade.md`). Uma revisão por etapa que toque `prisma/`, `src/server/authz/` ou
+  ações com permissão; etapas só de tela podem ser agrupadas numa revisão. Nenhum outro subagente sem
+  necessidade clara.
+- Uma etapa por sessão quando o contexto pesar. Pare ao fim de cada etapa, registre aqui e pergunte se
+  segue.
+- Esta regra diverge do trecho "Execução com agentes" do `AGENTS.md`. Na primeira etapa, proponha à pessoa
+  atualizar aquele trecho para registrá-la.
+
+## Etapa 0 — Decisões da pessoa (uma única pergunta, antes da especificação)
+
+Pergunte as quatro de uma vez, com a recomendação marcada:
+
+1. **Quem cria projetos?** Recomendado: master e adm criam espaços; qualquer integrante (`MEMBER`) cria
+   projeto num espaço e vira o gestor dele; convidado (`GUEST`) nunca cria. Alternativas: só master/adm; ou
+   uma permissão "pode criar projetos" por usuário.
+2. **Como o acesso é concedido?** Recomendado: no projeto, para pessoas e equipes, com nível
+   Ver/Comentar/Editar/Administrar e o sinalizador Financeiro; o acesso efetivo é o maior nível recebido; o
+   espaço só organiza e não dá acesso; master e adm têm Administrar em todos. Alternativa: também
+   compartilhar o espaço inteiro, com herança para os projetos dele.
+3. **Compartilhar exige aceite?** Recomendado: acesso imediato para usuários e equipes ativos; o
+   compartilhamento tem estado ativo/revogado com histórico (os convites de conta com
+   pendente/aceito/revogado já existem). Alternativa: convite com aceite.
+4. **Quais campos do projeto entram agora (seção 3.3)?** Recomendado: nome, descrição, objetivo, escopo,
+   gestor, início e término previstos, prioridade, situação e pasta opcional. Entregas, marcos e orçamento
+   ficam para o subprojeto 5, que tem as regras de metas e custos. Alternativa: todos os campos agora.
+
+Registre as respostas em "Decisões" no fim deste arquivo. Se alguma diferir da recomendação, ajuste os
+requisitos abaixo na especificação.
+
+## Base que já existe (confira no código antes de usar)
+
+- Papéis `MASTER`, `ADMIN`, `MEMBER` e `GUEST`, e estados `PENDING`, `ACTIVE` e `DISABLED`
+  (`prisma/schema.prisma`).
+- `src/lib/permission-levels.ts`: `PERMISSION_LEVELS` (`VIEW < COMMENT < EDIT < ADMIN`), `ProjectPermission`
+  `{ level, finance }` e `hasLevel`.
+- `src/server/authz/policy.ts`: `Actor`, `can` e `authorize` (hoje só para ações sobre usuários). Estenda
+  esse padrão; não crie um segundo sistema.
+- `requireUser()` (`src/server/auth/session.ts`), `recordAudit` (`src/server/audit/`), `DomainError` e
+  `FORBIDDEN_MESSAGE` (`src/server/errors.ts`), utilitários de action em `src/server/action-utils.ts`.
+- Convenção de concorrência R5 da Fundação: campo `version`, `where: { id, version }` e conflito com quem
+  alterou e quando.
+- Telas: `src/components/app-shell/nav-items.tsx` (menu), `feedback/` (vazio, erro, sem permissão),
+  `forms/`, e a administração de usuários (`src/app/(app)/admin/usuarios`) como modelo de lista, filtros,
+  formulário e ações.
+- Testes: `tests/unit`, `tests/integration` (banco `eletra_test`, helpers em `tests/integration/helpers`) e
+  `e2e/` (Playwright, com `permissions.spec.ts` e `helpers.ts`).
+
+## Requisitos (com as recomendações da Etapa 0)
+
+- **R1. Equipes.** Master e adm criam, renomeiam e desativam equipes e gerenciam os integrantes. Uma pessoa
+  pode estar em várias equipes. Convidados não entram em equipes. Sair da equipe não apaga autoria.
+- **R2. Espaços.** Master e adm criam, editam e arquivam espaços. Pastas opcionais dentro do espaço agrupam
+  projetos. Criar um projeto não exige pasta.
+- **R3. Projetos.** Os campos vêm da decisão 4. Situação: planejado, em andamento, pausado e concluído;
+  arquivar é separado da situação. Prioridade: baixa, média, alta e crítica. O gestor é uma pessoa ativa
+  com nível Administrar no projeto. Edição com `version` (R5).
+- **R4. Compartilhamento.** Com pessoa ou equipe, com nível e sinalizador Financeiro. Mudar nível e revogar
+  ficam no histórico. Convidado: no máximo Comentar, e só compartilhamento individual. O acesso é calculado
+  a cada requisição, sem cache entre requisições: sair da equipe, ser revogado ou desativado corta o acesso
+  na hora.
+- **R5. Escopo de leitura (AC-02).** Toda consulta de projeto passa por uma função de escopo em
+  `src/server/` (ex.: `visibleProjectsWhere(actor)` e `getProjectPermission(actor, projectId)`). Sem acesso,
+  página, link direto, busca e listagem respondem como inexistente (404, sem revelar que o projeto existe).
+  Nenhuma rota consulta projeto sem passar pelo escopo.
+- **R6. Arquivamento (AC-19).** Arquivar e restaurar exigem Administrar no projeto. O projeto arquivado sai
+  da lista padrão (filtro "Arquivados"), fica só leitura para todos e mantém compartilhamentos, gestor e
+  histórico. Antes de arquivar, a tela explica o impacto e que a ação é reversível. Não há exclusão
+  definitiva neste subprojeto.
+- **R7. Auditoria.** Criar, editar, compartilhar, mudar nível, revogar, arquivar e restaurar, com antes e
+  depois, inclusive para equipes, integrantes e espaços.
+- **R8. Telas** (Server Components por padrão, `frontend-design`, mobile-first, temas claro e escuro, WCAG
+  2.2 AA, `<h1>` e metadados por página, estados de carregamento, vazio e erro):
+  - `/projetos`: lista com busca e filtros por espaço, situação e arquivados;
+  - `/projetos/novo`;
+  - `/projetos/[id]`: visão geral;
+  - `/projetos/[id]/configuracoes`: dados, compartilhamento e arquivamento;
+  - `/admin/equipes` e `/admin/espacos`;
+  - itens novos no menu conforme o papel.
+
+## Restrições
+
+- Schema: só migrations novas e aditivas, criadas localmente com `prisma migrate dev`. Mudança de schema
+  exige aprovação da especificação pela pessoa (`AGENTS.md`, seção 5). Toda entidade nova tem
+  `organizationId`.
+- Toda Server Action valida com Zod, chama `requireUser` e autoriza pela política central. Nenhum código fora
+  de `src/server/` importa o banco.
+- Aplicar a migration em `eletra_hml` é uma etapa final separada: `pg_dump` antes, `migrate deploy` pelo
+  túnel e aprovação explícita (ver `docs/infra.md` e as lições de `docs/tarefas/01-homologacao.md`, inclusive
+  o caminho `C:/...` do `sslrootcert`).
+- Ambiente Windows: rode o Vitest com o diretório atual em `C:\` maiúsculo (`cd "C:/eletra/Task_maganer"`).
+  Saída longa de comando vai para arquivo; leia só o resumo e os erros.
+
+## Critérios de aceite (cada um coberto por teste)
+
+1. **AC-01:** o gestor cria um projeto e o compartilha com uma equipe. Um integrante da equipe o encontra na
+   lista e o abre; o nível recebido limita o que ele pode fazer. Teste de integração e E2E.
+2. **AC-02:** um usuário sem acesso recebe 404 no link direto, não vê o projeto na lista nem na busca e não
+   consegue executar nenhuma action do projeto. O mesmo vale depois de ser revogado, de sair da equipe ou de
+   ser desativado. Teste de integração para cada caminho e E2E do link direto.
+3. **AC-19:** arquivar e restaurar preservam compartilhamentos, gestor, auditoria e campos. O projeto
+   arquivado é só leitura. Teste de integração e E2E.
+4. Matriz da política em teste unitário: papel × nível × ação, incluindo convidado limitado a Comentar e
+   master/adm.
+5. Toda action nova tem teste de entrada válida, entrada inválida e usuário sem permissão, além do teste de
+   contrato com a tela.
+6. Loop completo verde (`lint`, `typecheck`, `test`, `build`, `format:check`), `npm run test:e2e` verde e CI
+   verde.
+7. Migration aplicada em `eletra_hml` com backup anterior registrado, e fluxos validados pela pessoa no
+   Preview.
+
+## Fora do escopo
+
+Tarefas, listas e sprints (subprojetos 2 e 3); entregas, marcos, orçamento e custos (subprojeto 5, salvo
+outra resposta na decisão 4); compartilhamento de espaço com herança (salvo outra resposta na decisão 2);
+exclusão definitiva e política de retenção; notificações; produção e PR para `main`.
+
+## Plano (etapas; o plano detalhado sai da Etapa 1)
+
+1. **Especificação e plano:** use as skills `superpowers:brainstorming` (sem o companheiro visual) e
+   `superpowers:writing-plans`. Salve em `docs/superpowers/specs/<data>-projetos-design.md` e
+   `docs/superpowers/plans/<data>-projetos.md`. A pessoa aprova antes de qualquer código.
+2. **Schema e migration local:** `Team`, `TeamMember`, `Space`, `ProjectFolder`, `Project`, `ProjectShare` e
+   os enums. Revisão.
+3. **Política e escopo:** extensão de `policy.ts`, `getProjectPermission` e `visibleProjectsWhere`, com
+   testes unitários e de integração. Revisão.
+4. **Equipes e espaços:** server, actions e telas de administração.
+5. **Projetos:** criar, editar, listar com busca e filtros, visão geral.
+6. **Compartilhamento:** pessoas e equipes, níveis, revogação e auditoria. Revisão.
+7. **Arquivamento e restauração.** Revisão, que pode ser agrupada com a das telas 4 e 5.
+8. **E2E** de AC-01, AC-02 e AC-19, conferência visual (desktop e celular, dois temas) e verificação
+   completa.
+9. **Homologação:** push, backup e `migrate deploy` em `eletra_hml` com aprovação, Preview e validação pela
+   pessoa. Pare e pergunte sobre a próxima tarefa.
+
+Faça commit a cada etapa, separando `test:` de `feat:`, e push em `homologacao` no fechamento de cada etapa.
+
+## Decisões
+
+- 2026-11-20: execução com o mínimo de subagentes, conforme "Como executar" acima.
+
+## Estado
+
+- 2026-11-20: briefing criado (Claude Code) após o fechamento da Tarefa 01. Nenhuma etapa iniciada. Próximo
+  passo: Etapa 0 (pergunta das quatro decisões) e Etapa 1 (especificação e plano).

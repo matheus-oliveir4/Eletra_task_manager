@@ -305,5 +305,5 @@ se repetir.
   `<noscript>` no login e título esperado em `e2e/helpers.ts` (Etapa 0.1); a tela de login mostra 403 como
   senha inválida, o que dificulta diagnosticar origem errada (avaliar uma mensagem própria para 403 sem
   revelar se a conta existe); usuário de teste `6733` pendente em `eletra_hml` (pode ser desativado).
-- Próximo passo: a pessoa decide a próxima tarefa (produção ou o primeiro módulo de projetos e tarefas,
+- Próximo passo: Tarefa 02 (subprojeto 1), briefing em `docs/tarefas/02-projetos-e-acesso.md`. Antes, a pessoa decidia entre produção e o primeiro módulo de projetos e tarefas,
   conforme `prompt_implementacao_gestao_projetos.md`).

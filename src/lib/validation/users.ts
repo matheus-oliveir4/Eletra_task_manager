@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { MATRICULA_REGEX } from "@/lib/matricula";
 import { ASSIGNABLE_ROLES } from "@/lib/roles";
+import { idSchema, versionSchema } from "@/lib/validation/common";
 
 export const PASSWORD_MIN = 10;
 export const PASSWORD_MAX = 128;
@@ -36,12 +37,6 @@ export const passwordSchema = z
 const roleSchema = z.enum(ASSIGNABLE_ROLES, {
   error: "Escolha um papel válido.",
 });
-const idSchema = z.string().min(1).max(64);
-const versionSchema = z.coerce
-  .number()
-  .int("Versão inválida.")
-  .positive("Versão inválida.")
-  .max(2_147_483_647, "Versão inválida.");
 
 export const createUserSchema = z.object({
   matricula: matriculaSchema,

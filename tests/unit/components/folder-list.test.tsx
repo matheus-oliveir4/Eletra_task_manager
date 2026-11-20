@@ -79,7 +79,10 @@ describe("FolderList", () => {
       spaceId: "s1",
       name: "Fase 3",
     });
-    expect(await screen.findByLabelText("Nova pasta")).toHaveValue("");
+    // Espera o reset do formulário; findBy devolveria o campo antes dele.
+    await vi.waitFor(() =>
+      expect(screen.getByLabelText("Nova pasta")).toHaveValue(""),
+    );
     expect(toast.success).toHaveBeenCalledWith("Pasta Fase 3 criada.");
   });
 
@@ -102,8 +105,13 @@ describe("FolderList", () => {
     );
     await userEvent.type(screen.getByLabelText("Nova pasta"), "Fase 1");
     await userEvent.click(screen.getByRole("button", { name: "Criar pasta" }));
-    const field = await screen.findByLabelText("Nova pasta");
-    expect(field).toHaveAttribute("aria-invalid", "true");
+    await vi.waitFor(() =>
+      expect(screen.getByLabelText("Nova pasta")).toHaveAttribute(
+        "aria-invalid",
+        "true",
+      ),
+    );
+    const field = screen.getByLabelText("Nova pasta");
     expect(field).toHaveValue("Fase 1");
   });
 

@@ -99,11 +99,17 @@ describe.each(["team", "space"] as const)(
       );
       await userEvent.type(screen.getByLabelText("Nome"), "Dup");
       await userEvent.click(screen.getByRole("button", { name: /^Criar/ }));
-      const name = await screen.findByLabelText("Nome");
-      expect(name).toHaveAttribute("aria-invalid", "true");
+      await vi.waitFor(() =>
+        expect(screen.getByLabelText("Nome")).toHaveAttribute(
+          "aria-invalid",
+          "true",
+        ),
+      );
+      const name = screen.getByLabelText("Nome");
       expect(name).toHaveValue("Dup");
       expect(screen.getByText("Já existe com este nome.")).toBeInTheDocument();
-      expect(name).toHaveFocus();
+      // O foco vem num efeito, depois da renderização com o erro.
+      await vi.waitFor(() => expect(name).toHaveFocus());
     });
 
     it("conflito mostra quem alterou e recarrega a versão atual", async () => {

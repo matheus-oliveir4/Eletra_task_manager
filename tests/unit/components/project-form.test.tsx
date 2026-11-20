@@ -218,7 +218,8 @@ describe("ProjectForm", () => {
     ).toBeInTheDocument();
     const end = screen.getByLabelText("Término previsto (opcional)");
     expect(end).toHaveAttribute("aria-invalid", "true");
-    expect(end).toHaveFocus();
+    // O foco vem num efeito, depois da renderização com o erro.
+    await vi.waitFor(() => expect(end).toHaveFocus());
     expect(screen.getByLabelText("Nome")).toHaveValue("Obra");
     expect(screen.getByLabelText("Espaço")).toHaveValue("s1");
     expect(screen.getByLabelText("Pasta (opcional)")).toHaveValue("f1");

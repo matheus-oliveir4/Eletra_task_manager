@@ -83,7 +83,10 @@ describe("FolderList", () => {
     await vi.waitFor(() =>
       expect(screen.getByLabelText("Nova pasta")).toHaveValue(""),
     );
-    expect(toast.success).toHaveBeenCalledWith("Pasta Fase 3 criada.");
+    // O toast sai num efeito, depois do commit que limpa o campo.
+    await vi.waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith("Pasta Fase 3 criada."),
+    );
   });
 
   it("erro ao criar aparece no campo", async () => {

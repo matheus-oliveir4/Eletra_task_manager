@@ -450,7 +450,7 @@ describe("integrantes", () => {
       await addTeamMemberAction({ teamId: offTeam.id, userId: member.id }),
     ).toMatchObject({
       status: "error",
-      message: "Reative a equipe antes de mudar os integrantes.",
+      message: "Reative a equipe antes de adicionar integrantes.",
     });
     expect(await db.teamMember.count()).toBe(1);
     expect(await db.auditLog.count()).toBe(0);

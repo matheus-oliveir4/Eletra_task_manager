@@ -626,7 +626,11 @@ describe("changeProjectManagerAction", () => {
       IDLE,
       form({ projectId: archived.id, version: "1", managerId: w.other.id }),
     );
-    expect(state.status).toBe("error");
+    // Mesma mensagem da edição de projeto arquivado, em vez do FORBIDDEN genérico.
+    expect(state).toMatchObject({
+      status: "error",
+      message: "Este projeto está arquivado. Restaure-o para editar.",
+    });
   });
 });
 

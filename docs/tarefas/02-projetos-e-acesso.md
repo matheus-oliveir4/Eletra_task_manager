@@ -168,5 +168,22 @@ Faça commit a cada etapa, separando `test:` de `feat:`, e push em `homologacao`
 - 2026-11-20: briefing criado (Claude Code) após o fechamento da Tarefa 01.
 - 2026-11-20: Etapa 0 concluída (decisões acima). Etapa 1: especificação em
   `docs/superpowers/specs/2026-11-20-projetos-design.md` e plano em
-  `docs/superpowers/plans/2026-11-20-projetos.md`, aprovados. Etapa 2 (schema e migration local) em
-  andamento.
+  `docs/superpowers/plans/2026-11-20-projetos.md`, aprovados.
+- 2026-11-20: Etapa 2 concluída. Migration `20261120213438_projetos_e_acesso` (aditiva: 4 enums, 6 tabelas,
+  únicos parciais de compartilhamento ativo, CHECKs `project_share_one_target` e `project_planned_dates`)
+  aplicada só em `eletra_dev` e `eletra_test`. Commits `153ee52` (test), `ecac847` (feat) e o ajuste dos
+  testes após a revisão. Revisão única aprovada sem críticos nem importantes. Suíte: 429 testes. Próximo
+  passo: Etapa 3 (política e escopo).
+
+## Lições e pendências
+
+- Prisma 7: `prisma migrate dev` não roda `prisma generate`. Depois de mudar o schema, rode
+  `npx prisma generate` antes dos testes (o `postinstall` cobre CI e Vercel).
+- Erros do Prisma 7 com o adapter `pg`: unicidade = `P2002`, FK com `Restrict` = `P2003`. Nos testes,
+  verifique o código (`rejects.toMatchObject({ code })`) em vez de `rejects.toThrow()` genérico.
+- Integridade entre tabelas fica na aplicação (revisão da Etapa 2): a pasta do projeto deve ser do mesmo
+  espaço (teste na Etapa 5), e os serviços derivam o `organizationId` do ator ou do registro pai, nunca da
+  entrada do formulário.
+- Pendência opcional (revisão da Etapa 2): CHECKs de coerência `status = REVOKED ⇔ revokedAt` em
+  `project_share` e `archivedAt`/`archivedById` juntos em `space` e `project`. Se a pessoa quiser no banco,
+  o momento barato é uma migration aditiva antes da Etapa 9; senão, ficam como regra da aplicação.

@@ -261,6 +261,88 @@ describe("escopo de leitura de projetos (R5, AC-02)", () => {
     });
   });
 
+  it.each([
+    ["desativada", { disabled: true, revoked: false }],
+    ["com compartilhamento revogado", { disabled: false, revoked: true }],
+  ] as const)(
+    "equipe %s com Administrar não soma ao nível individual",
+    async (_label, { disabled, revoked }) => {
+      const w = await world();
+      await shareWith({
+        organizationId: w.org.id,
+        projectId: w.project.id,
+        createdById: w.manager.id,
+        userId: w.stranger.id,
+        level: "VIEW",
+      });
+      const team = await createTeam({
+        organizationId: w.org.id,
+        createdById: w.admin.id,
+        disabled,
+      });
+      await addMember({
+        organizationId: w.org.id,
+        teamId: team.id,
+        userId: w.stranger.id,
+        addedById: w.admin.id,
+      });
+      await shareWith({
+        organizationId: w.org.id,
+        projectId: w.project.id,
+        createdById: w.manager.id,
+        teamId: team.id,
+        level: "ADMIN",
+        finance: true,
+        revoked,
+      });
+      await expectPermission(asActor(w.stranger), w.project.id, {
+        level: "VIEW",
+        finance: false,
+      });
+    },
+  );
+
+  it("gestor rebaixado a convidado vê só com Comentar (D4)", async () => {
+    const w = await world();
+    await db.user.update({
+      where: { id: w.manager.id },
+      data: { role: "GUEST" },
+    });
+    await expectPermission(
+      { ...asActor(w.manager), role: "GUEST" },
+      w.project.id,
+      { level: "COMMENT", finance: false },
+    );
+  });
+
+  it("vínculo com equipe de outra organização não dá acesso", async () => {
+    const w = await world();
+    const other = await createOrganization("Outra");
+    const otherAdmin = await createUser({
+      organizationId: other.id,
+      role: "ADMIN",
+    });
+    const foreignTeam = await createTeam({
+      organizationId: other.id,
+      createdById: otherAdmin.id,
+    });
+    // Dados inconsistentes de propósito: equipe de outra organização compartilhada aqui.
+    await addMember({
+      organizationId: other.id,
+      teamId: foreignTeam.id,
+      userId: w.stranger.id,
+      addedById: otherAdmin.id,
+    });
+    await shareWith({
+      organizationId: w.org.id,
+      projectId: w.project.id,
+      createdById: w.manager.id,
+      teamId: foreignTeam.id,
+      level: "EDIT",
+    });
+    await expectHidden(asActor(w.stranger), w.project.id);
+  });
+
   it("projeto arquivado continua visível para quem tem acesso", async () => {
     const w = await world();
     await db.project.update({

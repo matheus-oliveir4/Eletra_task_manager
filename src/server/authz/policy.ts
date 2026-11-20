@@ -32,8 +32,11 @@ export type UserAdminAction =
   | "user.disable"
   | "user.enable";
 
-/** Ações da organização: só master e adm. */
-export type OrgAction = "team.manage" | "space.manage";
+/**
+ * Ações da organização. `team.manage` e `space.manage`: só master e adm. `org.directory`: ler as
+ * equipes e os espaços ativos para compartilhar e criar projeto (qualquer ator ativo, exceto convidado).
+ */
+export type OrgAction = "team.manage" | "space.manage" | "org.directory";
 
 export type ProjectAction =
   | "project.view"
@@ -165,6 +168,8 @@ export function can(actor: Actor, ...args: CanArgs): boolean {
     case "team.manage":
     case "space.manage":
       return isOrgAdmin(actor.role);
+    case "org.directory":
+      return actor.role !== "GUEST";
     case "project.create":
       return actor.role !== "GUEST" && !target.spaceArchived;
     case "project.view":

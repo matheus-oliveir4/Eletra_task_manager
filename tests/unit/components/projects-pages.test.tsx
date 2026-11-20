@@ -1,0 +1,397 @@
+import { render, screen, within } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import ProjectsPage from "@/app/(app)/projetos/page";
+import ProjectsLoading from "@/app/(app)/projetos/loading";
+import NewProjectPage from "@/app/(app)/projetos/novo/page";
+import ProjectPage, { generateMetadata } from "@/app/(app)/projetos/[id]/page";
+import ProjectNotFound from "@/app/(app)/projetos/[id]/not-found";
+import ProjectSettingsPage from "@/app/(app)/projetos/[id]/configuracoes/page";
+import { DomainError, NOT_FOUND_MESSAGE } from "@/server/errors";
+import type { ProjectOverview, ProjectRow } from "@/server/projects/queries";
+
+const requireUser = vi.fn();
+const listProjects = vi.fn();
+const getProjectOverview = vi.fn();
+const listActiveSpacesWithFolders = vi.fn();
+vi.mock("@/server/auth/session", () => ({ requireUser: () => requireUser() }));
+vi.mock("@/server/projects/queries", () => ({
+  PROJECT_LIST_LIMIT: 200,
+  listProjects: (...args: unknown[]) => listProjects(...args),
+  getProjectOverview: (...args: unknown[]) => getProjectOverview(...args),
+}));
+vi.mock("@/server/spaces/queries", () => ({
+  listActiveSpacesWithFolders: (...args: unknown[]) =>
+    listActiveSpacesWithFolders(...args),
+}));
+vi.mock("@/server/projects/actions", () => ({
+  createProjectAction: vi.fn(),
+  updateProjectAction: vi.fn(),
+  changeProjectManagerAction: vi.fn(),
+}));
+const notFound = vi.fn(() => {
+  throw new Error("NEXT_NOT_FOUND");
+});
+vi.mock("next/navigation", () => ({
+  notFound: () => notFound(),
+  useRouter: () => ({ refresh: vi.fn() }),
+  unstable_rethrow: vi.fn(),
+}));
+
+const actor = {
+  id: "u1",
+  name: "Bia",
+  role: "MEMBER",
+  status: "ACTIVE",
+  organizationId: "o1",
+  organization: { timezone: "America/Sao_Paulo" },
+};
+const params = (id: string) => ({ params: Promise.resolve({ id }) });
+const search = (values: Record<string, string> = {}) => ({
+  searchParams: Promise.resolve(values),
+});
+const spaces = [
+  { id: "s1", name: "Obras", folders: [{ id: "f1", name: "Fase 1" }] },
+];
+
+const row: ProjectRow = {
+  id: "p1",
+  name: "Subestação Norte",
+  space: { id: "s1", name: "Obras" },
+  folder: { id: "f1", name: "Fase 1" },
+  manager: { id: "u2", name: "Ada Adm" },
+  status: "IN_PROGRESS",
+  priority: "CRITICAL",
+  plannedEnd: "2026-06-30",
+  archived: false,
+};
+
+function overview(extra: Partial<ProjectOverview> = {}): ProjectOverview {
+  return {
+    id: "p1",
+    name: "Subestação Norte",
+    description: "Ampliação da subestação",
+    objective: null,
+    scope: "Linha 1 e 2",
+    status: "IN_PROGRESS",
+    priority: "HIGH",
+    plannedStart: "2026-01-05",
+    plannedEnd: "2026-06-30",
+    space: { id: "s1", name: "Obras", archived: false },
+    folder: { id: "f1", name: "Fase 1" },
+    manager: { id: "u2", name: "Ada Adm" },
+    createdBy: { id: "u2", name: "Ada Adm" },
+    createdAt: new Date("2026-01-02T12:00:00Z"),
+    updatedAt: new Date("2026-01-03T12:00:00Z"),
+    archived: null,
+    version: 3,
+    permission: { level: "EDIT", finance: false },
+    canUpdate: true,
+    canChangeManager: false,
+    canShare: false,
+    canArchive: false,
+    canRestore: false,
+    ...extra,
+  };
+}
+
+const viewOnly = {
+  permission: { level: "VIEW" as const, finance: false },
+  canUpdate: false,
+};
+
+beforeEach(() => {
+  for (const fn of [
+    requireUser,
+    listProjects,
+    getProjectOverview,
+    listActiveSpacesWithFolders,
+  ])
+    fn.mockReset();
+  notFound.mockClear();
+  requireUser.mockResolvedValue(actor);
+  listProjects.mockResolvedValue({ rows: [], truncated: false, spaces: [] });
+  listActiveSpacesWithFolders.mockResolvedValue(spaces);
+});
+
+describe("/projetos", () => {
+  it("mostra título, botão Novo projeto e estado vazio para quem pode criar", async () => {
+    render(await ProjectsPage(search()));
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Projetos" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Novo projeto" })).toHaveAttribute(
+      "href",
+      "/projetos/novo",
+    );
+    expect(screen.getByText("Nenhum projeto ainda")).toBeInTheDocument();
+  });
+
+  it("convidado não vê o botão e não consulta espaços", async () => {
+    requireUser.mockResolvedValue({ ...actor, role: "GUEST" });
+    render(await ProjectsPage(search()));
+    expect(screen.queryByRole("link", { name: "Novo projeto" })).toBeNull();
+    expect(listActiveSpacesWithFolders).not.toHaveBeenCalled();
+    expect(
+      screen.getByText(/quando alguém compartilhar um projeto com você/i),
+    ).toBeInTheDocument();
+  });
+
+  it("sem espaço ativo, não oferece criar projeto", async () => {
+    listActiveSpacesWithFolders.mockResolvedValue([]);
+    render(await ProjectsPage(search()));
+    expect(screen.queryByRole("link", { name: "Novo projeto" })).toBeNull();
+  });
+
+  it("passa os filtros validados ao serviço e mostra o estado vazio do filtro", async () => {
+    render(
+      await ProjectsPage(
+        search({ q: " norte ", situacao: "XX", espaco: "s1" }),
+      ),
+    );
+    expect(listProjects).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "u1" }),
+      { q: "norte", spaceId: "s1", archived: false },
+    );
+    expect(screen.getByText("Nenhum projeto encontrado")).toBeInTheDocument();
+    expect(screen.getByLabelText("Buscar por nome")).toHaveValue("norte");
+  });
+
+  it("arquivados vazios têm mensagem própria", async () => {
+    render(await ProjectsPage(search({ arquivados: "1" })));
+    expect(screen.getByText("Nenhum projeto arquivado")).toBeInTheDocument();
+    expect(screen.getByLabelText("Somente arquivados")).toBeChecked();
+  });
+
+  it("lista projetos com link, espaço, gestor, selos e término previsto", async () => {
+    listProjects.mockResolvedValue({
+      rows: [row],
+      truncated: true,
+      spaces: [{ id: "s1", name: "Obras" }],
+    });
+    render(await ProjectsPage(search()));
+    const links = screen.getAllByRole("link", { name: "Subestação Norte" });
+    expect(links[0]).toHaveAttribute("href", "/projetos/p1");
+    expect(screen.getAllByText("Em andamento").length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Crítica/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/30\/06\/2026/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Ada Adm/).length).toBeGreaterThan(0);
+    expect(screen.getByRole("note")).toHaveTextContent(/200 primeiros/);
+  });
+
+  it("o filtro de espaço oferece só os espaços devolvidos pelo serviço (D11)", async () => {
+    listProjects.mockResolvedValue({
+      rows: [row],
+      truncated: false,
+      spaces: [{ id: "s1", name: "Obras" }],
+    });
+    render(await ProjectsPage(search()));
+    const select = screen.getByLabelText("Espaço");
+    expect(
+      within(select)
+        .getAllByRole("option")
+        .map((option) => option.textContent),
+    ).toEqual(["Todos", "Obras"]);
+  });
+
+  it("carregamento acessível", () => {
+    render(<ProjectsLoading />);
+    expect(screen.getByLabelText("Carregando projetos")).toHaveAttribute(
+      "aria-busy",
+      "true",
+    );
+  });
+});
+
+describe("/projetos/novo", () => {
+  it("mostra o formulário com os espaços ativos", async () => {
+    render(await NewProjectPage());
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Novo projeto" }),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText("Espaço")).toHaveValue("s1");
+    expect(
+      screen.getByRole("button", { name: "Criar projeto" }),
+    ).toBeInTheDocument();
+  });
+
+  it("convidado vê sem permissão, sem consultar", async () => {
+    requireUser.mockResolvedValue({ ...actor, role: "GUEST" });
+    render(await NewProjectPage());
+    expect(
+      screen.getByRole("heading", { level: 1, name: /não tem permissão/ }),
+    ).toBeInTheDocument();
+    expect(listActiveSpacesWithFolders).not.toHaveBeenCalled();
+  });
+
+  it("sem espaço ativo explica que um adm precisa criar um espaço", async () => {
+    listActiveSpacesWithFolders.mockResolvedValue([]);
+    render(await NewProjectPage());
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Novo projeto" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Nenhum espaço disponível")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Criar projeto" })).toBeNull();
+  });
+});
+
+describe("/projetos/[id]", () => {
+  it("mostra o nome no h1, selos, dados, nível de acesso e link de configurações", async () => {
+    getProjectOverview.mockResolvedValue(overview());
+    render(await ProjectPage(params("p1")));
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Subestação Norte" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Em andamento")).toBeInTheDocument();
+    expect(screen.getByText(/Alta/)).toBeInTheDocument();
+    expect(screen.getByText("Ampliação da subestação")).toBeInTheDocument();
+    expect(screen.getByText("Obras")).toBeInTheDocument();
+    expect(screen.getByText("Fase 1")).toBeInTheDocument();
+    expect(screen.getAllByText("Ada Adm").length).toBeGreaterThan(0);
+    expect(screen.getByText("05/01/2026")).toBeInTheDocument();
+    expect(screen.getByText(/Seu acesso: Editar/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Configurações/ })).toHaveAttribute(
+      "href",
+      "/projetos/p1/configuracoes",
+    );
+    expect(screen.getByRole("link", { name: /Projetos/ })).toHaveAttribute(
+      "href",
+      "/projetos",
+    );
+    expect(getProjectOverview).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "u1" }),
+      "p1",
+    );
+  });
+
+  it("quem só vê não recebe o link de configurações", async () => {
+    getProjectOverview.mockResolvedValue(overview(viewOnly));
+    render(await ProjectPage(params("p1")));
+    expect(screen.queryByRole("link", { name: /Configurações/ })).toBeNull();
+    expect(screen.getByText(/Seu acesso: Ver/)).toBeInTheDocument();
+  });
+
+  it("arquivado mostra a faixa de somente leitura com quem e quando", async () => {
+    getProjectOverview.mockResolvedValue(
+      overview({
+        archived: { at: new Date("2026-02-10T13:00:00Z"), by: "Ada Adm" },
+        canUpdate: false,
+      }),
+    );
+    render(await ProjectPage(params("p1")));
+    expect(
+      screen.getByText("Projeto arquivado — somente leitura"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Arquivado por Ada Adm em 10\/02\/2026/),
+    ).toBeInTheDocument();
+  });
+
+  it("sem acesso ou inexistente responde 404", async () => {
+    getProjectOverview.mockRejectedValue(
+      new DomainError("NOT_FOUND", NOT_FOUND_MESSAGE),
+    );
+    await expect(ProjectPage(params("p9"))).rejects.toThrow("NEXT_NOT_FOUND");
+  });
+
+  it("id inválido responde 404 sem consultar", async () => {
+    await expect(ProjectPage(params("x".repeat(65)))).rejects.toThrow(
+      "NEXT_NOT_FOUND",
+    );
+    expect(getProjectOverview).not.toHaveBeenCalled();
+  });
+
+  it("outros erros não viram 404", async () => {
+    getProjectOverview.mockRejectedValue(new Error("falha"));
+    await expect(ProjectPage(params("p1"))).rejects.toThrow("falha");
+    expect(notFound).not.toHaveBeenCalled();
+  });
+
+  it("o título só revela o nome depois da checagem de acesso", async () => {
+    getProjectOverview.mockResolvedValue(overview());
+    expect(await generateMetadata(params("p1"))).toEqual({
+      title: "Subestação Norte",
+    });
+    getProjectOverview.mockRejectedValue(
+      new DomainError("NOT_FOUND", NOT_FOUND_MESSAGE),
+    );
+    expect(await generateMetadata(params("p9"))).toEqual({
+      title: "Projeto não encontrado",
+    });
+    getProjectOverview.mockClear();
+    expect(await generateMetadata(params("x".repeat(65)))).toEqual({
+      title: "Projeto não encontrado",
+    });
+    expect(getProjectOverview).not.toHaveBeenCalled();
+  });
+
+  it("not-found dentro do shell repete a mensagem da 404", () => {
+    render(<ProjectNotFound />);
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Página não encontrada" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Projetos/ })).toHaveAttribute(
+      "href",
+      "/projetos",
+    );
+  });
+});
+
+describe("/projetos/[id]/configuracoes", () => {
+  it("quem edita vê o formulário preenchido", async () => {
+    getProjectOverview.mockResolvedValue(overview());
+    render(await ProjectSettingsPage(params("p1")));
+    expect(
+      screen.getByRole("heading", { level: 1, name: /Configurações/ }),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText("Nome")).toHaveValue("Subestação Norte");
+    expect(
+      screen.getByRole("button", { name: "Salvar alterações" }),
+    ).toBeInTheDocument();
+  });
+
+  it("espaço atual arquivado continua como opção", async () => {
+    getProjectOverview.mockResolvedValue(
+      overview({
+        space: { id: "s9", name: "Antigo", archived: true },
+        folder: null,
+      }),
+    );
+    render(await ProjectSettingsPage(params("p1")));
+    expect(screen.getByLabelText("Espaço")).toHaveValue("s9");
+    expect(screen.getByText("Antigo (arquivado)")).toBeInTheDocument();
+  });
+
+  it("quem só vê recebe sem permissão", async () => {
+    getProjectOverview.mockResolvedValue(overview(viewOnly));
+    render(await ProjectSettingsPage(params("p1")));
+    expect(
+      screen.getByRole("heading", { level: 1, name: /não tem permissão/ }),
+    ).toBeInTheDocument();
+    expect(listActiveSpacesWithFolders).not.toHaveBeenCalled();
+  });
+
+  it("projeto arquivado: aviso de somente leitura, sem formulário", async () => {
+    getProjectOverview.mockResolvedValue(
+      overview({
+        archived: { at: new Date("2026-02-10T13:00:00Z"), by: "Ada Adm" },
+        canUpdate: false,
+      }),
+    );
+    render(await ProjectSettingsPage(params("p1")));
+    expect(
+      screen.getByText("Projeto arquivado — somente leitura"),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Salvar alterações" }),
+    ).toBeNull();
+  });
+
+  it("sem acesso responde 404", async () => {
+    getProjectOverview.mockRejectedValue(
+      new DomainError("NOT_FOUND", NOT_FOUND_MESSAGE),
+    );
+    await expect(ProjectSettingsPage(params("p9"))).rejects.toThrow(
+      "NEXT_NOT_FOUND",
+    );
+  });
+});

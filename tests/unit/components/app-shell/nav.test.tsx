@@ -27,9 +27,10 @@ afterEach(() => {
 });
 
 describe("navItemsFor", () => {
-  it("sem permissão de gerir usuários, só Início", () => {
+  it("sem permissão de gerir usuários, Início e Projetos", () => {
     expect(navItemsFor({ canManageUsers: false }).map((i) => i.href)).toEqual([
       "/inicio",
+      "/projetos",
     ]);
   });
   it("com gestão da organização, inclui Equipes e Espaços", () => {
@@ -39,6 +40,7 @@ describe("navItemsFor", () => {
       ),
     ).toEqual([
       "/inicio",
+      "/projetos",
       "/admin/usuarios",
       "/admin/equipes",
       "/admin/espacos",
@@ -47,6 +49,7 @@ describe("navItemsFor", () => {
   it("com permissão, inclui Usuários", () => {
     expect(navItemsFor({ canManageUsers: true }).map((i) => i.href)).toEqual([
       "/inicio",
+      "/projetos",
       "/admin/usuarios",
     ]);
   });
@@ -90,6 +93,14 @@ describe("SidebarNav", () => {
     unmount();
     render(<SidebarNav canManageUsers />);
     expect(screen.queryByRole("link", { name: "Equipes" })).toBeNull();
+  });
+
+  it("mostra Projetos para todos, ativo nas subrotas", () => {
+    pathname = "/projetos/p1";
+    render(<SidebarNav canManageUsers={false} />);
+    const link = screen.getByRole("link", { name: "Projetos" });
+    expect(link).toHaveAttribute("href", "/projetos");
+    expect(link).toHaveAttribute("aria-current", "page");
   });
 
   it("não mostra Usuários sem permissão", () => {

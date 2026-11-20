@@ -4,9 +4,13 @@ import { resolveProjectPermission, type Actor } from "@/server/authz/policy";
 import { db } from "@/server/db";
 import { DomainError, NOT_FOUND_MESSAGE } from "@/server/errors";
 
-/** Equipe ativa da qual o ator é integrante. */
+/** Equipe ativa, da organização do ator, da qual ele é integrante. */
 function activeTeamOf(actor: Actor): Prisma.TeamWhereInput {
-  return { disabledAt: null, members: { some: { userId: actor.id } } };
+  return {
+    organizationId: actor.organizationId,
+    disabledAt: null,
+    members: { some: { userId: actor.id } },
+  };
 }
 
 /**

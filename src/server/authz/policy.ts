@@ -45,7 +45,10 @@ export type ProjectAction =
   | "project.archive"
   | "project.restore";
 
-/** Permissão já calculada por resolveProjectPermission (null = sem acesso). */
+/**
+ * `permission` vem sempre de getProjectAccess (ou resolveProjectPermission), nunca montada à mão:
+ * as regras de projeto em `can` olham só o nível, e o teto do convidado já foi aplicado lá.
+ */
 export type ProjectTarget = {
   permission: ProjectPermission | null;
   archived: boolean;

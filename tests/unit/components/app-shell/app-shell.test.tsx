@@ -59,6 +59,17 @@ describe("AppShell", () => {
     expect(aside).toHaveTextContent("Task Manager");
   });
 
+  it("repassa a gestão da organização ao menu", () => {
+    render(
+      <AppShell user={user} canManageUsers canManageOrg>
+        <p>x</p>
+      </AppShell>,
+    );
+    const nav = screen.getByRole("navigation", { name: "Principal" });
+    expect(within(nav).getByRole("link", { name: "Equipes" })).toBeVisible();
+    expect(within(nav).getByRole("link", { name: "Espaços" })).toBeVisible();
+  });
+
   it("não mostra Usuários sem permissão", () => {
     render(
       <AppShell user={user} canManageUsers={false}>

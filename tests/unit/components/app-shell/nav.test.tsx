@@ -32,6 +32,18 @@ describe("navItemsFor", () => {
       "/inicio",
     ]);
   });
+  it("com gestão da organização, inclui Equipes e Espaços", () => {
+    expect(
+      navItemsFor({ canManageUsers: true, canManageOrg: true }).map(
+        (i) => i.href,
+      ),
+    ).toEqual([
+      "/inicio",
+      "/admin/usuarios",
+      "/admin/equipes",
+      "/admin/espacos",
+    ]);
+  });
   it("com permissão, inclui Usuários", () => {
     expect(navItemsFor({ canManageUsers: true }).map((i) => i.href)).toEqual([
       "/inicio",
@@ -62,6 +74,22 @@ describe("SidebarNav", () => {
       "aria-current",
       "page",
     );
+  });
+
+  it("mostra Equipes e Espaços só com gestão da organização", () => {
+    pathname = "/admin/equipes/t1";
+    const { unmount } = render(<SidebarNav canManageUsers canManageOrg />);
+    expect(screen.getByRole("link", { name: "Equipes" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    expect(screen.getByRole("link", { name: "Espaços" })).toHaveAttribute(
+      "href",
+      "/admin/espacos",
+    );
+    unmount();
+    render(<SidebarNav canManageUsers />);
+    expect(screen.queryByRole("link", { name: "Equipes" })).toBeNull();
   });
 
   it("não mostra Usuários sem permissão", () => {

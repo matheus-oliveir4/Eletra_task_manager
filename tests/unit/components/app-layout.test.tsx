@@ -9,11 +9,20 @@ vi.mock("@/server/auth/session", () => ({
 vi.mock("@/components/app-shell/app-shell", () => ({
   AppShell: ({
     canManageUsers,
+    canManageOrg,
     children,
   }: {
     canManageUsers: boolean;
+    canManageOrg: boolean;
     children: React.ReactNode;
-  }) => <div data-can-manage={String(canManageUsers)}>{children}</div>,
+  }) => (
+    <div
+      data-can-manage={String(canManageUsers)}
+      data-can-manage-org={String(canManageOrg)}
+    >
+      {children}
+    </div>
+  ),
 }));
 
 const user = (role: string) => ({
@@ -43,7 +52,7 @@ describe("(app)/layout", () => {
     ["ADMIN", "true"],
     ["MEMBER", "false"],
     ["GUEST", "false"],
-  ])("papel %s: canManageUsers=%s", async (role, expected) => {
+  ])("papel %s: canManageUsers e canManageOrg=%s", async (role, expected) => {
     requireUser.mockResolvedValue(user(role));
     const { container } = render(
       await AppLayout({ children: <p>conteúdo</p> }),
@@ -51,6 +60,10 @@ describe("(app)/layout", () => {
     expect(screen.getByText("conteúdo")).toBeInTheDocument();
     expect(container.firstElementChild).toHaveAttribute(
       "data-can-manage",
+      expected,
+    );
+    expect(container.firstElementChild).toHaveAttribute(
+      "data-can-manage-org",
       expected,
     );
   });

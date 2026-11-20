@@ -179,6 +179,12 @@ Faça commit a cada etapa, separando `test:` de `feat:`, e push em `homologacao`
   revisão, `967cd0c` (varredura endurecida e testes de concessões inativas) e `2de22a6` (equipe restrita à
   organização do ator). Revisão única aprovada; o item importante (varredura) foi corrigido. Suíte: 704
   testes. Próximo passo: Etapa 4 (equipes e espaços).
+- 2026-11-20: Etapa 4 concluída. Validação (`src/lib/validation/{common,teams,spaces}.ts`, `nameKey` em
+  `src/lib/projects.ts`); serviços e actions em `src/server/teams/` e `src/server/spaces/`; ação
+  `org.directory` na política (ler equipes e espaços ativos: ator ativo, exceto convidado); telas
+  `/admin/equipes`, `/admin/equipes/[id]`, `/admin/espacos` e `/admin/espacos/[id]`; menu com Equipes e
+  Espaços para master e adm. Commits `bcbf721` a `eea1389`. Sem revisão própria: as telas entram na
+  revisão agrupada da Etapa 7, conforme o plano. Próximo passo: Etapa 5 (projetos).
 
 ## Lições e pendências
 
@@ -197,6 +203,16 @@ Faça commit a cada etapa, separando `test:` de `feat:`, e push em `homologacao`
 - Perguntas abertas sem resposta explícita (2026-11-20), seguindo o padrão recomendado até a pessoa dizer
   outra coisa: os CHECKs de coerência opcionais abaixo não entram no banco (ficam como regra da
   aplicação), e o `AGENTS.md` não foi alterado (a regra de economia de subagentes vale para esta tarefa).
+- Desvios do plano na Etapa 4: (1) `team-form`/`space-form` e `team-row-actions`/`space-row-actions`
+  viraram componentes compartilhados em `src/components/org/` (`EntityForm`, `EntityRowActions`,
+  `EntityTable`, `EntityHeader`), configurados por `ORG_KINDS`; (2) o item "Projetos" do menu entra na
+  Etapa 5, junto com a rota `/projetos` (antes disso seria um link para 404); (3) novos `ui/textarea` e
+  `forms/textarea-field` para descrições; (4) `src/server/not-found.ts` (`routeIdOrNotFound`, `orNotFound`)
+  converte id inválido e `NOT_FOUND` em 404 nas páginas de detalhe; reutilize na Etapa 5.
+- Formulários que podem coexistir na mesma tela precisam de `id` próprio no `Field` (o padrão é
+  `campo-<name>`, que colide). Use ids com prefixo, como em `EntityForm` e `FolderList`.
+- Pendência para a Etapa 8: conferência visual de `/admin/equipes` e `/admin/espacos` (desktop e celular,
+  dois temas) com capturas.
 - Pendência opcional (revisão da Etapa 2): CHECKs de coerência `status = REVOKED ⇔ revokedAt` em
   `project_share` e `archivedAt`/`archivedById` juntos em `space` e `project`. Se a pessoa quiser no banco,
   o momento barato é uma migration aditiva antes da Etapa 9; senão, ficam como regra da aplicação.

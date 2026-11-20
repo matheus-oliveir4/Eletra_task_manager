@@ -1,4 +1,10 @@
 import "server-only";
+import {
+  hasLevel,
+  maxLevel,
+  type PermissionLevel,
+  type ProjectPermission,
+} from "@/lib/permission-levels";
 import type { Role, UserStatus } from "@/lib/roles";
 import { DomainError, FORBIDDEN_MESSAGE } from "@/server/errors";
 
@@ -26,6 +32,63 @@ export type UserAdminAction =
   | "user.disable"
   | "user.enable";
 
+/** Ações da organização: só master e adm. */
+export type OrgAction = "team.manage" | "space.manage";
+
+export type ProjectAction =
+  | "project.view"
+  | "project.update"
+  | "project.changeManager"
+  | "project.share"
+  | "projectShare.revoke"
+  | "projectShare.grantFinance"
+  | "project.archive"
+  | "project.restore";
+
+/** Permissão já calculada por resolveProjectPermission (null = sem acesso). */
+export type ProjectTarget = {
+  permission: ProjectPermission | null;
+  archived: boolean;
+};
+
+/** Uma concessão ativa do ator no projeto; viaTeam = recebida por equipe. */
+export type ProjectGrant = {
+  level: PermissionLevel;
+  finance: boolean;
+  viaTeam: boolean;
+};
+
+type CanArgs =
+  | [action: UserAdminAction, target?: UserTarget]
+  | [action: OrgAction, target?: undefined]
+  | [action: "project.create", target: { spaceArchived: boolean }]
+  | [action: ProjectAction, target: ProjectTarget];
+
+/** Nível mínimo, se vale em projeto arquivado (D6) e se exige Financeiro (D5). */
+const PROJECT_RULES: Record<
+  ProjectAction,
+  { level: PermissionLevel; whenArchived: boolean; finance: boolean }
+> = {
+  "project.view": { level: "VIEW", whenArchived: true, finance: false },
+  "project.update": { level: "EDIT", whenArchived: false, finance: false },
+  "project.changeManager": {
+    level: "ADMIN",
+    whenArchived: false,
+    finance: false,
+  },
+  "project.share": { level: "ADMIN", whenArchived: false, finance: false },
+  "projectShare.revoke": { level: "ADMIN", whenArchived: true, finance: false },
+  "projectShare.grantFinance": {
+    level: "ADMIN",
+    whenArchived: false,
+    finance: true,
+  },
+  "project.archive": { level: "ADMIN", whenArchived: false, finance: false },
+  "project.restore": { level: "ADMIN", whenArchived: true, finance: false },
+};
+
+const isOrgAdmin = (role: Role) => role === "MASTER" || role === "ADMIN";
+
 /** Quem pode administrar contas de qual papel. O master nunca é administrável. */
 export function canManageRole(actorRole: Role, targetRole: Role): boolean {
   if (targetRole === "MASTER") return false;
@@ -33,13 +96,52 @@ export function canManageRole(actorRole: Role, targetRole: Role): boolean {
   return actorRole === "MASTER" || actorRole === "ADMIN";
 }
 
-export function can(
+/**
+ * Permissão efetiva no projeto: master e adm têm tudo; o gestor tem Administrar com Financeiro (D2);
+ * vale o maior nível e o Financeiro de qualquer concessão. Convidado: só concessões individuais, até
+ * Comentar e sem Financeiro (D4), mesmo que os dados digam outra coisa.
+ */
+export function resolveProjectPermission(input: {
+  role: Role;
+  isManager: boolean;
+  grants: ProjectGrant[];
+}): ProjectPermission | null {
+  if (isOrgAdmin(input.role)) return { level: "ADMIN", finance: true };
+  const guest = input.role === "GUEST";
+  let result: ProjectPermission | null = input.isManager
+    ? { level: "ADMIN", finance: true }
+    : null;
+  for (const grant of input.grants) {
+    if (guest && grant.viaTeam) continue;
+    result = result
+      ? {
+          level: maxLevel(result.level, grant.level),
+          finance: result.finance || grant.finance,
+        }
+      : { level: grant.level, finance: grant.finance };
+  }
+  if (result && guest)
+    return {
+      level: hasLevel(result.level, "COMMENT") ? "COMMENT" : result.level,
+      finance: false,
+    };
+  return result;
+}
+
+function canOnProject(action: ProjectAction, target: ProjectTarget): boolean {
+  const rule = PROJECT_RULES[action];
+  const { permission, archived } = target;
+  if (!permission || !hasLevel(permission.level, rule.level)) return false;
+  if (rule.finance && !permission.finance) return false;
+  return !archived || rule.whenArchived;
+}
+
+function canOnUser(
   actor: Actor,
   action: UserAdminAction,
   target?: UserTarget,
 ): boolean {
-  if (actor.status !== "ACTIVE") return false;
-  if (actor.role !== "MASTER" && actor.role !== "ADMIN") return false;
+  if (!isOrgAdmin(actor.role)) return false;
   if (action === "user.list") return true;
   if (!target) return false;
   if (
@@ -53,11 +155,30 @@ export function can(
   return canManageRole(actor.role, target.role);
 }
 
-export function authorize(
-  actor: Actor,
-  action: UserAdminAction,
-  target?: UserTarget,
-): void {
-  if (!can(actor, action, target))
+export function can(actor: Actor, ...args: CanArgs): boolean {
+  if (actor.status !== "ACTIVE") return false;
+  const [action, target] = args;
+  switch (action) {
+    case "team.manage":
+    case "space.manage":
+      return isOrgAdmin(actor.role);
+    case "project.create":
+      return actor.role !== "GUEST" && !target.spaceArchived;
+    case "project.view":
+    case "project.update":
+    case "project.changeManager":
+    case "project.share":
+    case "projectShare.revoke":
+    case "projectShare.grantFinance":
+    case "project.archive":
+    case "project.restore":
+      return canOnProject(action, target);
+    default:
+      return canOnUser(actor, action, target);
+  }
+}
+
+export function authorize(actor: Actor, ...args: CanArgs): void {
+  if (!can(actor, ...args))
     throw new DomainError("FORBIDDEN", FORBIDDEN_MESSAGE);
 }

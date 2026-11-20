@@ -12,3 +12,17 @@ export function hasLevel(
     PERMISSION_LEVELS.indexOf(granted) >= PERMISSION_LEVELS.indexOf(required)
   );
 }
+
+export function maxLevel(
+  a: PermissionLevel,
+  b: PermissionLevel,
+): PermissionLevel {
+  return hasLevel(a, b) ? a : b;
+}
+
+export const PERMISSION_LEVEL_LABELS: Record<PermissionLevel, string> = {
+  VIEW: "Ver",
+  COMMENT: "Comentar",
+  EDIT: "Editar",
+  ADMIN: "Administrar",
+};

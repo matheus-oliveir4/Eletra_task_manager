@@ -270,5 +270,13 @@ se repetir.
 - 2026-11-12: Preview de `9b4333d` com status `success` na Vercel (o build valida a `DATABASE_SSL_CA` de Preview
   com a regra nova, obrigatória com `VERCEL_ENV=preview`) e CI
   [43328988489](https://github.com/matheus-oliveir4/Eletra_task_manager/actions/runs/43328988489) verde.
-- Próximo passo: a pessoa ativa o master pelo link e valida o R5 no navegador (Deployment Protection ligada:
-  o agente não abre a URL); o agente confere no banco e nos logs do PgBouncer. Depois, Etapa 5 (fechamento).
+- 2026-11-20 (Claude Code): leitura em `eletra_hml` com `eletra_leitura_hml`: master `5611` ainda `PENDING`,
+  nenhuma sessão, e o link de 2026-11-12 vencido em 2026-11-19 sem uso. Seed reexecutado pelo túnel
+  (`eletra_owner_hml`, entrada `eletra_hml_migrate`, todas as variáveis no ambiente do comando): o link vencido
+  ficou `REVOKED` e um novo `INVITE` válido até 2026-11-27 foi emitido; continua 1 usuário. Link gravado só em
+  `~/.eletra/link-master-hml.txt` (modo `600`), fora do repositório.
+- Lição: no Git Bash, `sslrootcert` precisa do caminho no formato Windows (`C:/Users/...`); com `$HOME`
+  (`/c/Users/...`) o Node procura `C:\c\Users\...` e o seed falha com `ENOENT`.
+- Próximo passo: a pessoa ativa o master pelo link (até 2026-11-27) e valida o R5 no navegador (Deployment
+  Protection ligada: o agente não abre a URL); o agente confere no banco e nos logs do PgBouncer. Depois,
+  Etapa 5 (fechamento).

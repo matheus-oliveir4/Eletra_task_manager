@@ -1,0 +1,23 @@
+import type { Metadata } from "next";
+import { ProjectOverview } from "@/components/projects/project-overview";
+import { requireUser } from "@/server/auth/session";
+import { orNotFound, routeIdOrNotFound } from "@/server/not-found";
+import { getProjectOverview } from "@/server/projects/queries";
+import { projectTitle } from "./project-title";
+
+export const dynamic = "force-dynamic";
+
+type Params = { params: Promise<{ id: string }> };
+
+export async function generateMetadata({ params }: Params): Promise<Metadata> {
+  return projectTitle((await params).id);
+}
+
+export default async function ProjectPage({ params }: Params) {
+  const actor = await requireUser();
+  const projectId = routeIdOrNotFound((await params).id);
+  const project = await orNotFound(getProjectOverview(actor, projectId));
+  return (
+    <ProjectOverview project={project} timeZone={actor.organization.timezone} />
+  );
+}

@@ -1,4 +1,5 @@
 import {
+  FolderKanban,
   House,
   LayoutGrid,
   Users,
@@ -15,7 +16,11 @@ export type NavPermissions = {
 };
 
 export function navItemsFor(options: NavPermissions): NavItem[] {
-  const items: NavItem[] = [{ href: "/inicio", label: "Início", icon: House }];
+  const items: NavItem[] = [
+    { href: "/inicio", label: "Início", icon: House },
+    // Todos veem Projetos; a lista mostra só os projetos com acesso (R5).
+    { href: "/projetos", label: "Projetos", icon: FolderKanban },
+  ];
   if (options.canManageUsers)
     items.push({ href: "/admin/usuarios", label: "Usuários", icon: Users });
   if (options.canManageOrg)

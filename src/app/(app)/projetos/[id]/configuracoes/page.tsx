@@ -1,0 +1,102 @@
+import type { Metadata } from "next";
+import { NoPermission } from "@/components/feedback/no-permission";
+import {
+  ArchivedBanner,
+  canOpenSettings,
+} from "@/components/projects/project-overview";
+import {
+  ProjectForm,
+  type ProjectSpaceOption,
+} from "@/components/projects/project-form";
+import { ArrowLeft } from "lucide-react";
+import Link from "next/link";
+import { requireUser } from "@/server/auth/session";
+import { orNotFound, routeIdOrNotFound } from "@/server/not-found";
+import { updateProjectAction } from "@/server/projects/actions";
+import { getProjectOverview } from "@/server/projects/queries";
+import { listActiveSpacesWithFolders } from "@/server/spaces/queries";
+import { projectTitle } from "../project-title";
+
+export const dynamic = "force-dynamic";
+
+type Params = { params: Promise<{ id: string }> };
+
+export async function generateMetadata({ params }: Params): Promise<Metadata> {
+  return projectTitle((await params).id, (name) => `Configurações — ${name}`);
+}
+
+/**
+ * Configurações do projeto. Nesta etapa só a seção Dados (Editar); gestor, compartilhamento e
+ * arquivamento entram nas Etapas 6 e 7.
+ */
+export default async function ProjectSettingsPage({ params }: Params) {
+  const actor = await requireUser();
+  const projectId = routeIdOrNotFound((await params).id);
+  const project = await orNotFound(getProjectOverview(actor, projectId));
+  const timeZone = actor.organization.timezone;
+  // Com acesso mas sem nível suficiente: sem permissão, não 404 (D13).
+  if (!project.archived && !canOpenSettings(project)) return <NoPermission />;
+
+  let spaces: ProjectSpaceOption[] = [];
+  if (project.canUpdate) {
+    spaces = await listActiveSpacesWithFolders(actor);
+    // O espaço atual pode estar arquivado (D7): continua como opção, com a pasta atual.
+    if (!spaces.some((space) => space.id === project.space.id))
+      spaces = [
+        {
+          id: project.space.id,
+          name: `${project.space.name} (arquivado)`,
+          folders: project.folder ? [project.folder] : [],
+        },
+        ...spaces,
+      ];
+  }
+
+  return (
+    <div className="grid max-w-3xl gap-6">
+      <header className="grid gap-3">
+        <Link
+          href={`/projetos/${project.id}`}
+          className="text-muted-foreground hover:text-foreground inline-flex w-fit items-center gap-1 text-sm underline-offset-4 hover:underline"
+        >
+          <ArrowLeft className="size-4" aria-hidden />
+          {project.name}
+        </Link>
+        <h1 className="font-display text-3xl font-semibold break-words">
+          Configurações
+        </h1>
+      </header>
+      {project.archived ? (
+        <ArchivedBanner archived={project.archived} timeZone={timeZone} />
+      ) : null}
+      {project.canUpdate ? (
+        <section aria-labelledby="config-dados" className="grid gap-4">
+          <h2 id="config-dados" className="font-display text-xl font-semibold">
+            Dados do projeto
+          </h2>
+          <ProjectForm
+            mode="edit"
+            action={updateProjectAction}
+            timeZone={timeZone}
+            spaces={spaces}
+            idPrefix="config-projeto"
+            initial={{
+              id: project.id,
+              version: project.version,
+              name: project.name,
+              description: project.description,
+              objective: project.objective,
+              scope: project.scope,
+              spaceId: project.space.id,
+              folderId: project.folder?.id ?? null,
+              plannedStart: project.plannedStart,
+              plannedEnd: project.plannedEnd,
+              priority: project.priority,
+              status: project.status,
+            }}
+          />
+        </section>
+      ) : null}
+    </div>
+  );
+}

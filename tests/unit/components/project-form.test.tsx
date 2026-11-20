@@ -210,12 +210,15 @@ describe("ProjectForm", () => {
     await userEvent.click(
       screen.getByRole("button", { name: "Criar projeto" }),
     );
-    const end = await screen.findByLabelText("Término previsto (opcional)");
+    // Espera o estado de erro chegar antes de consultar os campos (eles remontam com os valores devolvidos).
+    expect(
+      await screen.findByText(
+        "O término previsto não pode ser anterior ao início.",
+      ),
+    ).toBeInTheDocument();
+    const end = screen.getByLabelText("Término previsto (opcional)");
     expect(end).toHaveAttribute("aria-invalid", "true");
     expect(end).toHaveFocus();
-    expect(
-      screen.getByText("O término previsto não pode ser anterior ao início."),
-    ).toBeInTheDocument();
     expect(screen.getByLabelText("Nome")).toHaveValue("Obra");
     expect(screen.getByLabelText("Espaço")).toHaveValue("s1");
     expect(screen.getByLabelText("Pasta (opcional)")).toHaveValue("f1");

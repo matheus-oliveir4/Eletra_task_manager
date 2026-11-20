@@ -11,7 +11,11 @@ export default async function AppLayout({
 }) {
   const user = await requireUser();
   return (
-    <AppShell user={user} canManageUsers={can(user, "user.list")}>
+    <AppShell
+      user={user}
+      canManageUsers={can(user, "user.list")}
+      canManageOrg={can(user, "team.manage")}
+    >
       {children}
     </AppShell>
   );

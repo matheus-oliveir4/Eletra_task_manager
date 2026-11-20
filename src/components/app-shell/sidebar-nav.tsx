@@ -3,17 +3,15 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
-import { navItemsFor } from "./nav-items";
+import { navItemsFor, type NavPermissions } from "./nav-items";
 
 export function SidebarNav({
   canManageUsers,
+  canManageOrg = false,
   onNavigate,
-}: {
-  canManageUsers: boolean;
-  onNavigate?: () => void;
-}) {
+}: NavPermissions & { onNavigate?: () => void }) {
   const pathname = usePathname();
-  const items = navItemsFor({ canManageUsers });
+  const items = navItemsFor({ canManageUsers, canManageOrg });
   return (
     <nav aria-label="Principal">
       <ul className="grid gap-1">

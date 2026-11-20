@@ -12,9 +12,13 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
+import type { NavPermissions } from "./nav-items";
 import { SidebarNav } from "./sidebar-nav";
 
-export function MobileNav({ canManageUsers }: { canManageUsers: boolean }) {
+export function MobileNav({
+  canManageUsers,
+  canManageOrg = false,
+}: NavPermissions) {
   const [open, setOpen] = useState(false);
   return (
     <Sheet open={open} onOpenChange={setOpen}>
@@ -40,6 +44,7 @@ export function MobileNav({ canManageUsers }: { canManageUsers: boolean }) {
         <div className="px-4">
           <SidebarNav
             canManageUsers={canManageUsers}
+            canManageOrg={canManageOrg}
             onNavigate={() => setOpen(false)}
           />
         </div>

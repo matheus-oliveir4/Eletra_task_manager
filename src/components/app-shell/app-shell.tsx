@@ -4,16 +4,17 @@ import { TimeZoneNotice } from "@/components/time-zone-notice";
 import { ROLE_LABELS } from "@/lib/roles";
 import type { CurrentUser } from "@/server/auth/session";
 import { MobileNav } from "./mobile-nav";
+import type { NavPermissions } from "./nav-items";
 import { SidebarNav } from "./sidebar-nav";
 import { UserMenu } from "./user-menu";
 
 export function AppShell({
   user,
   canManageUsers,
+  canManageOrg = false,
   children,
-}: {
+}: NavPermissions & {
   user: CurrentUser;
-  canManageUsers: boolean;
   children: React.ReactNode;
 }) {
   return (
@@ -26,12 +27,18 @@ export function AppShell({
           </span>
         </div>
         <div className="px-3 py-2">
-          <SidebarNav canManageUsers={canManageUsers} />
+          <SidebarNav
+            canManageUsers={canManageUsers}
+            canManageOrg={canManageOrg}
+          />
         </div>
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="bg-background/95 sticky top-0 z-30 flex h-16 items-center gap-2 border-b px-3 backdrop-blur md:px-6">
-          <MobileNav canManageUsers={canManageUsers} />
+          <MobileNav
+            canManageUsers={canManageUsers}
+            canManageOrg={canManageOrg}
+          />
           <div className="min-w-0 flex-1">
             <TimeZoneNotice orgTimeZone={user.organization.timezone} />
           </div>

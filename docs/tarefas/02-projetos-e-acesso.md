@@ -156,8 +156,18 @@ Faça commit a cada etapa, separando `test:` de `feat:`, e push em `homologacao`
 ## Decisões
 
 - 2026-11-20: execução com o mínimo de subagentes, conforme "Como executar" acima.
+- 2026-11-20 (Etapa 0): a pessoa escolheu a recomendação nas quatro decisões. (1) Master e adm criam
+  espaços; qualquer integrante cria projeto e vira o gestor; convidado nunca cria. (2) Acesso só no projeto,
+  a pessoas e equipes, com nível e Financeiro; vale o maior nível; master e adm têm Administrar em todos.
+  (3) Acesso imediato, compartilhamento ativo ou revogado com histórico. (4) Campos essenciais; entregas,
+  marcos e orçamento ficam para o subprojeto 5. Os requisitos acima valem sem ajuste.
+- 2026-11-20 (Etapa 1): decisões de desenho D1 a D14 propostas na especificação
+  `docs/superpowers/specs/2026-11-20-projetos-design.md`, aguardando aprovação.
 
 ## Estado
 
-- 2026-11-20: briefing criado (Claude Code) após o fechamento da Tarefa 01. Nenhuma etapa iniciada. Próximo
-  passo: Etapa 0 (pergunta das quatro decisões) e Etapa 1 (especificação e plano).
+- 2026-11-20: briefing criado (Claude Code) após o fechamento da Tarefa 01.
+- 2026-11-20: Etapa 0 concluída (decisões acima). Etapa 1: especificação em
+  `docs/superpowers/specs/2026-11-20-projetos-design.md` e plano em
+  `docs/superpowers/plans/2026-11-20-projetos.md`, aguardando aprovação da pessoa. Nenhum código escrito.
+  Próximo passo: com a aprovação, Etapa 2 (schema e migration local).

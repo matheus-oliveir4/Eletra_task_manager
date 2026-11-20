@@ -161,13 +161,12 @@ Faça commit a cada etapa, separando `test:` de `feat:`, e push em `homologacao`
   a pessoas e equipes, com nível e Financeiro; vale o maior nível; master e adm têm Administrar em todos.
   (3) Acesso imediato, compartilhamento ativo ou revogado com histórico. (4) Campos essenciais; entregas,
   marcos e orçamento ficam para o subprojeto 5. Os requisitos acima valem sem ajuste.
-- 2026-11-20 (Etapa 1): decisões de desenho D1 a D14 propostas na especificação
-  `docs/superpowers/specs/2026-11-20-projetos-design.md`, aguardando aprovação.
+- 2026-11-20 (Etapa 1): especificação (com as decisões de desenho D1 a D14) e plano aprovados pela pessoa.
 
 ## Estado
 
 - 2026-11-20: briefing criado (Claude Code) após o fechamento da Tarefa 01.
 - 2026-11-20: Etapa 0 concluída (decisões acima). Etapa 1: especificação em
   `docs/superpowers/specs/2026-11-20-projetos-design.md` e plano em
-  `docs/superpowers/plans/2026-11-20-projetos.md`, aguardando aprovação da pessoa. Nenhum código escrito.
-  Próximo passo: com a aprovação, Etapa 2 (schema e migration local).
+  `docs/superpowers/plans/2026-11-20-projetos.md`, aprovados. Etapa 2 (schema e migration local) em
+  andamento.

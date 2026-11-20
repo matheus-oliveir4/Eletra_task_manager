@@ -1,6 +1,6 @@
 # Tarefa: Subprojeto 1 — equipes, espaços, projetos, compartilhamento e arquivamento
 
-Status: rascunho para aprovação (2026-11-20). Briefing e estado: `docs/tarefas/02-projetos-e-acesso.md`.
+Status: aprovada pela pessoa em 2026-11-20. Briefing e estado: `docs/tarefas/02-projetos-e-acesso.md`.
 Critérios do prompt: AC-01, AC-02 e AC-19.
 
 ## Objetivo

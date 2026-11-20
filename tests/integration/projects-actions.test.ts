@@ -517,14 +517,14 @@ describe("changeProjectManagerAction", () => {
     expect(access.permission).toEqual({ level: "ADMIN", finance: true });
   });
 
-  it("não duplica o compartilhamento individual ativo do gestor anterior", async () => {
+  it("eleva o compartilhamento individual menor do gestor anterior, sem duplicar (D3)", async () => {
     const w = await world();
     const project = await createProject({
       organizationId: w.organizationId,
       spaceId: w.space.id,
       managerId: w.member.id,
     });
-    await shareWith({
+    const existing = await shareWith({
       organizationId: w.organizationId,
       projectId: project.id,
       createdById: w.admin.id,
@@ -537,10 +537,100 @@ describe("changeProjectManagerAction", () => {
       form({ projectId: project.id, version: "1", managerId: w.other.id }),
     );
     expect(state).toMatchObject({ status: "success" });
-    expect(
-      await db.projectShare.count({ where: { userId: w.member.id } }),
-    ).toBe(1);
+    const shares = await db.projectShare.findMany({
+      where: { userId: w.member.id },
+    });
+    expect(shares).toHaveLength(1);
+    expect(shares[0]).toMatchObject({
+      id: existing.id,
+      level: "ADMIN",
+      finance: true,
+      status: "ACTIVE",
+      version: 2,
+    });
     expect(await auditOf("projectShare.create")).toHaveLength(0);
+    const [log] = await auditOf("projectShare.update");
+    expect(log).toMatchObject({
+      actorId: w.admin.id,
+      entityType: "projectShare",
+      entityId: existing.id,
+      before: { level: "VIEW", finance: false },
+      after: { level: "ADMIN", finance: true, reason: "previousManager" },
+    });
+    const access = await getProjectOverview(asActor(w.member), project.id);
+    expect(access.permission).toEqual({ level: "ADMIN", finance: true });
+  });
+
+  it("não mexe no compartilhamento que já dá Administrar com Financeiro", async () => {
+    const w = await world();
+    const project = await createProject({
+      organizationId: w.organizationId,
+      spaceId: w.space.id,
+      managerId: w.member.id,
+    });
+    await shareWith({
+      organizationId: w.organizationId,
+      projectId: project.id,
+      createdById: w.admin.id,
+      userId: w.member.id,
+      level: "ADMIN",
+      finance: true,
+    });
+    actAs(w.admin);
+    const state = await changeProjectManagerAction(
+      IDLE,
+      form({ projectId: project.id, version: "1", managerId: w.other.id }),
+    );
+    expect(state).toMatchObject({ status: "success" });
+    expect(
+      await db.projectShare.findFirstOrThrow({
+        where: { userId: w.member.id },
+      }),
+    ).toMatchObject({ level: "ADMIN", finance: true, version: 1 });
+    expect(await auditOf("projectShare.update")).toHaveLength(0);
+    expect(await auditOf("projectShare.create")).toHaveLength(0);
+  });
+
+  it("gestor anterior rebaixado a convidado recebe só Comentar, sem Financeiro (D4)", async () => {
+    const w = await world();
+    const project = await createProject({
+      organizationId: w.organizationId,
+      spaceId: w.space.id,
+      managerId: w.member.id,
+    });
+    await db.user.update({
+      where: { id: w.member.id },
+      data: { role: "GUEST" },
+    });
+    actAs(w.admin);
+    const state = await changeProjectManagerAction(
+      IDLE,
+      form({ projectId: project.id, version: "1", managerId: w.other.id }),
+    );
+    expect(state).toMatchObject({ status: "success" });
+    expect(
+      await db.projectShare.findFirstOrThrow({
+        where: { userId: w.member.id },
+      }),
+    ).toMatchObject({ level: "COMMENT", finance: false, status: "ACTIVE" });
+    const [log] = await auditOf("projectShare.create");
+    expect(log).toMatchObject({
+      after: { level: "COMMENT", finance: false, reason: "previousManager" },
+    });
+  });
+
+  it("gestor anterior master ou adm não recebe compartilhamento (já vê tudo)", async () => {
+    const w = await world();
+    actAs(w.admin);
+    const project = await adminProject(w);
+    const state = await changeProjectManagerAction(
+      IDLE,
+      form({ projectId: project.id, version: "1", managerId: w.member.id }),
+    );
+    expect(state).toMatchObject({ status: "success" });
+    expect(await db.projectShare.count()).toBe(0);
+    expect(await auditOf("projectShare.create")).toHaveLength(0);
+    expect(await auditOf("project.changeManager")).toHaveLength(1);
   });
 
   it("Editar não troca o gestor", async () => {

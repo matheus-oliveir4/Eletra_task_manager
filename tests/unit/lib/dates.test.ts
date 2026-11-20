@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  dateOnlyToDate,
+  dateToDateOnly,
+  formatDateOnly,
   formatDateTime,
   timeZoneOffsetMinutes,
   timeZonesDiffer,
@@ -46,5 +49,19 @@ describe("datas", () => {
     expect(
       timeZonesDiffer("America/Sao_Paulo", "America/Manaus", instant),
     ).toBe(true);
+  });
+});
+
+describe("datas sem horário (coluna date)", () => {
+  it("convertem AAAA-MM-DD para meia-noite UTC e de volta, sem deslocar o dia", () => {
+    const date = dateOnlyToDate("2026-03-01");
+    expect(date.toISOString()).toBe("2026-03-01T00:00:00.000Z");
+    expect(dateToDateOnly(date)).toBe("2026-03-01");
+    expect(dateToDateOnly(null)).toBeNull();
+    expect(dateOnlyToDate(null)).toBeNull();
+  });
+
+  it("formatam em dd/mm/aaaa independente do fuso", () => {
+    expect(formatDateOnly("2026-03-01")).toBe("01/03/2026");
   });
 });

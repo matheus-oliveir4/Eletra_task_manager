@@ -35,3 +35,20 @@ export function timeZonesDiffer(
 ): boolean {
   return timeZoneOffsetMinutes(a, at) !== timeZoneOffsetMinutes(b, at);
 }
+
+/** Data sem horário (coluna date) "AAAA-MM-DD" para Date à meia-noite UTC, sem deslocar o dia. */
+export function dateOnlyToDate(value: string): Date;
+export function dateOnlyToDate(value: string | null): Date | null;
+export function dateOnlyToDate(value: string | null): Date | null {
+  return value ? new Date(`${value}T00:00:00.000Z`) : null;
+}
+
+/** Date de uma coluna date (meia-noite UTC) para "AAAA-MM-DD". */
+export function dateToDateOnly(value: Date | null): string | null {
+  return value ? value.toISOString().slice(0, 10) : null;
+}
+
+/** "AAAA-MM-DD" em dd/mm/aaaa; o dia não depende do fuso de quem lê. */
+export function formatDateOnly(value: string): string {
+  return formatDate(dateOnlyToDate(value), "UTC");
+}

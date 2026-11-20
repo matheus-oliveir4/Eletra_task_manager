@@ -1,0 +1,220 @@
+import "server-only";
+import { dateOnlyToDate } from "@/lib/dates";
+import type {
+  ChangeManagerInput,
+  CreateProjectInput,
+  UpdateProjectInput,
+} from "@/lib/validation/projects";
+import { conflictError, recordAudit } from "@/server/audit/audit";
+import { authorize, type Actor } from "@/server/authz/policy";
+import { getProjectAccess } from "@/server/authz/project-access";
+import { db } from "@/server/db";
+import { DomainError, NOT_FOUND_MESSAGE } from "@/server/errors";
+import { projectSnapshot } from "@/server/projects/snapshot";
+
+const ARCHIVED_MESSAGE = "Este projeto está arquivado. Restaure-o para editar.";
+
+/** Espaço da organização do ator; de outra organização responde como inexistente. */
+async function findSpaceInOrg(actor: Actor, spaceId: string) {
+  const space = await db.space.findFirst({
+    where: { id: spaceId, organizationId: actor.organizationId },
+    select: { id: true, organizationId: true, archivedAt: true },
+  });
+  if (!space) throw new DomainError("NOT_FOUND", NOT_FOUND_MESSAGE);
+  return space;
+}
+
+/** A pasta, quando informada, precisa ser do espaço do projeto (lição da revisão da Etapa 2). */
+async function assertFolderInSpace(folderId: string | null, spaceId: string) {
+  if (!folderId) return;
+  const folder = await db.projectFolder.findFirst({
+    where: { id: folderId, spaceId },
+    select: { id: true },
+  });
+  if (!folder)
+    throw new DomainError(
+      "INVALID_STATE",
+      "Escolha uma pasta do espaço selecionado.",
+      { field: "folderId" },
+    );
+}
+
+/** Campos editáveis, com as datas AAAA-MM-DD convertidas para a coluna date. */
+function editableData(input: CreateProjectInput) {
+  return {
+    name: input.name,
+    description: input.description,
+    objective: input.objective,
+    scope: input.scope,
+    spaceId: input.spaceId,
+    folderId: input.folderId,
+    plannedStart: dateOnlyToDate(input.plannedStart),
+    plannedEnd: dateOnlyToDate(input.plannedEnd),
+    priority: input.priority,
+    status: input.status,
+  };
+}
+
+/** Qualquer integrante ativo cria projeto num espaço ativo e vira o gestor (decisão 1). */
+export async function createProject(
+  actor: Actor,
+  input: CreateProjectInput,
+): Promise<{ id: string }> {
+  const space = await findSpaceInOrg(actor, input.spaceId);
+  authorize(actor, "project.create", {
+    spaceArchived: Boolean(space.archivedAt),
+  });
+  await assertFolderInSpace(input.folderId, space.id);
+  return db.$transaction(async (tx) => {
+    const project = await tx.project.create({
+      data: {
+        ...editableData(input),
+        organizationId: space.organizationId,
+        managerId: actor.id,
+        createdById: actor.id,
+      },
+    });
+    await recordAudit(tx, {
+      organizationId: actor.organizationId,
+      actorId: actor.id,
+      action: "project.create",
+      entityType: "project",
+      entityId: project.id,
+      after: projectSnapshot(project),
+    });
+    return { id: project.id };
+  });
+}
+
+export async function updateProject(
+  actor: Actor,
+  input: UpdateProjectInput,
+): Promise<void> {
+  const { project, permission } = await getProjectAccess(
+    actor,
+    input.projectId,
+  );
+  if (project.archivedAt)
+    throw new DomainError("INVALID_STATE", ARCHIVED_MESSAGE);
+  authorize(actor, "project.update", { permission, archived: false });
+  if (input.spaceId !== project.spaceId) {
+    // Trocar de espaço só para um espaço ativo; o espaço atual pode estar arquivado (D7).
+    const space = await findSpaceInOrg(actor, input.spaceId);
+    if (space.archivedAt)
+      throw new DomainError(
+        "INVALID_STATE",
+        "Este espaço está arquivado. Escolha um espaço ativo.",
+        { field: "spaceId" },
+      );
+  }
+  await assertFolderInSpace(input.folderId, input.spaceId);
+  if (input.version !== project.version)
+    throw await conflictError(db, "project", project.id);
+
+  await db.$transaction(async (tx) => {
+    const result = await tx.project.updateMany({
+      where: { id: project.id, version: input.version, archivedAt: null },
+      data: { ...editableData(input), version: { increment: 1 } },
+    });
+    if (result.count === 0)
+      throw await conflictError(tx, "project", project.id);
+    const updated = await tx.project.findUniqueOrThrow({
+      where: { id: project.id },
+    });
+    await recordAudit(tx, {
+      organizationId: actor.organizationId,
+      actorId: actor.id,
+      action: "project.update",
+      entityType: "project",
+      entityId: project.id,
+      before: projectSnapshot(project),
+      after: projectSnapshot(updated),
+    });
+  });
+}
+
+/**
+ * Troca o gestor (D3): o novo precisa ser ativo, da organização e não convidado; o anterior, se não
+ * tiver compartilhamento individual ativo, recebe Administrar com Financeiro para não perder o acesso.
+ */
+export async function changeProjectManager(
+  actor: Actor,
+  input: ChangeManagerInput,
+): Promise<void> {
+  const { project, permission } = await getProjectAccess(
+    actor,
+    input.projectId,
+  );
+  authorize(actor, "project.changeManager", {
+    permission,
+    archived: Boolean(project.archivedAt),
+  });
+  const invalidManager = (message: string) =>
+    new DomainError("INVALID_STATE", message, { field: "managerId" });
+  if (input.managerId === project.managerId)
+    throw invalidManager("Esta pessoa já é a gestora do projeto.");
+  const manager = await db.user.findFirst({
+    where: { id: input.managerId, organizationId: actor.organizationId },
+    select: { id: true, role: true, status: true },
+  });
+  if (!manager || manager.status !== "ACTIVE" || manager.role === "GUEST")
+    throw invalidManager(
+      "O gestor precisa ser uma pessoa ativa e não convidada.",
+    );
+  if (input.version !== project.version)
+    throw await conflictError(db, "project", project.id);
+
+  const previousManagerId = project.managerId;
+  await db.$transaction(async (tx) => {
+    const result = await tx.project.updateMany({
+      where: { id: project.id, version: input.version, archivedAt: null },
+      data: { managerId: manager.id, version: { increment: 1 } },
+    });
+    if (result.count === 0)
+      throw await conflictError(tx, "project", project.id);
+
+    const previousShare = await tx.projectShare.findFirst({
+      where: {
+        projectId: project.id,
+        userId: previousManagerId,
+        status: "ACTIVE",
+      },
+      select: { id: true },
+    });
+    if (!previousShare) {
+      const share = await tx.projectShare.create({
+        data: {
+          organizationId: project.organizationId,
+          projectId: project.id,
+          userId: previousManagerId,
+          level: "ADMIN",
+          finance: true,
+          createdById: actor.id,
+        },
+      });
+      await recordAudit(tx, {
+        organizationId: actor.organizationId,
+        actorId: actor.id,
+        action: "projectShare.create",
+        entityType: "projectShare",
+        entityId: share.id,
+        after: {
+          projectId: project.id,
+          userId: previousManagerId,
+          level: "ADMIN",
+          finance: true,
+          reason: "previousManager",
+        },
+      });
+    }
+    await recordAudit(tx, {
+      organizationId: actor.organizationId,
+      actorId: actor.id,
+      action: "project.changeManager",
+      entityType: "project",
+      entityId: project.id,
+      before: { managerId: previousManagerId },
+      after: { managerId: manager.id },
+    });
+  });
+}

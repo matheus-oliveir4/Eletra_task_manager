@@ -106,7 +106,9 @@ describe("restrições do schema de projetos", () => {
     await db.projectShare.create({ data: { ...data, status: "REVOKED" } });
     const active = await db.projectShare.create({ data });
     expect(active).toMatchObject({ status: "ACTIVE", finance: false });
-    await expect(db.projectShare.create({ data })).rejects.toThrow();
+    await expect(db.projectShare.create({ data })).rejects.toMatchObject({
+      code: "P2002",
+    });
   });
 
   it("permite um só compartilhamento ativo por equipe", async () => {
@@ -119,7 +121,9 @@ describe("restrições do schema de projetos", () => {
       createdById: user.id,
     };
     await db.projectShare.create({ data });
-    await expect(db.projectShare.create({ data })).rejects.toThrow();
+    await expect(db.projectShare.create({ data })).rejects.toMatchObject({
+      code: "P2002",
+    });
   });
 
   it("nome de equipe e de espaço é único por organização (nameKey)", async () => {
@@ -133,7 +137,7 @@ describe("restrições do schema de projetos", () => {
           createdById: user.id,
         },
       }),
-    ).rejects.toThrow();
+    ).rejects.toMatchObject({ code: "P2002" });
     await expect(
       db.space.create({
         data: {
@@ -143,7 +147,7 @@ describe("restrições do schema de projetos", () => {
           createdById: user.id,
         },
       }),
-    ).rejects.toThrow();
+    ).rejects.toMatchObject({ code: "P2002" });
     const other = await createOrganization("Outra");
     const otherUser = await createUser({
       organizationId: other.id,
@@ -171,7 +175,9 @@ describe("restrições do schema de projetos", () => {
       createdById: user.id,
     };
     await db.projectFolder.create({ data });
-    await expect(db.projectFolder.create({ data })).rejects.toThrow();
+    await expect(db.projectFolder.create({ data })).rejects.toMatchObject({
+      code: "P2002",
+    });
   });
 
   it("não deixa a mesma pessoa duas vezes na equipe", async () => {
@@ -183,13 +189,46 @@ describe("restrições do schema de projetos", () => {
       addedById: user.id,
     };
     await db.teamMember.create({ data });
-    await expect(db.teamMember.create({ data })).rejects.toThrow();
+    await expect(db.teamMember.create({ data })).rejects.toMatchObject({
+      code: "P2002",
+    });
   });
 
   it("não apaga projeto em cascata ao tentar remover o espaço", async () => {
-    const { space } = await base();
+    const { space, project } = await base();
     await expect(
       db.space.delete({ where: { id: space.id } }),
-    ).rejects.toThrow();
+    ).rejects.toMatchObject({ code: "P2003" });
+    await expect(
+      db.project.findUnique({ where: { id: project.id } }),
+    ).resolves.toMatchObject({ id: project.id });
+  });
+
+  it("aceita vários compartilhamentos ativos com alvos diferentes no mesmo projeto", async () => {
+    const { org, user, project, team } = await base();
+    const other = await createUser({ organizationId: org.id, role: "MEMBER" });
+    const otherTeam = await db.team.create({
+      data: {
+        organizationId: org.id,
+        name: "Obras",
+        nameKey: "obras",
+        createdById: user.id,
+      },
+    });
+    const data = {
+      organizationId: org.id,
+      projectId: project.id,
+      level: "VIEW" as const,
+      createdById: user.id,
+    };
+    await db.projectShare.create({ data: { ...data, userId: user.id } });
+    await db.projectShare.create({ data: { ...data, userId: other.id } });
+    await db.projectShare.create({ data: { ...data, teamId: team.id } });
+    await db.projectShare.create({ data: { ...data, teamId: otherTeam.id } });
+    await expect(
+      db.projectShare.count({
+        where: { projectId: project.id, status: "ACTIVE" },
+      }),
+    ).resolves.toBe(4);
   });
 });

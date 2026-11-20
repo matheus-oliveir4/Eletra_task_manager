@@ -21,7 +21,10 @@ const valid = {
   status: "PLANNED",
 };
 
-const errorsOf = (result: { success: boolean; error?: z.ZodError }) =>
+const errorsOf = (result: {
+  success: boolean;
+  error?: z.ZodError;
+}): Record<string, string[] | undefined> =>
   result.error ? z.flattenError(result.error).fieldErrors : {};
 
 describe("createProjectSchema", () => {

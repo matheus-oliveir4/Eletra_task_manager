@@ -290,5 +290,20 @@ se repetir.
   `request`) também. (2) A tela de login mostra qualquer 4xx como senha inválida: em falha no Preview, olhe o
   status e o `code` na aba Network ou o log da função na Vercel. (3) Alterar uma variável na Vercel exige deploy
   novo da branch `homologacao`; o "Redeploy" de um deploy da `main` não serve.
-- Próximo passo: com o deploy novo `Ready`, a pessoa entra de novo, confere Início e Perfil, sai e faz as
-  capturas em celular e no tema claro; o agente confere no banco e fecha a tarefa (Etapa 5).
+- 2026-11-20: Preview de `f09e6ff` com status `success` e a variável corrigida. Login no navegador pela URL
+  estável funcionou (sessão criada às 21:05 UTC em `eletra_hml`). A pessoa validou Início, Perfil e Usuários
+  em celular, nos temas claro e escuro, além do desktop no tema escuro; capturas ficam fora do Git. A saída já
+  tinha sido validada (sessão apagada no banco). Etapa 4 concluída.
+- 2026-11-20: Etapa 5 — tarefa **concluída**. Critérios de aceite: (1) Etapa 0; (2) `AGENTS.md` e
+  `docs/infra.md` preenchidos, sem segredo, host nem IP; (3) Preview `success` conectado a `eletra_hml`,
+  conferido no banco (sessões e auditoria das ações feitas na tela), CI [44817079638](https://github.com/matheus-oliveir4/Eletra_task_manager/actions/runs/44817079638) verde; (4) 2 migrations aplicadas, backup
+  `eletra_hml_20261112T231050Z.dump` anterior; (5) R5 validado pela pessoa; (6) links de convite só em arquivo
+  fora do repositório e na conversa com a pessoa. Sessão sem subagentes, a pedido da pessoa (economia): só
+  operação e documentação, sem mudança em `src/` ou `prisma/`.
+- Pendências que ficam para outras tarefas: produção (variáveis de Production, `eletra_prod` sem migrations,
+  domínio) e PR `homologacao` → `main`, só com aprovação explícita; seed sem `buildPoolConfig` (Etapa 0.2);
+  `<noscript>` no login e título esperado em `e2e/helpers.ts` (Etapa 0.1); a tela de login mostra 403 como
+  senha inválida, o que dificulta diagnosticar origem errada (avaliar uma mensagem própria para 403 sem
+  revelar se a conta existe); usuário de teste `6733` pendente em `eletra_hml` (pode ser desativado).
+- Próximo passo: a pessoa decide a próxima tarefa (produção ou o primeiro módulo de projetos e tarefas,
+  conforme `prompt_implementacao_gestao_projetos.md`).

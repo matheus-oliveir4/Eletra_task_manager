@@ -38,9 +38,8 @@
   `git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push origin homologacao`
   (PowerShell, com sessão `gh auth status` válida).
 - Ao mudar comportamento já descrito no plano, o implementador sincroniza o bloco de código do plano.
-- Próximo passo: Fundação concluída, com CI verde em `homologacao`. A próxima tarefa é a **Tarefa 01 —
-  Homologação**, com briefing e estado em `docs/tarefas/01-homologacao.md` (começa pela Etapa 0, herdada da
-  auditoria abaixo). Nenhum PR para `main` foi aberto. A conta do master no `eletra_dev` permanece reservada
+- Próximo passo: Fundação concluída e Tarefa 01 — Homologação concluída em 2026-11-20
+  (`docs/tarefas/01-homologacao.md`). Nenhum PR para `main` foi aberto. A conta do master no `eletra_dev` permanece reservada
   à pessoa responsável.
 - A Tarefa 15 foi conferida localmente com `npm run dev` + `curl` sem sessão (`307` para `/login`). A pessoa
   responsável aprovou a conferência visual da Tarefa 15 em 2026-11-08. Não promover `homologacao` para `main`
@@ -238,10 +237,8 @@ campos `name` precisa de `method="post"`: antes da hidratação, o navegador env
 
 - Apagar o repositório antigo `matheus-oliveir4/eletra-task-manager` (a autorização `delete_repo` expirou).
 - Confirmar a razão social no `LICENSE` (hoje "Eletra Energy Solutions").
-- Homologação (Vercel, VPS, PgBouncer, bancos) ainda não configurada. Variáveis a criar na Vercel (Preview e
-  Production): `DATABASE_URL`, `DIRECT_URL` (também exigida pelo `prisma generate` do postinstall),
-  `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `ORG_NAME`, `ORG_TIMEZONE`; opcional `DATABASE_POOL_MAX`.
-- Conferência visual logada da Tarefa 14 pela pessoa responsável (menu, celular, temas, perfil, troca de senha).
+- Homologação configurada e validada em 2026-11-20 (`docs/tarefas/01-homologacao.md`). Produção (banco já
+  criado, variáveis da Vercel de Production, domínio) continua pendente, em tarefa própria.
 - Risco aceito: o caminho com o token aparece nos logs de acesso da Vercel (token de uso único, com validade,
   só o hash no banco).
 - Trocar a senha local do usuário `postgres` (ficou registrada na conversa).

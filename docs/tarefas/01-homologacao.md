@@ -277,6 +277,18 @@ se repetir.
   `~/.eletra/link-master-hml.txt` (modo `600`), fora do repositório.
 - Lição: no Git Bash, `sslrootcert` precisa do caminho no formato Windows (`C:/Users/...`); com `$HOME`
   (`/c/Users/...`) o Node procura `C:\c\Users\...` e o seed falha com `ENOENT`.
-- Próximo passo: a pessoa ativa o master pelo link (até 2026-11-27) e valida o R5 no navegador (Deployment
-  Protection ligada: o agente não abre a URL); o agente confere no banco e nos logs do PgBouncer. Depois,
-  Etapa 5 (fechamento).
+- 2026-11-20: master ativado pelo link (`accessLink.acceptInvite` e `user.activate`), tela de Usuários e
+  cadastro de um usuário de teste (`6733`, `MEMBER`, convite pendente) validados pela pessoa. A saída
+  funcionou (sessão apagada), mas o login seguinte voltou "Matrícula ou senha inválidas": a resposta era 403
+  `INVALID_ORIGIN`, e o log da Vercel mostrava
+  `Invalid origin: https://eletra-task-manager-git-homologacao-matheus-oliveir4s-projects.vercel.app`. Causa:
+  `BETTER_AUTH_URL` do Preview diferente da URL estável. A pessoa corrigiu a variável na Vercel; o deploy novo
+  vem do push deste registro.
+- Lições: (1) o Better Auth 1.7 só confere a origem quando o pedido traz cookie
+  (`origin-check.mjs`, `validateOrigin`). No Preview, o cookie da Deployment Protection faz a conferência rodar
+  já no primeiro login; local e no E2E ela é pulada, e o login automático após a ativação (`auth.api`, sem
+  `request`) também. (2) A tela de login mostra qualquer 4xx como senha inválida: em falha no Preview, olhe o
+  status e o `code` na aba Network ou o log da função na Vercel. (3) Alterar uma variável na Vercel exige deploy
+  novo da branch `homologacao`; o "Redeploy" de um deploy da `main` não serve.
+- Próximo passo: com o deploy novo `Ready`, a pessoa entra de novo, confere Início e Perfil, sai e faz as
+  capturas em celular e no tema claro; o agente confere no banco e fecha a tarefa (Etapa 5).

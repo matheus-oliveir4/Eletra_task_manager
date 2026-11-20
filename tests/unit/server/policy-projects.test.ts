@@ -238,6 +238,20 @@ describe("can — ações da organização", () => {
     );
   });
 
+  it.each([
+    ["MASTER", true],
+    ["ADMIN", true],
+    ["MEMBER", true],
+    ["GUEST", false],
+  ] as const)(
+    "%s consulta o diretório de equipes e espaços ativos: %s",
+    (role, expected) => {
+      expect(can(actor(role), "org.directory")).toBe(expected);
+      expect(can(actor(role, "DISABLED"), "org.directory")).toBe(false);
+      expect(can(actor(role, "PENDING"), "org.directory")).toBe(false);
+    },
+  );
+
   it("ator inativo não gerencia nem cria", () => {
     expect(can(actor("MASTER", "DISABLED"), "team.manage")).toBe(false);
     expect(can(actor("ADMIN", "PENDING"), "space.manage")).toBe(false);

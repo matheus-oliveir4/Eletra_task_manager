@@ -1,4 +1,6 @@
 import "server-only";
+import type { Prisma } from "@/generated/prisma/client";
+import { maxLevel, type ProjectPermission } from "@/lib/permission-levels";
 import { dateOnlyToDate } from "@/lib/dates";
 import type {
   ChangeManagerInput,
@@ -134,8 +136,90 @@ export async function updateProject(
 }
 
 /**
- * Troca o gestor (D3): o novo precisa ser ativo, da organização e não convidado; o anterior, se não
- * tiver compartilhamento individual ativo, recebe Administrar com Financeiro para não perder o acesso.
+ * D3: o gestor anterior não perde o acesso em silêncio. Recebe Administrar com Financeiro, ou só
+ * Comentar sem Financeiro se tiver virado convidado (D4); master e adm já veem tudo e não recebem
+ * linha. Um compartilhamento individual ativo menor é elevado; nunca é rebaixado.
+ */
+async function keepPreviousManagerAccess(
+  tx: Prisma.TransactionClient,
+  actor: Actor,
+  project: { id: string; organizationId: string },
+  previousManagerId: string,
+) {
+  const previous = await tx.user.findUniqueOrThrow({
+    where: { id: previousManagerId },
+    select: { role: true },
+  });
+  if (previous.role === "MASTER" || previous.role === "ADMIN") return;
+  const target: ProjectPermission =
+    previous.role === "GUEST"
+      ? { level: "COMMENT", finance: false }
+      : { level: "ADMIN", finance: true };
+  const audit = (
+    action: string,
+    entityId: string,
+    before: ProjectPermission | undefined,
+    after: ProjectPermission,
+  ) =>
+    recordAudit(tx, {
+      organizationId: actor.organizationId,
+      actorId: actor.id,
+      action,
+      entityType: "projectShare",
+      entityId,
+      before,
+      after: {
+        projectId: project.id,
+        userId: previousManagerId,
+        ...after,
+        reason: "previousManager",
+      },
+    });
+
+  const existing = await tx.projectShare.findFirst({
+    where: {
+      projectId: project.id,
+      userId: previousManagerId,
+      status: "ACTIVE",
+    },
+    select: { id: true, level: true, finance: true, version: true },
+  });
+  if (!existing) {
+    const share = await tx.projectShare.create({
+      data: {
+        organizationId: project.organizationId,
+        projectId: project.id,
+        userId: previousManagerId,
+        ...target,
+        createdById: actor.id,
+      },
+    });
+    await audit("projectShare.create", share.id, undefined, target);
+    return;
+  }
+  const raised: ProjectPermission = {
+    level: maxLevel(existing.level, target.level),
+    finance: existing.finance || target.finance,
+  };
+  if (raised.level === existing.level && raised.finance === existing.finance)
+    return;
+  const result = await tx.projectShare.updateMany({
+    where: { id: existing.id, version: existing.version },
+    data: { ...raised, version: { increment: 1 } },
+  });
+  if (result.count === 0)
+    throw await conflictError(tx, "projectShare", existing.id);
+  await audit(
+    "projectShare.update",
+    existing.id,
+    { level: existing.level, finance: existing.finance },
+    raised,
+  );
+}
+
+/**
+ * Troca o gestor (D3): o novo precisa ser ativo, da organização e não convidado; o anterior mantém
+ * o acesso por compartilhamento individual (keepPreviousManagerAccess).
  */
 export async function changeProjectManager(
   actor: Actor,
@@ -172,40 +256,7 @@ export async function changeProjectManager(
     if (result.count === 0)
       throw await conflictError(tx, "project", project.id);
 
-    const previousShare = await tx.projectShare.findFirst({
-      where: {
-        projectId: project.id,
-        userId: previousManagerId,
-        status: "ACTIVE",
-      },
-      select: { id: true },
-    });
-    if (!previousShare) {
-      const share = await tx.projectShare.create({
-        data: {
-          organizationId: project.organizationId,
-          projectId: project.id,
-          userId: previousManagerId,
-          level: "ADMIN",
-          finance: true,
-          createdById: actor.id,
-        },
-      });
-      await recordAudit(tx, {
-        organizationId: actor.organizationId,
-        actorId: actor.id,
-        action: "projectShare.create",
-        entityType: "projectShare",
-        entityId: share.id,
-        after: {
-          projectId: project.id,
-          userId: previousManagerId,
-          level: "ADMIN",
-          finance: true,
-          reason: "previousManager",
-        },
-      });
-    }
+    await keepPreviousManagerAccess(tx, actor, project, previousManagerId);
     await recordAudit(tx, {
       organizationId: actor.organizationId,
       actorId: actor.id,

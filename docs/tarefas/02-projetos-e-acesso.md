@@ -221,6 +221,16 @@ Faça commit a cada etapa, separando `test:` de `feat:`, e push em `homologacao`
   converte id inválido e `NOT_FOUND` em 404 nas páginas de detalhe; reutilize na Etapa 5.
 - Formulários que podem coexistir na mesma tela precisam de `id` próprio no `Field` (o padrão é
   `campo-<name>`, que colide). Use ids com prefixo, como em `EntityForm` e `FolderList`.
+- 2026-11-20 (após o push da Etapa 5): a pessoa abriu `/projetos` no Preview e recebeu "Algo deu errado".
+  Causa conferida em `eletra_hml` com `eletra_leitura_hml` pelo túnel: só as migrations `20261107185012_init`
+  e `20261107185408_restringe_exclusao_e_indice_links`; `20261120213438_projetos_e_acesso` pendente
+  (`prisma migrate status`), sem as tabelas `team`, `space`, `project` etc. Backup tirado
+  (`/opt/eletra-db/backups/eletra_hml_20261121T000722Z.dump`, 27 463 bytes), mas a pessoa decidiu seguir o
+  plano: a migration só é aplicada na Etapa 9. Até lá, `/projetos`, `/admin/equipes` e `/admin/espacos`
+  falham no Preview; não peça validação dessas telas antes da Etapa 9. Na Etapa 9, faça um backup novo (este
+  fica como registro).
+- Lição: ao fechar uma etapa cujas telas dependem de migration ainda não aplicada em homologação, diga isso na
+  entrega e não peça conferência no Preview (`AGENTS.md`: confirme o schema antes de validar a tela).
 - Pendência para a Etapa 8: conferência visual de `/admin/equipes` e `/admin/espacos` (desktop e celular,
   dois temas) com capturas. Inclui agora `/projetos`, `/projetos/novo`, `/projetos/[id]` e
   `/projetos/[id]/configuracoes`.

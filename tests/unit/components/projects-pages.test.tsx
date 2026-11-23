@@ -13,11 +13,22 @@ const requireUser = vi.fn();
 const listProjects = vi.fn();
 const getProjectOverview = vi.fn();
 const listActiveSpacesWithFolders = vi.fn();
+const listManagerCandidates = vi.fn();
+const listProjectShares = vi.fn();
 vi.mock("@/server/auth/session", () => ({ requireUser: () => requireUser() }));
 vi.mock("@/server/projects/queries", () => ({
   PROJECT_LIST_LIMIT: 200,
   listProjects: (...args: unknown[]) => listProjects(...args),
   getProjectOverview: (...args: unknown[]) => getProjectOverview(...args),
+  listManagerCandidates: (...args: unknown[]) => listManagerCandidates(...args),
+}));
+vi.mock("@/server/projects/shares", () => ({
+  listProjectShares: (...args: unknown[]) => listProjectShares(...args),
+}));
+vi.mock("@/server/projects/share-actions", () => ({
+  shareProjectAction: vi.fn(),
+  updateShareAction: vi.fn(),
+  revokeShareAction: vi.fn(),
 }));
 vi.mock("@/server/spaces/queries", () => ({
   listActiveSpacesWithFolders: (...args: unknown[]) =>
@@ -106,12 +117,25 @@ beforeEach(() => {
     listProjects,
     getProjectOverview,
     listActiveSpacesWithFolders,
+    listManagerCandidates,
+    listProjectShares,
   ])
     fn.mockReset();
   notFound.mockClear();
   requireUser.mockResolvedValue(actor);
   listProjects.mockResolvedValue({ rows: [], truncated: false, spaces: [] });
   listActiveSpacesWithFolders.mockResolvedValue(spaces);
+  listManagerCandidates.mockResolvedValue([
+    { id: "u3", name: "Caio", matricula: null },
+  ]);
+  listProjectShares.mockResolvedValue({
+    active: [],
+    revoked: [],
+    candidates: { users: [], teams: [] },
+    canShare: true,
+    canRevoke: true,
+    canGrantFinance: true,
+  });
 });
 
 describe("/projetos", () => {
@@ -385,6 +409,73 @@ describe("/projetos/[id]/configuracoes", () => {
     expect(
       screen.queryByRole("button", { name: "Salvar alterações" }),
     ).toBeNull();
+  });
+
+  it("quem só edita não vê gestor nem compartilhamento e não consulta", async () => {
+    getProjectOverview.mockResolvedValue(overview());
+    render(await ProjectSettingsPage(params("p1")));
+    expect(
+      screen.queryByRole("heading", { level: 2, name: "Gestor" }),
+    ).toBeNull();
+    expect(
+      screen.queryByRole("heading", { level: 2, name: "Compartilhamento" }),
+    ).toBeNull();
+    expect(listManagerCandidates).not.toHaveBeenCalled();
+    expect(listProjectShares).not.toHaveBeenCalled();
+  });
+
+  it("quem administra vê as seções Gestor e Compartilhamento", async () => {
+    getProjectOverview.mockResolvedValue(
+      overview({
+        permission: { level: "ADMIN", finance: true },
+        canChangeManager: true,
+        canShare: true,
+        canRevoke: true,
+      }),
+    );
+    render(await ProjectSettingsPage(params("p1")));
+    expect(
+      screen.getByRole("heading", { level: 2, name: "Gestor" }),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText("Novo gestor")).toHaveValue("u3");
+    expect(
+      screen.getByRole("heading", { level: 2, name: "Compartilhamento" }),
+    ).toBeInTheDocument();
+    expect(listManagerCandidates).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "u1" }),
+      "p1",
+    );
+    expect(listProjectShares).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "u1" }),
+      "p1",
+    );
+  });
+
+  it("arquivado: quem administra ainda revoga, sem trocar gestor", async () => {
+    getProjectOverview.mockResolvedValue(
+      overview({
+        archived: { at: new Date("2026-02-10T13:00:00Z"), by: "Ada Adm" },
+        permission: { level: "ADMIN", finance: true },
+        canUpdate: false,
+        canRevoke: true,
+      }),
+    );
+    listProjectShares.mockResolvedValue({
+      active: [],
+      revoked: [],
+      candidates: { users: [], teams: [] },
+      canShare: false,
+      canRevoke: true,
+      canGrantFinance: false,
+    });
+    render(await ProjectSettingsPage(params("p1")));
+    expect(
+      screen.getByRole("heading", { level: 2, name: "Compartilhamento" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("heading", { level: 2, name: "Gestor" }),
+    ).toBeNull();
+    expect(screen.queryByRole("button", { name: "Compartilhar" })).toBeNull();
   });
 
   it("sem acesso responde 404", async () => {

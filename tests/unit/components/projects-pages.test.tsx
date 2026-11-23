@@ -88,6 +88,7 @@ function overview(extra: Partial<ProjectOverview> = {}): ProjectOverview {
     canUpdate: true,
     canChangeManager: false,
     canShare: false,
+    canRevoke: false,
     canArchive: false,
     canRestore: false,
     ...extra,

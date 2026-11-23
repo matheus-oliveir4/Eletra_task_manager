@@ -195,6 +195,16 @@ Faça commit a cada etapa, separando `test:` de `feat:`, e push em `homologacao`
   Testes de formulário com corrida (`folder-list`, `org-entity-form`, `project-form`) corrigidos em `a6e6e52`
   e `02dd07d`. Suíte: 883 testes, verificação completa verde duas vezes seguidas. Próximo passo: Etapa 6
   (compartilhamento).
+- 2026-11-23: Etapa 6 concluída. Validação em `src/lib/validation/shares.ts`; serviços em
+  `src/server/projects/shares.ts` (`listProjectShares`, `shareProject`, `updateShare`, `revokeShare`) e
+  actions em `src/server/projects/share-actions.ts`; `listManagerCandidates` e `canRevoke` em
+  `src/server/projects/queries.ts`; telas: seções Gestor (`ManagerForm`, com confirmação explicando D3) e
+  Compartilhamento (`SharePanel`: formulário pessoa/equipe, nível, Financeiro, lista com troca de nível e
+  revogação, revogados recolhíveis) em `/projetos/[id]/configuracoes`. Commits `8474ebb` a `2477d66`.
+  Sem subagente revisor (pedido da pessoa em 2026-11-23: economizar agentes); revisão própria do diff, sem
+  pendências. Suíte: 943 testes, verificação completa verde. Próximo passo: Etapa 7 (arquivamento e
+  restauração), cuja revisão agrupada (telas das Etapas 4, 5 e 7) depende de a pessoa aceitar o custo de
+  um subagente.
 
 ## Lições e pendências
 
@@ -261,6 +271,13 @@ Faça commit a cada etapa, separando `test:` de `feat:`, e push em `homologacao`
   conflito de versão ao elevar o compartilhamento do gestor anterior responde com a mensagem genérica e o
   autor da última mudança do compartilhamento; trocar por um `CONFLICT` com texto próprio ("O acesso do
   gestor anterior mudou; tente de novo.") se aparecer na prática.
+- Desvios do plano na Etapa 6: (1) `listManagerCandidates` (para a seção Gestor) não estava no plano;
+  (2) os candidatos ao compartilhamento incluem master e adm (D11 não os exclui; compartilhar com eles não
+  muda o acesso); (3) mudar nível sem mudança real devolve sucesso sem auditoria nem versão nova; (4) a lista
+  de revogados mostra os 50 mais recentes (o histórico completo fica na auditoria).
+- Testes de componente com dois controles de mesmo rótulo visível (ex.: "Financeiro" no formulário e na
+  lista): consulte por papel e nome acessível (`getByRole("checkbox", { name })`), não por
+  `getByLabelText`, que também casa o texto de um `<label>` que envolve um controle com `aria-label`.
 - Pendência opcional (revisão da Etapa 2): CHECKs de coerência `status = REVOKED ⇔ revokedAt` em
   `project_share` e `archivedAt`/`archivedById` juntos em `space` e `project`. Se a pessoa quiser no banco,
   o momento barato é uma migration aditiva antes da Etapa 9; senão, ficam como regra da aplicação.

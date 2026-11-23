@@ -8,12 +8,18 @@ import {
   ProjectForm,
   type ProjectSpaceOption,
 } from "@/components/projects/project-form";
+import { ManagerForm } from "@/components/projects/manager-form";
+import { SharePanel } from "@/components/projects/share-panel";
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { requireUser } from "@/server/auth/session";
 import { orNotFound, routeIdOrNotFound } from "@/server/not-found";
 import { updateProjectAction } from "@/server/projects/actions";
-import { getProjectOverview } from "@/server/projects/queries";
+import {
+  getProjectOverview,
+  listManagerCandidates,
+} from "@/server/projects/queries";
+import { listProjectShares } from "@/server/projects/shares";
 import { listActiveSpacesWithFolders } from "@/server/spaces/queries";
 import { projectTitle } from "../project-title";
 
@@ -26,8 +32,8 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
 }
 
 /**
- * Configurações do projeto. Nesta etapa só a seção Dados (Editar); gestor, compartilhamento e
- * arquivamento entram nas Etapas 6 e 7.
+ * Configurações do projeto: Dados (Editar), Gestor e Compartilhamento (Administrar). Em projeto
+ * arquivado só resta revogar (D6). O arquivamento entra na Etapa 7.
  */
 export default async function ProjectSettingsPage({ params }: Params) {
   const actor = await requireUser();
@@ -52,8 +58,15 @@ export default async function ProjectSettingsPage({ params }: Params) {
       ];
   }
 
+  const [managerCandidates, sharing] = await Promise.all([
+    project.canChangeManager ? listManagerCandidates(actor, project.id) : null,
+    project.canShare || project.canRevoke
+      ? listProjectShares(actor, project.id)
+      : null,
+  ]);
+
   return (
-    <div className="grid max-w-3xl gap-6">
+    <div className="grid max-w-3xl gap-8">
       <header className="grid gap-3">
         <Link
           href={`/projetos/${project.id}`}
@@ -94,6 +107,47 @@ export default async function ProjectSettingsPage({ params }: Params) {
               priority: project.priority,
               status: project.status,
             }}
+          />
+        </section>
+      ) : null}
+      {managerCandidates ? (
+        <section aria-labelledby="config-gestor-titulo" className="grid gap-4">
+          <h2
+            id="config-gestor-titulo"
+            className="font-display text-xl font-semibold"
+          >
+            Gestor
+          </h2>
+          <ManagerForm
+            projectId={project.id}
+            version={project.version}
+            currentManager={project.manager.name}
+            candidates={managerCandidates}
+            timeZone={timeZone}
+          />
+        </section>
+      ) : null}
+      {sharing ? (
+        <section
+          aria-labelledby="config-compartilhamento"
+          className="grid gap-4"
+        >
+          <div className="grid gap-1">
+            <h2
+              id="config-compartilhamento"
+              className="font-display text-xl font-semibold"
+            >
+              Compartilhamento
+            </h2>
+            <p className="text-muted-foreground text-sm">
+              Vale o maior nível que a pessoa recebe, direto ou por equipe. O
+              gestor e a administração têm acesso total.
+            </p>
+          </div>
+          <SharePanel
+            projectId={project.id}
+            sharing={sharing}
+            timeZone={timeZone}
           />
         </section>
       ) : null}

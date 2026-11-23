@@ -3,7 +3,7 @@ import { dateToDateOnly } from "@/lib/dates";
 import type { ProjectPermission } from "@/lib/permission-levels";
 import type { ProjectPriority, ProjectStatus } from "@/lib/projects";
 import type { ProjectListFilters } from "@/lib/validation/projects";
-import { can, type Actor } from "@/server/authz/policy";
+import { authorize, can, type Actor } from "@/server/authz/policy";
 import {
   getProjectAccess,
   visibleProjectsWhere,
@@ -117,6 +117,8 @@ export type ProjectOverview = {
   canUpdate: boolean;
   canChangeManager: boolean;
   canShare: boolean;
+  /** Revogar vale também em projeto arquivado (D6). */
+  canRevoke: boolean;
   canArchive: boolean;
   canRestore: boolean;
 };
@@ -171,7 +173,41 @@ export async function getProjectOverview(
     canUpdate: can(actor, "project.update", target),
     canChangeManager: can(actor, "project.changeManager", target),
     canShare: can(actor, "project.share", target),
+    canRevoke: can(actor, "projectShare.revoke", target),
     canArchive: can(actor, "project.archive", target),
     canRestore: can(actor, "project.restore", target),
   };
+}
+
+export type ManagerCandidate = {
+  id: string;
+  name: string;
+  matricula: string | null;
+};
+
+/** Quem pode virar gestor (D3): pessoa ativa, não convidada, da organização, exceto o gestor atual. */
+export async function listManagerCandidates(
+  actor: Actor,
+  projectId: string,
+): Promise<ManagerCandidate[]> {
+  const { project, permission } = await getProjectAccess(actor, projectId);
+  authorize(actor, "project.changeManager", {
+    permission,
+    archived: Boolean(project.archivedAt),
+  });
+  const users = await db.user.findMany({
+    where: {
+      organizationId: actor.organizationId,
+      status: "ACTIVE",
+      role: { not: "GUEST" },
+      id: { not: project.managerId },
+    },
+    orderBy: [{ name: "asc" }, { id: "asc" }],
+    select: { id: true, name: true, displayUsername: true },
+  });
+  return users.map((user) => ({
+    id: user.id,
+    name: user.name,
+    matricula: user.displayUsername,
+  }));
 }

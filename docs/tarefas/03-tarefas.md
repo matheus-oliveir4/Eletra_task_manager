@@ -215,8 +215,18 @@ exemplo, 03a: tarefas, subtarefas, checklists e status; 03b: dependências, camp
   marcadores `-- padrões: início/fim`) aplicada só em `eletra_dev` e `eletra_test`. `createProject` cria os
   padrões (`createWorkflowDefaults` em `src/server/tasks/workflow.ts`); fixtures `createProject` (com
   padrões) e `createTask`. Commits `ac14858` (test) e `bfa18b9` (feat). Suíte: 974 testes, verificação
-  completa verde. Próximo passo: Etapa 3 (utilitários, política e escopo); a revisão única das Etapas 2 e 3
-  juntas depende da pessoa.
+  completa verde.
+- 2026-11-24: Etapa 3 da 03a concluída. Utilitários puros em `src/lib/tasks.ts` (`formatTaskNumber`,
+  `parseTaskNumber`, `todayInTimeZone`, `isOverdue`, `summarizeProgress`, `hoursToMinutes`,
+  `minutesToHours`, rótulos); `TaskAction`, `TaskTarget`, `TASK_RULES` e `project.configureTasks` na
+  política; `projectMembersWhere` em `project-access.ts`; `visibleTasksWhere`, `getTaskAccess` e
+  `getTaskAccessById` em `src/server/authz/task-access.ts`; varredura `task-scope-scan.test.ts`. A matriz
+  de `policy-projects.test.ts` ganhou `project.configureTasks` (ação nova, sem mudar as expectativas
+  existentes). Commits `75a1b40` a `7c5a88c`. Suíte: 1066 testes, verificação completa verde. Revisão
+  própria do diff, sem pendências. Atenção: a partir deste push, `createProject` grava status e listas, então
+  criar projeto no Preview falha até a migration ser aplicada em `eletra_hml` (Etapa 9); não peça
+  validação no Preview antes disso. Próximo passo: revisão única das Etapas 2 e 3 (se a pessoa aprovar) e
+  Etapa 4 (status e listas).
 
 ## Lições e pendências
 

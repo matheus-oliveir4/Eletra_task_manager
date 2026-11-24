@@ -73,7 +73,13 @@ test("senha incorreta recebe mensagem genérica", async ({
   await page.goto("/login");
   await page.getByLabel("Matrícula").fill(member.matricula);
   await page.getByLabel("Senha", { exact: true }).fill("senha-errada-123");
+  // Primeiro login da suíte: no next dev frio do CI, compilar a rota passava dos 5 s da asserção.
+  // Espera a resposta do servidor antes de conferir a mensagem.
+  const response = page.waitForResponse((r) =>
+    r.url().includes("/api/auth/sign-in/username"),
+  );
   await page.getByRole("button", { name: "Entrar" }).click();
+  expect((await response).status()).toBe(401);
   await expect(page.locator("[data-form-message]")).toHaveText(
     "Matrícula ou senha inválidas.",
   );

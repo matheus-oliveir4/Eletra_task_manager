@@ -38,6 +38,8 @@ vi.mock("@/server/projects/actions", () => ({
   createProjectAction: vi.fn(),
   updateProjectAction: vi.fn(),
   changeProjectManagerAction: vi.fn(),
+  archiveProjectAction: vi.fn(),
+  restoreProjectAction: vi.fn(),
 }));
 const notFound = vi.fn(() => {
   throw new Error("NEXT_NOT_FOUND");
@@ -295,6 +297,32 @@ describe("/projetos/[id]", () => {
     expect(screen.getByText(/Seu acesso: Ver/)).toBeInTheDocument();
   });
 
+  it("arquivado: quem pode restaurar vê o botão Restaurar; quem só vê, não", async () => {
+    const archived = {
+      archived: { at: new Date("2026-02-10T13:00:00Z"), by: "Ada Adm" },
+      canUpdate: false,
+    };
+    getProjectOverview.mockResolvedValue(
+      overview({
+        ...archived,
+        permission: { level: "ADMIN", finance: true },
+        canRestore: true,
+      }),
+    );
+    const { unmount } = render(await ProjectPage(params("p1")));
+    expect(
+      screen.getByRole("button", { name: "Restaurar projeto" }),
+    ).toBeInTheDocument();
+    unmount();
+    getProjectOverview.mockResolvedValue(
+      overview({ ...archived, ...viewOnly }),
+    );
+    render(await ProjectPage(params("p1")));
+    expect(
+      screen.queryByRole("button", { name: "Restaurar projeto" }),
+    ).toBeNull();
+  });
+
   it("arquivado mostra a faixa de somente leitura com quem e quando", async () => {
     getProjectOverview.mockResolvedValue(
       overview({
@@ -476,6 +504,52 @@ describe("/projetos/[id]/configuracoes", () => {
       screen.queryByRole("heading", { level: 2, name: "Gestor" }),
     ).toBeNull();
     expect(screen.queryByRole("button", { name: "Compartilhar" })).toBeNull();
+  });
+
+  it("quem administra vê a seção Arquivamento com o botão Arquivar", async () => {
+    getProjectOverview.mockResolvedValue(
+      overview({
+        permission: { level: "ADMIN", finance: true },
+        canArchive: true,
+      }),
+    );
+    render(await ProjectSettingsPage(params("p1")));
+    expect(
+      screen.getByRole("heading", { level: 2, name: "Arquivamento" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Arquivar projeto" }),
+    ).toBeInTheDocument();
+  });
+
+  it("quem só edita não vê Arquivamento", async () => {
+    getProjectOverview.mockResolvedValue(overview());
+    render(await ProjectSettingsPage(params("p1")));
+    expect(
+      screen.queryByRole("heading", { level: 2, name: "Arquivamento" }),
+    ).toBeNull();
+  });
+
+  it("arquivado: quem pode restaurar vê Restaurar nas configurações", async () => {
+    getProjectOverview.mockResolvedValue(
+      overview({
+        archived: { at: new Date("2026-02-10T13:00:00Z"), by: "Ada Adm" },
+        permission: { level: "ADMIN", finance: true },
+        canUpdate: false,
+        canRevoke: true,
+        canRestore: true,
+      }),
+    );
+    render(await ProjectSettingsPage(params("p1")));
+    expect(
+      screen.getByRole("heading", { level: 2, name: "Arquivamento" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Restaurar projeto" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Arquivar projeto" }),
+    ).toBeNull();
   });
 
   it("sem acesso responde 404", async () => {

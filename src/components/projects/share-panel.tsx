@@ -82,12 +82,7 @@ export function SharePanel({
           nível na lista abaixo.
         </p>
       ) : (
-        <ShareForm
-          projectId={projectId}
-          sharing={sharing}
-          // Candidatos mudam depois de compartilhar: o formulário volta ao início.
-          key={[...users, ...teams].map((c) => c.id).join()}
-        />
+        <ShareForm projectId={projectId} sharing={sharing} />
       )}
       <ActiveShares sharing={sharing} />
       {sharing.revoked.length > 0 ? (
@@ -105,8 +100,10 @@ function ShareForm({
   sharing: ProjectSharing;
 }) {
   const { users, teams } = sharing.candidates;
-  // Cada resposta remonta os campos (com os valores devolvidos no erro): o React 19 chama
-  // form.reset() depois da action e os selects não controlados voltariam ao padrão.
+  // Cada resposta remonta os campos (com os valores devolvidos no erro e os candidatos atuais): o
+  // React 19 chama form.reset() depois da action e os selects não controlados voltariam ao padrão.
+  // O formulário em si não leva key: a página revalidada chega junto com o resultado, e remontá-lo
+  // descartaria o estado de sucesso antes do aviso.
   const [round, setRound] = useState(0);
   const [state, formAction] = useActionState(
     async (previous: FormState, data: FormData): Promise<FormState> => {

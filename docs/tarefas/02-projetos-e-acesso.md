@@ -300,6 +300,11 @@ Faça commit a cada etapa, separando `test:` de `feat:`, e push em `homologacao`
   campos internos (contador de respostas).
 - Classes que sobrescrevem as de um controle (`w-auto` sobre o `w-full` de `controlClassName`) passam por
   `cn(...)` (tailwind-merge); concatenar a string deixa a ordem do CSS decidir.
+- E2E instável antigo (desde a Tarefa 01): `auth-flow.spec.ts` "senha incorreta" falhava na 1ª tentativa
+  em metade das execuções do CI (o retry escondia). Era o primeiro login da suíte, e a compilação da rota
+  no `next dev` frio passava dos 5 s da asserção. Agora o teste espera a resposta de
+  `/api/auth/sign-in/username` antes de conferir a mensagem. Em testes que dependem de uma rota ainda não
+  chamada na suíte, espere a resposta (`waitForResponse`), não um tempo maior.
 - E2E: o Playwright sobe o próprio `next dev` na porta 3100, e o Next recusa um segundo `next dev` na mesma
   pasta. Peça à pessoa para fechar o `npm run dev` antes; não encerre o processo dela.
 - Testes de componente com dois controles de mesmo rótulo visível (ex.: "Financeiro" no formulário e na

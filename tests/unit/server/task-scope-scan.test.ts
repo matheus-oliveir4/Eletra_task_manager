@@ -1,0 +1,81 @@
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join, relative, sep } from "node:path";
+import { describe, expect, it } from "vitest";
+
+/** Únicos arquivos que tocam os modelos de tarefa; neles, toda leitura passa pelo escopo (R5). */
+const ALLOWED = new Set([
+  "src/server/authz/task-access.ts",
+  "src/server/tasks/workflow.ts",
+  "src/server/tasks/queries.ts",
+  "src/server/tasks/mutations.ts",
+  "src/server/tasks/checklist.ts",
+  "src/server/tasks/timeline.ts",
+]);
+
+const MODELS = "task|taskStatus|taskList|taskCollaborator|checklistItem";
+const TABLES = "task|task_status|task_list|task_collaborator|checklist_item";
+const DELEGATE_METHODS =
+  "findMany|findFirst|findFirstOrThrow|findUnique|findUniqueOrThrow|count|aggregate|groupBy|create|createMany|createManyAndReturn|update|updateMany|updateManyAndReturn|upsert|delete|deleteMany";
+
+const DIRECT = [
+  new RegExp(`\\.(${MODELS})\\s*\\.\\s*(${DELEGATE_METHODS})\\b`),
+  new RegExp(`\\[\\s*["'\`](${MODELS})["'\`]\\s*\\]`),
+  new RegExp(`\\b(FROM|JOIN|UPDATE|INTO)\\s+"(${TABLES})"`, "i"),
+];
+
+/** Leitura de tarefas por relação a partir de outro modelo. */
+const NESTED =
+  /\b(tasks|subtasks|assignedTasks|createdTasks|blockedTasks|blockedOwnerTasks|archivedTasks|taskStatuses|taskLists|checklistItems|taskCollaborations)\s*:/;
+
+const toPosix = (path: string) =>
+  relative(process.cwd(), path).split(sep).join("/");
+
+function sourceFiles(dir: string): string[] {
+  return readdirSync(dir).flatMap((name) => {
+    if (name === "generated") return [];
+    const path = join(dir, name);
+    if (statSync(path).isDirectory()) return sourceFiles(path);
+    return /\.tsx?$/.test(name) ? [path] : [];
+  });
+}
+
+const touchesDirectly = (source: string) =>
+  DIRECT.some((pattern) => pattern.test(source));
+
+describe("escopo de leitura de tarefas (R5)", () => {
+  it("os padrões detectam os modelos de tarefa e ignoram os vizinhos", () => {
+    expect(touchesDirectly("await db.task.findMany()")).toBe(true);
+    expect(touchesDirectly("await tx.taskStatus.updateMany({})")).toBe(true);
+    expect(touchesDirectly("await tx.checklistItem\n  .create()")).toBe(true);
+    expect(touchesDirectly('db["taskList"].findMany()')).toBe(true);
+    expect(touchesDirectly('db.$queryRaw`SELECT * FROM "task_status"`')).toBe(
+      true,
+    );
+    expect(touchesDirectly("await db.project.findMany()")).toBe(false);
+    expect(touchesDirectly("<p>{row.task.title}</p>")).toBe(false);
+    expect(NESTED.test("include: { subtasks: true }")).toBe(true);
+    expect(NESTED.test("const tasks = rows")).toBe(false);
+  });
+
+  it("só os arquivos autorizados acessam os modelos de tarefa", () => {
+    const offenders = sourceFiles("src")
+      .map(toPosix)
+      .filter((path) => !ALLOWED.has(path))
+      .filter((path) => touchesDirectly(readFileSync(path, "utf8")));
+    expect(offenders).toEqual([]);
+  });
+
+  it("leitura de tarefas por relação em src/server só nos arquivos autorizados", () => {
+    const offenders = sourceFiles("src/server")
+      .map(toPosix)
+      .filter((path) => !ALLOWED.has(path))
+      .filter((path) => NESTED.test(readFileSync(path, "utf8")));
+    expect(offenders).toEqual([]);
+  });
+
+  it("o escopo existe e é varrido", () => {
+    expect(sourceFiles("src").map(toPosix)).toContain(
+      "src/server/authz/task-access.ts",
+    );
+  });
+});

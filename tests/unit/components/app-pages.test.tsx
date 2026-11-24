@@ -43,6 +43,21 @@ describe("Início", () => {
     ).not.toBeInTheDocument();
   });
 
+  it.each(["MASTER", "ADMIN", "MEMBER", "GUEST"])(
+    "papel %s vê o atalho Projetos",
+    async (role) => {
+      requireUser.mockResolvedValue(user({ role }));
+      render(await HomePage());
+      expect(
+        screen.getByRole("heading", { level: 2, name: "Projetos" }),
+      ).toBeInTheDocument();
+      expect(screen.getByRole("link", { name: /Projetos/ })).toHaveAttribute(
+        "href",
+        "/projetos",
+      );
+    },
+  );
+
   it.each(["MASTER", "ADMIN"])(
     "papel %s vê o atalho Usuários",
     async (role) => {

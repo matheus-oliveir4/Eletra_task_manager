@@ -202,9 +202,19 @@ Faça commit a cada etapa, separando `test:` de `feat:`, e push em `homologacao`
   Compartilhamento (`SharePanel`: formulário pessoa/equipe, nível, Financeiro, lista com troca de nível e
   revogação, revogados recolhíveis) em `/projetos/[id]/configuracoes`. Commits `8474ebb` a `2477d66`.
   Sem subagente revisor (pedido da pessoa em 2026-11-23: economizar agentes); revisão própria do diff, sem
-  pendências. Suíte: 943 testes, verificação completa verde. Próximo passo: Etapa 7 (arquivamento e
-  restauração), cuja revisão agrupada (telas das Etapas 4, 5 e 7) depende de a pessoa aceitar o custo de
-  um subagente.
+  pendências. Suíte: 943 testes, verificação completa verde.
+- 2026-11-23: verificação da Etapa 6 pedida pela pessoa, feita na sessão principal (sem subagente): achou
+  que o formulário de compartilhar era remontado quando os candidatos mudavam, perdendo o aviso de sucesso
+  (a página revalidada chega junto com o resultado da action); corrigido em `3f3aab2` (test) e `5560d5f`.
+  O E2E não rodou: o `npm run dev` da pessoa estava aberto (o Next recusa um segundo `next dev` na pasta).
+- 2026-11-23: Etapa 7 concluída. `archiveProject`/`restoreProject` em `src/server/projects/mutations.ts`
+  (mudam só `archivedAt`, `archivedById` e a versão; auditoria com antes e depois), actions
+  `archiveProjectAction`/`restoreProjectAction`; `ArchiveProjectButton` e `RestoreProjectButton`
+  (`src/components/projects/archive-controls.tsx`) na seção Arquivamento das configurações e na faixa de
+  arquivado da visão geral. Commits `d942513` a `d31efc3`. Revisão agrupada do plano (telas das Etapas 4, 5 e
+  7) não feita por subagente, por economia; revisão própria. Suíte: 961 testes, verificação completa verde.
+  Próximo passo: Etapa 8 (E2E de AC-01, AC-02 e AC-19, conferência visual e verificação completa), com o
+  `npm run dev` da pessoa fechado.
 
 ## Lições e pendências
 
@@ -241,6 +251,8 @@ Faça commit a cada etapa, separando `test:` de `feat:`, e push em `homologacao`
   fica como registro).
 - Lição: ao fechar uma etapa cujas telas dependem de migration ainda não aplicada em homologação, diga isso na
   entrega e não peça conferência no Preview (`AGENTS.md`: confirme o schema antes de validar a tela).
+- Sugestão aberta da pessoa (2026-11-23, sem resposta): o Início não tem cartão de Projetos (só Meu perfil e
+  Usuários); incluir na Etapa 8 se a pessoa aprovar.
 - Pendência para a Etapa 8: conferência visual de `/admin/equipes` e `/admin/espacos` (desktop e celular,
   dois temas) com capturas. Inclui agora `/projetos`, `/projetos/novo`, `/projetos/[id]` e
   `/projetos/[id]/configuracoes`.
@@ -275,6 +287,9 @@ Faça commit a cada etapa, separando `test:` de `feat:`, e push em `homologacao`
   (2) os candidatos ao compartilhamento incluem master e adm (D11 não os exclui; compartilhar com eles não
   muda o acesso); (3) mudar nível sem mudança real devolve sucesso sem auditoria nem versão nova; (4) a lista
   de revogados mostra os 50 mais recentes (o histórico completo fica na auditoria).
+- Formulário com `useActionState` não leva `key` derivada de dados que a própria action revalida: no Next,
+  o resultado e a página nova chegam juntos e a remontagem descarta o estado de sucesso. Remonte só os
+  campos internos (contador de respostas).
 - Testes de componente com dois controles de mesmo rótulo visível (ex.: "Financeiro" no formulário e na
   lista): consulte por papel e nome acessível (`getByRole("checkbox", { name })`), não por
   `getByLabelText`, que também casa o texto de um `<label>` que envolve um controle com `aria-label`.

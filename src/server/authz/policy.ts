@@ -46,7 +46,8 @@ export type ProjectAction =
   | "projectShare.revoke"
   | "projectShare.grantFinance"
   | "project.archive"
-  | "project.restore";
+  | "project.restore"
+  | "project.configureTasks";
 
 /**
  * `permission` vem sempre de getProjectAccess (ou resolveProjectPermission), nunca montada à mão:
@@ -55,6 +56,27 @@ export type ProjectAction =
 export type ProjectTarget = {
   permission: ProjectPermission | null;
   archived: boolean;
+};
+
+export type TaskAction =
+  | "task.view"
+  | "task.create"
+  | "task.update"
+  | "task.progress"
+  | "task.checklist"
+  | "task.convertItem"
+  | "task.archive"
+  | "task.restore";
+
+/**
+ * `permission` vem de getProjectAccess/getTaskAccess. `archived` = projeto arquivado; `taskArchived` =
+ * tarefa (ou, em task.create de subtarefa, a principal) arquivada; `involved` = responsável ou colaborador.
+ */
+export type TaskTarget = {
+  permission: ProjectPermission | null;
+  archived: boolean;
+  taskArchived: boolean;
+  involved: boolean;
 };
 
 /** Uma concessão ativa do ator no projeto; viaTeam = recebida por equipe. */
@@ -68,7 +90,8 @@ type CanArgs =
   | [action: UserAdminAction, target?: UserTarget]
   | [action: OrgAction, target?: undefined]
   | [action: "project.create", target: { spaceArchived: boolean }]
-  | [action: ProjectAction, target: ProjectTarget];
+  | [action: ProjectAction, target: ProjectTarget]
+  | [action: TaskAction, target: TaskTarget];
 
 /** Nível mínimo, se vale em projeto arquivado (D6) e se exige Financeiro (D5). */
 const PROJECT_RULES: Record<
@@ -91,6 +114,11 @@ const PROJECT_RULES: Record<
   },
   "project.archive": { level: "ADMIN", whenArchived: false, finance: false },
   "project.restore": { level: "ADMIN", whenArchived: true, finance: false },
+  "project.configureTasks": {
+    level: "ADMIN",
+    whenArchived: false,
+    finance: false,
+  },
 };
 
 const isOrgAdmin = (role: Role) => role === "MASTER" || role === "ADMIN";
@@ -142,6 +170,69 @@ function canOnProject(action: ProjectAction, target: ProjectTarget): boolean {
   return !archived || rule.whenArchived;
 }
 
+/** D3: nível mínimo; nível mínimo de quem está envolvido; se vale com projeto ou tarefa arquivados. */
+const TASK_RULES: Record<
+  TaskAction,
+  {
+    level: PermissionLevel;
+    involvedLevel?: PermissionLevel;
+    whenArchived: boolean;
+    whenTaskArchived: boolean;
+  }
+> = {
+  "task.view": { level: "VIEW", whenArchived: true, whenTaskArchived: true },
+  "task.create": {
+    level: "EDIT",
+    whenArchived: false,
+    whenTaskArchived: false,
+  },
+  "task.update": {
+    level: "EDIT",
+    whenArchived: false,
+    whenTaskArchived: false,
+  },
+  "task.progress": {
+    level: "EDIT",
+    involvedLevel: "VIEW",
+    whenArchived: false,
+    whenTaskArchived: false,
+  },
+  "task.checklist": {
+    level: "EDIT",
+    whenArchived: false,
+    whenTaskArchived: false,
+  },
+  "task.convertItem": {
+    level: "EDIT",
+    whenArchived: false,
+    whenTaskArchived: false,
+  },
+  "task.archive": {
+    level: "EDIT",
+    whenArchived: false,
+    whenTaskArchived: false,
+  },
+  "task.restore": {
+    level: "EDIT",
+    whenArchived: false,
+    whenTaskArchived: true,
+  },
+};
+
+function canOnTask(action: TaskAction, target: TaskTarget): boolean {
+  const rule = TASK_RULES[action];
+  const { permission } = target;
+  if (!permission) return false;
+  if (target.archived && !rule.whenArchived) return false;
+  if (target.taskArchived && !rule.whenTaskArchived) return false;
+  if (hasLevel(permission.level, rule.level)) return true;
+  return (
+    rule.involvedLevel !== undefined &&
+    target.involved &&
+    hasLevel(permission.level, rule.involvedLevel)
+  );
+}
+
 function canOnUser(
   actor: Actor,
   action: UserAdminAction,
@@ -180,7 +271,17 @@ export function can(actor: Actor, ...args: CanArgs): boolean {
     case "projectShare.grantFinance":
     case "project.archive":
     case "project.restore":
+    case "project.configureTasks":
       return canOnProject(action, target);
+    case "task.view":
+    case "task.create":
+    case "task.update":
+    case "task.progress":
+    case "task.checklist":
+    case "task.convertItem":
+    case "task.archive":
+    case "task.restore":
+      return canOnTask(action, target);
     default:
       return canOnUser(actor, action, target);
   }

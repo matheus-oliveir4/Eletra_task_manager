@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { formatDate, formatDateOnly, formatDateTime } from "@/lib/dates";
 import { hasLevel, PERMISSION_LEVEL_LABELS } from "@/lib/permission-levels";
 import type { ProjectOverview as Overview } from "@/server/projects/queries";
+import { RestoreProjectButton } from "./archive-controls";
 import { ProjectPriorityBadge, ProjectStatusBadge } from "./project-badges";
 
 /** Link de volta à lista, comum às páginas do projeto. */
@@ -121,7 +122,15 @@ export function ProjectOverview({
       </header>
 
       {project.archived ? (
-        <ArchivedBanner archived={project.archived} timeZone={timeZone} />
+        <div className="grid gap-3">
+          <ArchivedBanner archived={project.archived} timeZone={timeZone} />
+          {project.canRestore ? (
+            <RestoreProjectButton
+              projectId={project.id}
+              version={project.version}
+            />
+          ) : null}
+        </div>
       ) : null}
 
       <section aria-labelledby="projeto-dados" className="grid gap-4">

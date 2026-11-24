@@ -8,6 +8,10 @@ import {
   ProjectForm,
   type ProjectSpaceOption,
 } from "@/components/projects/project-form";
+import {
+  ArchiveProjectButton,
+  RestoreProjectButton,
+} from "@/components/projects/archive-controls";
 import { ManagerForm } from "@/components/projects/manager-form";
 import { SharePanel } from "@/components/projects/share-panel";
 import { ArrowLeft } from "lucide-react";
@@ -33,7 +37,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
 
 /**
  * Configurações do projeto: Dados (Editar), Gestor e Compartilhamento (Administrar). Em projeto
- * arquivado só resta revogar (D6). O arquivamento entra na Etapa 7.
+ * arquivado só resta revogar e restaurar (D6).
  */
 export default async function ProjectSettingsPage({ params }: Params) {
   const actor = await requireUser();
@@ -149,6 +153,38 @@ export default async function ProjectSettingsPage({ params }: Params) {
             sharing={sharing}
             timeZone={timeZone}
           />
+        </section>
+      ) : null}
+      {project.canArchive || project.canRestore ? (
+        <section aria-labelledby="config-arquivamento" className="grid gap-3">
+          <h2
+            id="config-arquivamento"
+            className="font-display text-xl font-semibold"
+          >
+            Arquivamento
+          </h2>
+          {project.archived ? (
+            <>
+              <p className="text-muted-foreground text-sm">
+                Restaurar devolve o projeto à lista padrão e libera a edição.
+              </p>
+              <RestoreProjectButton
+                projectId={project.id}
+                version={project.version}
+              />
+            </>
+          ) : (
+            <>
+              <p className="text-muted-foreground text-sm">
+                Arquivar tira o projeto da lista padrão e o deixa somente
+                leitura. Nada é apagado, e é possível restaurar depois.
+              </p>
+              <ArchiveProjectButton
+                projectId={project.id}
+                version={project.version}
+              />
+            </>
+          )}
         </section>
       ) : null}
     </div>

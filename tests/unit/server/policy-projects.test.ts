@@ -113,6 +113,7 @@ const PROJECT_ACTIONS: ProjectAction[] = [
   "projectShare.revoke",
   "project.archive",
   "project.restore",
+  "project.configureTasks",
 ];
 
 // Nível mínimo por ação e se ela vale em projeto arquivado (D1, D6).
@@ -125,6 +126,7 @@ const RULES: Record<ProjectAction, [PermissionLevel, boolean]> = {
   "projectShare.grantFinance": ["ADMIN", false],
   "project.archive": ["ADMIN", false],
   "project.restore": ["ADMIN", true],
+  "project.configureTasks": ["ADMIN", false],
 };
 
 const order = (level: PermissionLevel) => PERMISSION_LEVELS.indexOf(level);

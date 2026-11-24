@@ -1,6 +1,6 @@
 # Tarefa: Subprojeto 2, entrega 03a — tarefas, subtarefas, checklists, status, listas e linha do tempo
 
-Status: em revisão pela pessoa. Briefing e estado: `docs/tarefas/03-tarefas.md`. Critérios do prompt desta
+Status: aprovada pela pessoa em 2026-11-24. Briefing e estado: `docs/tarefas/03-tarefas.md`. Critérios do prompt desta
 entrega: AC-03, AC-06 e AC-20. A entrega 03b (dependências, etiquetas, campos personalizados, duplicar e
 edição em lote; AC-11 e AC-21) terá especificação própria depois da validação desta.
 

@@ -206,8 +206,9 @@ exemplo, 03a: tarefas, subtarefas, checklists e status; 03b: dependências, camp
   migration e validação no Preview: **03a** (listas, status, tarefas, subtarefas, checklists, bloqueio e
   atraso, linha do tempo, conflito e arquivar tarefa; AC-03, 06 e 20) e **03b** (dependências, etiquetas,
   campos personalizados, duplicar e lote; AC-11 e 21). Identificador: número da organização, `T-1042`.
-  Especificação da 03a em `docs/superpowers/specs/2026-11-24-tarefas-design.md`, aguardando revisão da
-  pessoa; depois, o plano.
+  Especificação da 03a em `docs/superpowers/specs/2026-11-24-tarefas-design.md` (D1 a D19), aprovada pela
+  pessoa. Plano em `docs/superpowers/plans/2026-11-24-tarefas.md` (Etapas 2 a 9 da 03a; o "Plano" acima vale
+  para o subprojeto inteiro e a 03b terá especificação e plano próprios), aguardando aprovação.
 
 ## Lições e pendências
 

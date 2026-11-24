@@ -1,5 +1,6 @@
 "use client";
 
+import { cn } from "cn";
 import { Share2, UserRound, UsersRound, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import {
@@ -449,7 +450,7 @@ function ActiveShares({ sharing }: { sharing: ProjectSharing }) {
                           level: event.target.value as PermissionLevel,
                         })
                       }
-                      className={`${controlClassName} w-auto`}
+                      className={cn(controlClassName, "w-auto")}
                     >
                       {levelOptions(guest).map((option) => (
                         <option

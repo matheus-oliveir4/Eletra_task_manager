@@ -215,6 +215,16 @@ Faça commit a cada etapa, separando `test:` de `feat:`, e push em `homologacao`
   7) não feita por subagente, por economia; revisão própria. Suíte: 961 testes, verificação completa verde.
   Próximo passo: Etapa 8 (E2E de AC-01, AC-02 e AC-19, conferência visual e verificação completa), com o
   `npm run dev` da pessoa fechado.
+- 2026-11-23: Etapa 8 concluída. `e2e/projects.spec.ts` (AC-01, AC-02 e AC-19) com os helpers
+  `signedInUser`, `createSpaceViaMaster`, `createTeamViaMaster` e `createProjectViaUi` em `e2e/helpers.ts`;
+  `a11y.spec.ts` (axe, dois temas) e `responsive.spec.ts` (celular, sem rolagem horizontal) cobrem
+  `/admin/equipes`, `/admin/espacos`, `/projetos`, `/projetos/novo`, a visão geral e as configurações.
+  Atalho Projetos no Início (aprovado pela pessoa). Conferência visual por capturas (configurações em
+  desktop claro e escuro e celular escuro; Início no celular claro): achou o seletor de nível da lista de
+  compartilhamento em largura total, corrigido em `26b0f01`. Commits `9719a54` a `26b0f01` (e `e7ac368` do
+  atalho). Suíte: 965 testes unitários e de integração, 47 E2E, verificação completa verde e CI verde. Próximo passo:
+  Etapa 9 (homologação: backup novo, `migrate deploy` em `eletra_hml` com aprovação, Preview e validação
+  pela pessoa).
 
 ## Lições e pendências
 
@@ -251,11 +261,9 @@ Faça commit a cada etapa, separando `test:` de `feat:`, e push em `homologacao`
   fica como registro).
 - Lição: ao fechar uma etapa cujas telas dependem de migration ainda não aplicada em homologação, diga isso na
   entrega e não peça conferência no Preview (`AGENTS.md`: confirme o schema antes de validar a tela).
-- Sugestão aberta da pessoa (2026-11-23, sem resposta): o Início não tem cartão de Projetos (só Meu perfil e
-  Usuários); incluir na Etapa 8 se a pessoa aprovar.
-- Pendência para a Etapa 8: conferência visual de `/admin/equipes` e `/admin/espacos` (desktop e celular,
-  dois temas) com capturas. Inclui agora `/projetos`, `/projetos/novo`, `/projetos/[id]` e
-  `/projetos/[id]/configuracoes`.
+- Conferência visual da Etapa 8: só a tela de configurações (a mais densa) e o Início foram capturados;
+  as demais telas novas passaram pelo axe nos dois temas e pela checagem de rolagem no celular. A pessoa
+  confere o resto no Preview, na Etapa 9.
 - Desvios do plano na Etapa 5: (1) `/projetos/[id]/configuracoes` foi criada já aqui, só com a seção Dados
   (`ProjectForm` em modo edição), para o link "Configurações" da visão geral não levar a 404; a Etapa 6
   acrescenta Gestor e Compartilhamento, a 7 o Arquivamento. Em projeto arquivado a página mostra só a faixa de
@@ -290,6 +298,10 @@ Faça commit a cada etapa, separando `test:` de `feat:`, e push em `homologacao`
 - Formulário com `useActionState` não leva `key` derivada de dados que a própria action revalida: no Next,
   o resultado e a página nova chegam juntos e a remontagem descarta o estado de sucesso. Remonte só os
   campos internos (contador de respostas).
+- Classes que sobrescrevem as de um controle (`w-auto` sobre o `w-full` de `controlClassName`) passam por
+  `cn(...)` (tailwind-merge); concatenar a string deixa a ordem do CSS decidir.
+- E2E: o Playwright sobe o próprio `next dev` na porta 3100, e o Next recusa um segundo `next dev` na mesma
+  pasta. Peça à pessoa para fechar o `npm run dev` antes; não encerre o processo dela.
 - Testes de componente com dois controles de mesmo rótulo visível (ex.: "Financeiro" no formulário e na
   lista): consulte por papel e nome acessível (`getByRole("checkbox", { name })`), não por
   `getByLabelText`, que também casa o texto de um `<label>` que envolve um controle com `aria-label`.

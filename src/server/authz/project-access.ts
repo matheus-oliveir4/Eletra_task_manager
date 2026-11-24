@@ -68,3 +68,35 @@ export async function getProjectAccess(actor: Actor, projectId: string) {
     throw new DomainError("NOT_FOUND", NOT_FOUND_MESSAGE);
   return { project, permission };
 }
+
+/**
+ * Usuários ativos com acesso ao projeto (D4): a mesma regra de visibleProjectsWhere, vista do lado do
+ * usuário. O teste de integração confere que as duas concordam.
+ */
+export function projectMembersWhere(project: {
+  id: string;
+  organizationId: string;
+  managerId: string;
+}): Prisma.UserWhereInput {
+  return {
+    organizationId: project.organizationId,
+    status: "ACTIVE",
+    OR: [
+      { role: { in: ["MASTER", "ADMIN"] } },
+      { id: project.managerId },
+      { projectShares: { some: { projectId: project.id, status: "ACTIVE" } } },
+      {
+        role: { not: "GUEST" },
+        teamMemberships: {
+          some: {
+            team: {
+              organizationId: project.organizationId,
+              disabledAt: null,
+              shares: { some: { projectId: project.id, status: "ACTIVE" } },
+            },
+          },
+        },
+      },
+    ],
+  };
+}

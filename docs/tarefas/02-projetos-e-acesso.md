@@ -225,6 +225,15 @@ Faça commit a cada etapa, separando `test:` de `feat:`, e push em `homologacao`
   atalho). Suíte: 965 testes unitários e de integração, 47 E2E, verificação completa verde e CI verde. Próximo passo:
   Etapa 9 (homologação: backup novo, `migrate deploy` em `eletra_hml` com aprovação, Preview e validação
   pela pessoa).
+- 2026-11-24 (Etapa 9, com aprovação explícita da pessoa): túnel; leitura com `eletra_leitura_hml`
+  (`current_database()` = `eletra_hml`; 2 migrations; nenhuma tabela nova; 2 usuários); backup
+  `/opt/eletra-db/backups/eletra_hml_20261124T025902Z.dump` (27 472 bytes, 9 tabelas com dados, lido por
+  `pg_restore --list`); `prisma migrate deploy` com `eletra_owner_hml` pela entrada `eletra_hml_migrate`
+  aplicou `20261120213438_projetos_e_acesso`. Conferido depois com `eletra_leitura_hml`: 3 migrations
+  concluídas, as 6 tabelas, os CHECKs `project_share_one_target` e `project_planned_dates`, os índices
+  parciais `project_share_active_user`/`_team`, `eletra_app_hml` com SELECT e INSERT em `project`, os 2
+  usuários preservados. Túnel fechado. Preview de `7cea385` com status Vercel `success` e CI verde. Falta:
+  validação dos fluxos pela pessoa no Preview.
 
 ## Lições e pendências
 

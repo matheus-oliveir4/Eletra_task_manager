@@ -189,6 +189,27 @@ describe("createProjectAction", () => {
     expect(revalidatePath).toHaveBeenCalledWith("/projetos");
   });
 
+  it("criar projeto cria os 5 status padrão e a lista Geral na mesma transação (D18)", async () => {
+    const w = await world();
+    const { location } = await createAndGetRedirect(projectFields(w.space.id));
+    const projectId = String(location).split("/").pop() ?? "";
+    const statuses = await db.taskStatus.findMany({
+      where: { projectId },
+      orderBy: { position: "asc" },
+    });
+    expect(statuses.map((s) => [s.name, s.nameKey, s.category])).toEqual([
+      ["A fazer", "a fazer", "NOT_STARTED"],
+      ["Em andamento", "em andamento", "IN_PROGRESS"],
+      ["Em revisão", "em revisão", "IN_PROGRESS"],
+      ["Concluído", "concluído", "DONE"],
+      ["Cancelado", "cancelado", "CANCELED"],
+    ]);
+    const lists = await db.taskList.findMany({ where: { projectId } });
+    expect(lists).toMatchObject([
+      { name: "Geral", position: 0, createdById: w.member.id },
+    ]);
+  });
+
   it("convidado não cria", async () => {
     const { guest, space } = await world();
     actAs(guest);

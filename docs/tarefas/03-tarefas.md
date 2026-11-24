@@ -208,7 +208,15 @@ exemplo, 03a: tarefas, subtarefas, checklists e status; 03b: dependências, camp
   campos personalizados, duplicar e lote; AC-11 e 21). Identificador: número da organização, `T-1042`.
   Especificação da 03a em `docs/superpowers/specs/2026-11-24-tarefas-design.md` (D1 a D19), aprovada pela
   pessoa. Plano em `docs/superpowers/plans/2026-11-24-tarefas.md` (Etapas 2 a 9 da 03a; o "Plano" acima vale
-  para o subprojeto inteiro e a 03b terá especificação e plano próprios), aguardando aprovação.
+  para o subprojeto inteiro e a 03b terá especificação e plano próprios), aprovado pela pessoa.
+- 2026-11-24: Etapa 2 da 03a concluída. Migration `20261124233539_tarefas_nucleo` (aditiva: 3 enums, 5
+  tabelas, `organization.taskSeq`, CHECKs `task_depth`, `task_due_after_start`, `task_list_root`,
+  `task_parent_depth`, `task_block_fields` e `task_estimate`, e o `INSERT` idempotente dos padrões entre os
+  marcadores `-- padrões: início/fim`) aplicada só em `eletra_dev` e `eletra_test`. `createProject` cria os
+  padrões (`createWorkflowDefaults` em `src/server/tasks/workflow.ts`); fixtures `createProject` (com
+  padrões) e `createTask`. Commits `ac14858` (test) e `bfa18b9` (feat). Suíte: 974 testes, verificação
+  completa verde. Próximo passo: Etapa 3 (utilitários, política e escopo); a revisão única das Etapas 2 e 3
+  juntas depende da pessoa.
 
 ## Lições e pendências
 

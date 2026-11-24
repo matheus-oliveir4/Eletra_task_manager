@@ -162,6 +162,36 @@ describe("SharePanel — compartilhar", () => {
     expect(lastFormData()).not.toHaveProperty("finance");
   });
 
+  it("o aviso de sucesso sobrevive à revalidação que muda os candidatos", async () => {
+    const user = userEvent.setup();
+    const { rerender } = renderPanel();
+    // No Next, a página revalidada chega junto com o resultado da action.
+    shareProjectAction.mockImplementation(async () => {
+      rerender(
+        <SharePanel
+          projectId="p1"
+          sharing={sharing({
+            candidates: {
+              users: sharing().candidates.users.slice(1),
+              teams: sharing().candidates.teams,
+            },
+          })}
+          timeZone={TZ}
+        />,
+      );
+      return {
+        status: "success",
+        message: "Projeto compartilhado com Bia Integrante.",
+      };
+    });
+    await user.click(screen.getByRole("button", { name: "Compartilhar" }));
+    await vi.waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith(
+        "Projeto compartilhado com Bia Integrante.",
+      ),
+    );
+  });
+
   it("sem Financeiro no projeto, a caixa Financeiro não aparece", () => {
     renderPanel({ canGrantFinance: false });
     expect(

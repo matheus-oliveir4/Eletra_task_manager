@@ -6,6 +6,7 @@ import type { FormState } from "@/lib/form-state";
 import {
   changeManagerSchema,
   createProjectSchema,
+  projectVersionSchema,
   updateProjectSchema,
 } from "@/lib/validation/projects";
 import {
@@ -15,8 +16,10 @@ import {
 } from "@/server/action-utils";
 import { requireUser } from "@/server/auth/session";
 import {
+  archiveProject,
   changeProjectManager,
   createProject,
+  restoreProject,
   updateProject,
 } from "@/server/projects/mutations";
 
@@ -78,5 +81,34 @@ export async function changeProjectManagerAction(
     return { status: "success", message: "Gestor alterado." };
   } catch (error) {
     return toErrorState(error, values);
+  }
+}
+
+export async function archiveProjectAction(input: unknown): Promise<FormState> {
+  const actor = await requireUser();
+  const parsed = projectVersionSchema.safeParse(input);
+  if (!parsed.success) return validationError(parsed.error);
+  try {
+    await archiveProject(actor, parsed.data);
+    revalidateProject(parsed.data.projectId);
+    return {
+      status: "success",
+      message: "Projeto arquivado. Ele está em Projetos > Arquivados.",
+    };
+  } catch (error) {
+    return toErrorState(error);
+  }
+}
+
+export async function restoreProjectAction(input: unknown): Promise<FormState> {
+  const actor = await requireUser();
+  const parsed = projectVersionSchema.safeParse(input);
+  if (!parsed.success) return validationError(parsed.error);
+  try {
+    await restoreProject(actor, parsed.data);
+    revalidateProject(parsed.data.projectId);
+    return { status: "success", message: "Projeto restaurado." };
+  } catch (error) {
+    return toErrorState(error);
   }
 }

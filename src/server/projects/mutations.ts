@@ -5,6 +5,7 @@ import { dateOnlyToDate } from "@/lib/dates";
 import type {
   ChangeManagerInput,
   CreateProjectInput,
+  ProjectVersionInput,
   UpdateProjectInput,
 } from "@/lib/validation/projects";
 import { conflictError, recordAudit } from "@/server/audit/audit";
@@ -268,3 +269,67 @@ export async function changeProjectManager(
     });
   });
 }
+
+/**
+ * Arquivar e restaurar (R6, AC-19) mudam só `archivedAt`, `archivedById` e a versão: compartilhamentos,
+ * gestor, campos e histórico ficam como estão. Exigem Administrar no projeto.
+ */
+async function setArchived(
+  actor: Actor,
+  input: ProjectVersionInput,
+  archive: boolean,
+): Promise<void> {
+  const { project, permission } = await getProjectAccess(
+    actor,
+    input.projectId,
+  );
+  const isArchived = Boolean(project.archivedAt);
+  authorize(actor, archive ? "project.archive" : "project.restore", {
+    permission,
+    // O estado é conferido abaixo, com mensagem própria; aqui vale só o nível.
+    archived: !archive,
+  });
+  if (archive && isArchived)
+    throw new DomainError("INVALID_STATE", "Este projeto já está arquivado.");
+  if (!archive && !isArchived)
+    throw new DomainError("INVALID_STATE", "Este projeto não está arquivado.");
+  if (input.version !== project.version)
+    throw await conflictError(db, "project", project.id);
+
+  await db.$transaction(async (tx) => {
+    const result = await tx.project.updateMany({
+      where: {
+        id: project.id,
+        version: input.version,
+        archivedAt: archive ? null : { not: null },
+      },
+      data: archive
+        ? {
+            archivedAt: new Date(),
+            archivedById: actor.id,
+            version: { increment: 1 },
+          }
+        : { archivedAt: null, archivedById: null, version: { increment: 1 } },
+    });
+    if (result.count === 0)
+      throw await conflictError(tx, "project", project.id);
+    const updated = await tx.project.findUniqueOrThrow({
+      where: { id: project.id },
+    });
+    await recordAudit(tx, {
+      organizationId: actor.organizationId,
+      actorId: actor.id,
+      action: archive ? "project.archive" : "project.restore",
+      entityType: "project",
+      entityId: project.id,
+      before: projectSnapshot(project),
+      after: projectSnapshot(updated),
+    });
+  });
+}
+
+export const archiveProject = (actor: Actor, input: ProjectVersionInput) =>
+  setArchived(actor, input, true);
+
+export const restoreProject = (actor: Actor, input: ProjectVersionInput) =>
+  setArchived(actor, input, false);

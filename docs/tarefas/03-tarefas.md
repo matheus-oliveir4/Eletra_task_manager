@@ -202,6 +202,12 @@ exemplo, 03a: tarefas, subtarefas, checklists e status; 03b: dependências, camp
 
 - 2026-11-24: briefing criado (Claude Code) após o fechamento da Tarefa 02. Próximo passo: Etapa 0.
 - 2026-11-24: Etapa 0 concluída (decisões acima). Próximo passo: Etapa 1 (especificação e plano).
+- 2026-11-24 (Etapa 1, brainstorming): a pessoa escolheu dividir o subprojeto em duas entregas, cada uma com
+  migration e validação no Preview: **03a** (listas, status, tarefas, subtarefas, checklists, bloqueio e
+  atraso, linha do tempo, conflito e arquivar tarefa; AC-03, 06 e 20) e **03b** (dependências, etiquetas,
+  campos personalizados, duplicar e lote; AC-11 e 21). Identificador: número da organização, `T-1042`.
+  Especificação da 03a em `docs/superpowers/specs/2026-11-24-tarefas-design.md`, aguardando revisão da
+  pessoa; depois, o plano.
 
 ## Lições e pendências
 

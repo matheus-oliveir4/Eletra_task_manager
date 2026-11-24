@@ -232,8 +232,13 @@ Faça commit a cada etapa, separando `test:` de `feat:`, e push em `homologacao`
   aplicou `20261120213438_projetos_e_acesso`. Conferido depois com `eletra_leitura_hml`: 3 migrations
   concluídas, as 6 tabelas, os CHECKs `project_share_one_target` e `project_planned_dates`, os índices
   parciais `project_share_active_user`/`_team`, `eletra_app_hml` com SELECT e INSERT em `project`, os 2
-  usuários preservados. Túnel fechado. Preview de `7cea385` com status Vercel `success` e CI verde. Falta:
-  validação dos fluxos pela pessoa no Preview.
+  usuários preservados. Túnel fechado. Preview de `7cea385` com status Vercel `success` e CI verde.
+- 2026-11-24: a pessoa validou os fluxos no Preview (equipes e espaços, criar e compartilhar projeto, 404 sem
+  acesso e após revogar, arquivar e restaurar, celular e desktop nos dois temas): tudo ok. **Tarefa 02
+  concluída**; todos os critérios de aceite atendidos. Próximo passo: perguntar à pessoa sobre a próxima
+  tarefa (subprojeto 2: tarefas, subtarefas, checklists, status, campos, dependências e histórico; AC-03,
+  06, 11, 20 e 21), que começa por um briefing em `docs/tarefas/03-...`. A promoção de `homologacao` para
+  `main` por PR também depende de decisão da pessoa.
 
 ## Lições e pendências
 

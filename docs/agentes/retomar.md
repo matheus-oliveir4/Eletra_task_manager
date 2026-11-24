@@ -8,7 +8,7 @@ Siga na ordem, sem pular etapas. O `AGENTS.md` prevalece sobre este roteiro.
 ## 1. Contexto
 
 1. Leia `AGENTS.md` inteiro.
-2. Leia o documento da tarefa longa em andamento em `docs/tarefas/` (hoje `docs/tarefas/02-projetos-e-acesso.md`; homologação e Fundação, com suas lições, em `docs/tarefas/01-homologacao.md` e `docs/tarefas/00-fundacao.md`):
+2. Leia o documento da tarefa longa em andamento em `docs/tarefas/` (hoje `docs/tarefas/03-tarefas.md`; projetos, homologação e Fundação, com suas lições, em `docs/tarefas/02-projetos-e-acesso.md`, `docs/tarefas/01-homologacao.md` e `docs/tarefas/00-fundacao.md`):
    tabela de tarefas, "Como retomar" (próximo passo, comando de push, lições das revisões), decisões e
    pendências.
 3. Confirme o estado real, sem presumir que nada mudou:

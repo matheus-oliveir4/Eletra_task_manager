@@ -1,0 +1,203 @@
+# Tarefa 03 — Subprojeto 2: tarefas, subtarefas, checklists, status, campos, dependências e histórico
+
+Briefing e documento de estado. Leia antes o `AGENTS.md` inteiro, a tabela de subprojetos em
+`docs/superpowers/specs/2026-11-07-fundacao-design.md`, as decisões e lições de
+`docs/tarefas/02-projetos-e-acesso.md` e, em `prompt_implementacao_gestao_projetos.md`, só as seções 3.2, 5,
+8, 14 e 16 (linhas 33–44, 73–119, 193–209, 306–315 e 332–363). Este arquivo define o escopo. A especificação
+e o plano detalhados são escritos na primeira etapa e passam a ser o contrato depois de aprovados.
+
+## Objetivo
+
+Dentro de cada projeto, registrar e acompanhar o trabalho: **tarefas** com responsável, prazos, status,
+prioridade, etiquetas e campos personalizados; **subtarefas** com acompanhamento próprio e progresso
+consolidado na tarefa principal; **checklists**; **status** configuráveis com categoria funcional;
+**bloqueios**; **dependências** sem ciclos; e **histórico** confiável das mudanças. Critérios do prompt:
+**AC-03, AC-06, AC-11, AC-20 e AC-21**.
+
+## Como executar (mesma regra da Tarefa 02: economia de subagentes)
+
+- A sessão principal implementa direto, sem subagente implementador.
+- **Revisão:** um único subagente revisor (o modelo mais capaz), que cobre conformidade e qualidade num só
+  relatório (`docs/agentes/revisor-conformidade.md` mais o bloco "Foque em" de
+  `docs/agentes/revisor-qualidade.md`). Uma revisão por etapa que toque `prisma/`, `src/server/authz/` ou
+  ações com permissão; etapas só de tela podem ser agrupadas numa revisão. Confirme com a pessoa antes de
+  abrir cada revisão (ela pediu economia; na Tarefa 02, várias etapas tiveram só revisão própria).
+- Uma etapa por sessão quando o contexto pesar. Pare ao fim de cada etapa, registre aqui e pergunte se
+  segue.
+
+## Etapa 0 — Decisões da pessoa (uma única pergunta, antes da especificação)
+
+Pergunte as quatro de uma vez, com a recomendação marcada:
+
+1. **Quem mexe nas tarefas?** Recomendado: nível Editar cria, edita, atribui, duplica e arquiva qualquer
+   tarefa do projeto; Administrar também configura status, listas, etiquetas e campos personalizados; quem
+   tem Ver ou Comentar só consulta, **exceto** que o responsável ou colaborador de uma tarefa (inclusive
+   convidado, limitado a Comentar) pode mudar status, bloqueio e itens de checklist dela. Responsáveis e
+   colaboradores precisam ter acesso ao projeto. Alternativa: só Editar ou mais altera qualquer coisa.
+2. **Onde os status são configurados?** Recomendado: por projeto. Cada projeto nasce com A fazer, Em
+   andamento, Em revisão, Concluído e Cancelado, nas categorias não iniciado, em execução, concluído e
+   cancelado; Administrar renomeia, recolore, reordena, cria e remove (remover status em uso exige escolher
+   o destino das tarefas). Alternativa: um fluxo da organização com variações por equipe.
+3. **Quantos níveis de subtarefa?** Recomendado: tarefa → subtarefa → sub-subtarefa (profundidade máxima 2
+   abaixo da tarefa), sempre no mesmo projeto. Alternativas: só um nível; ou até 4.
+4. **Campos personalizados (AC-21):** Recomendado: definidos por projeto, dos tipos texto, número, data,
+   seleção única, seleção múltipla e caixa de seleção; podem ser copiados de outro projeto (cópia da
+   definição, sem valores nem histórico); mudar opções ou desativar um campo não altera valores já gravados
+   nem o histórico. Alternativa: biblioteca de campos da organização, ligada aos projetos.
+
+Registre as respostas em "Decisões" no fim deste arquivo. Se alguma diferir da recomendação, ajuste os
+requisitos abaixo na especificação.
+
+## Base que já existe (confira no código antes de usar)
+
+- Tudo da Tarefa 02: `Project`, `ProjectShare`, `Team`, `Space` (`prisma/schema.prisma`); política com
+  `ProjectAction`, `PROJECT_RULES` (nível, `whenArchived`, `finance`), `can` e `authorize`
+  (`src/server/authz/policy.ts`); `visibleProjectsWhere` e `getProjectAccess`
+  (`src/server/authz/project-access.ts`); serviços e actions em `src/server/projects/`.
+- A varredura `tests/unit/server/project-scope-scan.test.ts` (listas `ALLOWED` e `NESTED_ALLOWED`). Toda
+  leitura de tarefa precisa passar pelo escopo do projeto; estenda a varredura para o modelo de tarefa.
+- `requireUser()`, `recordAudit`, `DomainError`, `FORBIDDEN_MESSAGE`, `src/server/action-utils.ts`,
+  `src/server/not-found.ts` (`routeIdOrNotFound`, `orNotFound`).
+- Concorrência R5: campo `version`, `where: { id, version }` e conflito com quem alterou e quando.
+- Datas sem horário em `src/lib/dates.ts`; rótulos e validação em `src/lib/projects.ts` e
+  `src/lib/validation/`.
+- Telas: `/projetos/[id]` (visão geral) e `/projetos/[id]/configuracoes` (seções Dados, Gestor,
+  Compartilhamento, Arquivamento); `src/components/projects/`, `forms/`, `feedback/`, `ui/`.
+- Testes: `tests/unit`, `tests/integration` (banco `eletra_test`), `e2e/` (helpers `signedInUser`,
+  `createSpaceViaMaster`, `createTeamViaMaster`, `createProjectViaUi`).
+
+## Requisitos (com as recomendações da Etapa 0)
+
+- **R1. Tarefa.** Identificador estável e legível (a especificação decide o formato; sugestão: número
+  sequencial por projeto, exibido com uma sigla do projeto), título, descrição, tipo (atividade, correção,
+  entrega), criador, responsável principal, colaboradores, status, prioridade, etiquetas, campos
+  personalizados, início e vencimento, estimativa de esforço, lista e critérios de aceite. Edição com
+  `version` (R5). Toda tarefa pertence a um projeto e herda dele o acesso; não há compartilhamento por
+  tarefa.
+- **R2. Listas.** Cada projeto tem listas (nasce com uma, "Geral"); toda tarefa fica em exatamente uma.
+  Administrar cria, renomeia, reordena e arquiva listas (arquivar lista com tarefas ativas exige mover ou
+  arquivar as tarefas).
+- **R3. Subtarefas (AC-03, AC-06).** Mesmos campos de acompanhamento da tarefa (responsável, prazo,
+  prioridade, status, estimativa), no mesmo projeto, até o limite da decisão 3. A tarefa principal mostra o
+  andamento consolidado (contagem por categoria e esforço) e abre ou edita cada subtarefa. A tarefa
+  principal **não** é concluída automaticamente quando as subtarefas terminam. Mover tarefa entre projetos
+  fica fora do escopo; relações entre projetos diferentes são recusadas.
+- **R4. Checklists.** Itens simples (texto, feito/não feito, ordem) dentro de tarefa ou subtarefa. Um item
+  pode ser convertido em subtarefa (o item sai da checklist e a subtarefa guarda a origem no histórico).
+- **R5. Status e bloqueio.** Status conforme a decisão 2, com categoria funcional. Bloqueio é separado do
+  status: motivo, responsável pela resolução, aberto em e por, resolvido em e por; não muda o status.
+  Atraso é calculado (vencimento passado e categoria diferente de concluído e cancelado), nunca marcado à
+  mão. Canceladas aparecem separadas das concluídas nas contagens.
+- **R6. Dependências (AC-11).** Predecessora/sucessora e "relacionada", só no mesmo projeto. Cada dependência
+  diz se a pendência gera alerta, impede o início ou impede a conclusão. Ciclos (diretos ou indiretos, e
+  entre tarefa e seus ancestrais) são recusados no servidor com explicação compreensível que nomeia o
+  caminho. A tarefa mostra o que a bloqueia. Ao mudar datas, a tela mostra as dependentes afetadas e pede
+  confirmação; nada é reagendado sozinho.
+- **R7. Campos personalizados e etiquetas (AC-21).** Conforme a decisão 4. Valores validados pelo tipo no
+  servidor. Etiquetas por projeto (nome e cor do conjunto de tokens).
+- **R8. Concorrência (AC-20).** Tarefa, subtarefa, item de checklist, dependência e configuração de status,
+  listas e campos seguem R5: nenhuma alteração simultânea se perde em silêncio; o conflito informa quem
+  alterou e quando.
+- **R9. Histórico.** Auditoria com antes e depois de criar, editar, atribuir, mudar status, bloquear,
+  desbloquear, mudar datas e esforço, dependências, campos, duplicar, arquivar e restaurar. A tela da
+  tarefa mostra a linha do tempo dela (autor, quando, o que mudou), respeitando o Financeiro se algum campo
+  for financeiro.
+- **R10. Duplicar, lote, arquivar.** Duplicar mostra o que será copiado (campos, checklist, subtarefas
+  opcionais) e nunca copia histórico nem horas. Edição em lote de status, responsável, prioridade, lista,
+  etiquetas e arquivamento, com permissão conferida por tarefa e resumo do que falhou. Arquivar e restaurar
+  tarefa (sem exclusão definitiva). Projeto arquivado deixa todas as tarefas só leitura.
+- **R11. Telas** (Server Components por padrão, `frontend-design`, mobile-first, temas claro e escuro, WCAG
+  2.2 AA, `<h1>` e metadados por página, estados de carregamento, vazio e erro):
+  - `/projetos/[id]/tarefas`: lista ou tabela com busca (título, identificador, descrição), filtros (lista,
+    responsável, status, prioridade, etiqueta, período, bloqueio, atraso, campos), agrupamento por lista ou
+    status, subtarefas expansíveis e seleção para lote;
+  - criação rápida na lista e formulário completo;
+  - `/projetos/[id]/tarefas/[taskId]`: detalhe com subtarefas, checklist, dependências, bloqueio, campos e
+    linha do tempo;
+  - seções novas em `/projetos/[id]/configuracoes`: Status, Listas, Etiquetas e Campos;
+  - atalho "Tarefas" na visão geral do projeto, com contagens por categoria e atrasadas.
+
+## Restrições
+
+- Schema: só migrations novas e aditivas, criadas localmente com `prisma migrate dev`. Mudança de schema
+  exige aprovação da especificação pela pessoa (`AGENTS.md`, seção 5). Toda entidade nova tem
+  `organizationId` e o `projectId` vem do registro pai, nunca do formulário.
+- **Projetos existentes:** a migration precisa criar os status e a lista padrão dos projetos que já existem
+  (inclusive em `eletra_hml`), de forma idempotente, e a criação de projeto passa a criá-los na mesma
+  transação.
+- Toda Server Action valida com Zod, chama `requireUser` e autoriza pela política central, com a
+  `permission` vinda de `getProjectAccess`. Nenhum código fora de `src/server/` importa o banco.
+- Ciclos e limites de profundidade são conferidos no servidor dentro da transação que grava, não só na
+  tela.
+- Aplicar a migration em `eletra_hml` é uma etapa final separada: `pg_dump` antes, `migrate deploy` pelo
+  túnel e aprovação explícita (ver `docs/infra.md` e as lições das Tarefas 01 e 02).
+- Ambiente Windows: rode o Vitest com o diretório atual em `C:\` maiúsculo (`cd "C:/eletra/Task_maganer"`).
+  Saída longa de comando vai para arquivo; leia só o resumo e os erros. E2E exige o `npm run dev` da pessoa
+  fechado.
+
+## Critérios de aceite (cada um coberto por teste)
+
+1. **AC-03:** o responsável divide uma tarefa em subtarefas para pessoas diferentes; cada subtarefa mantém
+   responsável, prazo e status próprios, e a tarefa principal mostra o andamento consolidado. Integração e
+   E2E.
+2. **AC-06:** uma pessoa atualiza uma subtarefa; outro integrante vê a mudança na lista, no detalhe e nas
+   contagens da tarefa principal e da visão geral (na próxima carga; tempo real fica fora). Integração e
+   E2E.
+3. **AC-11:** criar dependência circular (direta, indireta ou com ancestral) é recusado com explicação que
+   nomeia as tarefas do ciclo. Unitário do algoritmo, integração e E2E.
+4. **AC-20:** duas edições simultâneas da mesma tarefa: a segunda recebe conflito com autor e horário, sem
+   perda silenciosa. Integração para cada entidade com `version` e E2E de um caso.
+5. **AC-21:** aplicar ou copiar um campo personalizado reutiliza a definição sem copiar valores nem
+   histórico; mudar opções ou desativar não altera valores e histórico anteriores. Integração e E2E.
+6. Sem acesso ao projeto, tarefas respondem como inexistentes (404 no link direto, fora da lista e da
+   busca, actions recusadas), inclusive após revogação. Integração e varredura de escopo estendida.
+7. Matriz da política em teste unitário: papel × nível × ação de tarefa, incluindo convidado responsável
+   (decisão 1) e projeto arquivado.
+8. Toda action nova tem teste de entrada válida, entrada inválida e usuário sem permissão, além do teste de
+   contrato com a tela.
+9. Loop completo verde (`lint`, `typecheck`, `test`, `build`, `format:check`), `npm run test:e2e` verde
+   (com as telas novas no axe e na checagem de celular) e CI verde.
+10. Migration aplicada em `eletra_hml` com backup anterior registrado, status e lista padrão criados nos
+    projetos existentes, e fluxos validados pela pessoa no Preview.
+
+## Fora do escopo
+
+Sprints, backlog e planejamento (subprojeto 3); comentários, anexos, acompanhantes e notificações, revisão e
+aprovação de entregas (subprojeto 4); Kanban, calendário, Gantt, carga de trabalho, "Meu trabalho",
+registro de horas, tempo realizado e indicadores (subprojeto 5); modelos de tarefa e de checklist,
+automações, recorrência, formulários e importação (subprojeto 6); atualização em tempo real; mover tarefa
+entre projetos; exclusão definitiva e política de retenção; produção e PR para `main`.
+
+## Plano (etapas; o plano detalhado sai da Etapa 1)
+
+1. **Especificação e plano:** `superpowers:brainstorming` (sem o companheiro visual) e
+   `superpowers:writing-plans`. Salve em `docs/superpowers/specs/<data>-tarefas-design.md` e
+   `docs/superpowers/plans/<data>-tarefas.md`. A pessoa aprova antes de qualquer código.
+2. **Schema e migration local**, com os padrões dos projetos existentes. Revisão.
+3. **Política e escopo** das ações de tarefa, escopo de leitura e varredura estendida. Revisão.
+4. **Configuração do projeto:** status (com remoção mapeada), listas, etiquetas e campos.
+5. **Tarefas:** criar, editar, atribuir, lista com busca e filtros, detalhe e linha do tempo.
+6. **Subtarefas e checklists:** limite de profundidade, consolidado, conversão de item. Revisão.
+7. **Bloqueio, atraso e dependências:** detecção de ciclo, alerta ou impedimento, impacto de datas.
+   Revisão.
+8. **Duplicar, lote, arquivar e restaurar tarefa.** Revisão agrupada das telas das Etapas 4 a 8.
+9. **E2E** de AC-03, AC-06, AC-11, AC-20 e AC-21, conferência visual (desktop e celular, dois temas) e
+   verificação completa.
+10. **Homologação:** push, backup e `migrate deploy` em `eletra_hml` com aprovação, conferência dos padrões
+    nos projetos existentes, Preview e validação pela pessoa. Pare e pergunte sobre a próxima tarefa.
+
+Faça commit a cada etapa, separando `test:` de `feat:`, e push em `homologacao` no fechamento de cada etapa.
+Se a especificação mostrar que o subprojeto é grande demais para uma tarefa, proponha dividi-lo (por
+exemplo, 03a: tarefas, subtarefas, checklists e status; 03b: dependências, campos, lote) antes do plano.
+
+## Decisões
+
+(vazio)
+
+## Estado
+
+- 2026-11-24: briefing criado (Claude Code) após o fechamento da Tarefa 02. Próximo passo: Etapa 0.
+
+## Lições e pendências
+
+(as lições gerais das Tarefas 01 e 02 continuam valendo; leia as de `docs/tarefas/02-projetos-e-acesso.md`)

@@ -14,6 +14,7 @@ import { getProjectAccess } from "@/server/authz/project-access";
 import { db } from "@/server/db";
 import { DomainError, NOT_FOUND_MESSAGE } from "@/server/errors";
 import { projectSnapshot } from "@/server/projects/snapshot";
+import { createWorkflowDefaults } from "@/server/tasks/workflow";
 
 const ARCHIVED_MESSAGE = "Este projeto está arquivado. Restaure-o para editar.";
 
@@ -77,6 +78,7 @@ export async function createProject(
         createdById: actor.id,
       },
     });
+    await createWorkflowDefaults(tx, project);
     await recordAudit(tx, {
       organizationId: actor.organizationId,
       actorId: actor.id,

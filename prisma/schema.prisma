@@ -59,61 +59,77 @@ enum AccessLinkStatus {
 }
 
 model Organization {
-  id             String          @id @default(cuid())
-  name           String
-  timezone       String          @default("America/Sao_Paulo")
-  createdAt      DateTime        @default(now())
-  updatedAt      DateTime        @updatedAt
-  users          User[]
-  auditLogs      AuditLog[]
-  teams          Team[]
-  teamMembers    TeamMember[]
-  spaces         Space[]
-  projectFolders ProjectFolder[]
-  projects       Project[]
-  projectShares  ProjectShare[]
+  id                String             @id @default(cuid())
+  name              String
+  timezone          String             @default("America/Sao_Paulo")
+  taskSeq           Int                @default(0)
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  users             User[]
+  auditLogs         AuditLog[]
+  teams             Team[]
+  teamMembers       TeamMember[]
+  spaces            Space[]
+  projectFolders    ProjectFolder[]
+  projects          Project[]
+  projectShares     ProjectShare[]
+  taskStatuses      TaskStatus[]
+  taskLists         TaskList[]
+  tasks             Task[]
+  taskCollaborators TaskCollaborator[]
+  checklistItems    ChecklistItem[]
 
   @@map("organization")
 }
 
 model User {
-  id               String          @id @default(cuid())
-  name             String
-  email            String          @unique
-  emailVerified    Boolean         @default(false)
-  image            String?
-  username         String?         @unique
-  displayUsername  String?
-  contactEmail     String?
-  role             Role            @default(MEMBER)
-  status           UserStatus      @default(PENDING)
-  version          Int             @default(1)
-  disabledAt       DateTime?
-  organizationId   String
-  organization     Organization    @relation(fields: [organizationId], references: [id])
-  createdById      String?
-  createdBy        User?           @relation("UserCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
-  createdUsers     User[]          @relation("UserCreatedBy")
-  createdAt        DateTime        @default(now())
-  updatedAt        DateTime        @updatedAt
-  sessions         Session[]
-  accounts         Account[]
-  accessLinks      AccessLink[]    @relation("AccessLinkUser")
-  issuedLinks      AccessLink[]    @relation("AccessLinkCreatedBy")
-  revokedLinks     AccessLink[]    @relation("AccessLinkRevokedBy")
-  auditLogs        AuditLog[]
-  createdTeams     Team[]          @relation("TeamCreatedBy")
-  teamMemberships  TeamMember[]    @relation("TeamMemberUser")
-  addedTeamMembers TeamMember[]    @relation("TeamMemberAddedBy")
-  createdSpaces    Space[]         @relation("SpaceCreatedBy")
-  archivedSpaces   Space[]         @relation("SpaceArchivedBy")
-  createdFolders   ProjectFolder[] @relation("FolderCreatedBy")
-  managedProjects  Project[]       @relation("ProjectManager")
-  createdProjects  Project[]       @relation("ProjectCreatedBy")
-  archivedProjects Project[]       @relation("ProjectArchivedBy")
-  projectShares    ProjectShare[]  @relation("ProjectShareUser")
-  createdShares    ProjectShare[]  @relation("ProjectShareCreatedBy")
-  revokedShares    ProjectShare[]  @relation("ProjectShareRevokedBy")
+  id                     String             @id @default(cuid())
+  name                   String
+  email                  String             @unique
+  emailVerified          Boolean            @default(false)
+  image                  String?
+  username               String?            @unique
+  displayUsername        String?
+  contactEmail           String?
+  role                   Role               @default(MEMBER)
+  status                 UserStatus         @default(PENDING)
+  version                Int                @default(1)
+  disabledAt             DateTime?
+  organizationId         String
+  organization           Organization       @relation(fields: [organizationId], references: [id])
+  createdById            String?
+  createdBy              User?              @relation("UserCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  createdUsers           User[]             @relation("UserCreatedBy")
+  createdAt              DateTime           @default(now())
+  updatedAt              DateTime           @updatedAt
+  sessions               Session[]
+  accounts               Account[]
+  accessLinks            AccessLink[]       @relation("AccessLinkUser")
+  issuedLinks            AccessLink[]       @relation("AccessLinkCreatedBy")
+  revokedLinks           AccessLink[]       @relation("AccessLinkRevokedBy")
+  auditLogs              AuditLog[]
+  createdTeams           Team[]             @relation("TeamCreatedBy")
+  teamMemberships        TeamMember[]       @relation("TeamMemberUser")
+  addedTeamMembers       TeamMember[]       @relation("TeamMemberAddedBy")
+  createdSpaces          Space[]            @relation("SpaceCreatedBy")
+  archivedSpaces         Space[]            @relation("SpaceArchivedBy")
+  createdFolders         ProjectFolder[]    @relation("FolderCreatedBy")
+  managedProjects        Project[]          @relation("ProjectManager")
+  createdProjects        Project[]          @relation("ProjectCreatedBy")
+  archivedProjects       Project[]          @relation("ProjectArchivedBy")
+  projectShares          ProjectShare[]     @relation("ProjectShareUser")
+  createdShares          ProjectShare[]     @relation("ProjectShareCreatedBy")
+  revokedShares          ProjectShare[]     @relation("ProjectShareRevokedBy")
+  assignedTasks          Task[]             @relation("TaskAssignee")
+  blockedOwnerTasks      Task[]             @relation("TaskBlockedOwner")
+  blockedTasks           Task[]             @relation("TaskBlockedBy")
+  archivedTasks          Task[]             @relation("TaskArchivedBy")
+  createdTasks           Task[]             @relation("TaskCreatedBy")
+  taskCollaborations     TaskCollaborator[] @relation("TaskCollaboratorUser")
+  addedTaskCollaborators TaskCollaborator[] @relation("TaskCollaboratorAddedBy")
+  createdChecklistItems  ChecklistItem[]    @relation("ChecklistItemCreatedBy")
+  createdTaskLists       TaskList[]         @relation("TaskListCreatedBy")
+  archivedTaskLists      TaskList[]         @relation("TaskListArchivedBy")
 
   @@unique([organizationId], map: "user_one_master_per_org", where: raw("\"role\" = 'MASTER'"))
   @@index([organizationId, status])
@@ -320,6 +336,9 @@ model Project {
   createdAt      DateTime        @default(now())
   updatedAt      DateTime        @updatedAt
   shares         ProjectShare[]
+  taskStatuses   TaskStatus[]
+  taskLists      TaskList[]
+  tasks          Task[]
 
   @@index([organizationId, archivedAt])
   @@index([spaceId])
@@ -354,4 +373,158 @@ model ProjectShare {
   @@index([userId])
   @@index([teamId])
   @@map("project_share")
+}
+
+enum TaskType {
+  ACTIVITY
+  FIX
+  DELIVERABLE
+}
+
+enum StatusCategory {
+  NOT_STARTED
+  IN_PROGRESS
+  DONE
+  CANCELED
+}
+
+enum StatusColor {
+  NEUTRAL
+  PRIMARY
+  INFO
+  SUCCESS
+  WARNING
+  DANGER
+  LIME
+}
+
+model TaskStatus {
+  id             String         @id @default(cuid())
+  organizationId String
+  organization   Organization   @relation(fields: [organizationId], references: [id])
+  projectId      String
+  project        Project        @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  name           String
+  nameKey        String
+  color          StatusColor
+  category       StatusCategory
+  position       Int
+  version        Int            @default(1)
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+  tasks          Task[]
+
+  @@unique([projectId, nameKey])
+  @@index([projectId, position])
+  @@map("task_status")
+}
+
+model TaskList {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  projectId      String
+  project        Project      @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  name           String
+  nameKey        String
+  position       Int
+  archivedAt     DateTime?
+  archivedById   String?
+  archivedBy     User?        @relation("TaskListArchivedBy", fields: [archivedById], references: [id], onDelete: Restrict)
+  version        Int          @default(1)
+  createdById    String
+  createdBy      User         @relation("TaskListCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  tasks          Task[]
+
+  @@unique([projectId, nameKey])
+  @@map("task_list")
+}
+
+model Task {
+  id                 String             @id @default(cuid())
+  organizationId     String
+  organization       Organization       @relation(fields: [organizationId], references: [id])
+  projectId          String
+  project            Project            @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  number             Int
+  parentId           String?
+  parent             Task?              @relation("TaskSubtasks", fields: [parentId], references: [id], onDelete: Restrict)
+  subtasks           Task[]             @relation("TaskSubtasks")
+  depth              Int                @default(0)
+  listId             String?
+  list               TaskList?          @relation(fields: [listId], references: [id], onDelete: Restrict)
+  title              String
+  description        String?
+  type               TaskType           @default(ACTIVITY)
+  acceptanceCriteria String?
+  statusId           String
+  status             TaskStatus         @relation(fields: [statusId], references: [id], onDelete: Restrict)
+  priority           ProjectPriority    @default(MEDIUM)
+  assigneeId         String?
+  assignee           User?              @relation("TaskAssignee", fields: [assigneeId], references: [id], onDelete: Restrict)
+  startDate          DateTime?          @db.Date
+  dueDate            DateTime?          @db.Date
+  estimateMinutes    Int?
+  blockedReason      String?
+  blockedOwnerId     String?
+  blockedOwner       User?              @relation("TaskBlockedOwner", fields: [blockedOwnerId], references: [id], onDelete: Restrict)
+  blockedAt          DateTime?
+  blockedById        String?
+  blockedBy          User?              @relation("TaskBlockedBy", fields: [blockedById], references: [id], onDelete: Restrict)
+  archivedAt         DateTime?
+  archivedById       String?
+  archivedBy         User?              @relation("TaskArchivedBy", fields: [archivedById], references: [id], onDelete: Restrict)
+  version            Int                @default(1)
+  createdById        String
+  createdBy          User               @relation("TaskCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+  collaborators      TaskCollaborator[]
+  checklistItems     ChecklistItem[]
+
+  @@unique([organizationId, number])
+  @@index([projectId, archivedAt])
+  @@index([parentId])
+  @@index([assigneeId])
+  @@index([statusId])
+  @@index([listId])
+  @@map("task")
+}
+
+model TaskCollaborator {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  taskId         String
+  task           Task         @relation(fields: [taskId], references: [id], onDelete: Restrict)
+  userId         String
+  user           User         @relation("TaskCollaboratorUser", fields: [userId], references: [id], onDelete: Restrict)
+  addedById      String
+  addedBy        User         @relation("TaskCollaboratorAddedBy", fields: [addedById], references: [id], onDelete: Restrict)
+  createdAt      DateTime     @default(now())
+
+  @@unique([taskId, userId])
+  @@index([userId])
+  @@map("task_collaborator")
+}
+
+model ChecklistItem {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  taskId         String
+  task           Task         @relation(fields: [taskId], references: [id], onDelete: Restrict)
+  text           String
+  done           Boolean      @default(false)
+  position       Int
+  version        Int          @default(1)
+  createdById    String
+  createdBy      User         @relation("ChecklistItemCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@index([taskId, position])
+  @@map("checklist_item")
 }

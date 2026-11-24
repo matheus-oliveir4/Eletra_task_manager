@@ -1,5 +1,6 @@
 import { db } from "@/server/db";
 import { hashUserPassword } from "@/server/auth/password";
+import { createWorkflowDefaults } from "@/server/tasks/workflow";
 import {
   displayMatricula,
   internalEmailFor,
@@ -115,7 +116,7 @@ export async function createProject(options: {
   archived?: boolean;
 }) {
   sequence += 1;
-  return db.project.create({
+  const project = await db.project.create({
     data: {
       organizationId: options.organizationId,
       spaceId: options.spaceId,
@@ -125,6 +126,8 @@ export async function createProject(options: {
       archivedAt: options.archived ? new Date() : null,
     },
   });
+  await createWorkflowDefaults(db, project);
+  return project;
 }
 
 export async function shareWith(options: {
@@ -148,6 +151,57 @@ export async function shareWith(options: {
       finance: options.finance ?? false,
       status: options.revoked ? "REVOKED" : "ACTIVE",
       revokedAt: options.revoked ? new Date() : null,
+    },
+  });
+}
+
+export async function createTask(options: {
+  projectId: string;
+  createdById: string;
+  title?: string;
+  parentId?: string;
+  assigneeId?: string;
+  statusName?: string;
+  dueDate?: string;
+  archived?: boolean;
+}) {
+  const project = await db.project.findUniqueOrThrow({
+    where: { id: options.projectId },
+  });
+  const status = await db.taskStatus.findFirstOrThrow({
+    where: options.statusName
+      ? { projectId: project.id, name: options.statusName }
+      : { projectId: project.id, category: "NOT_STARTED" },
+    orderBy: { position: "asc" },
+  });
+  const parent = options.parentId
+    ? await db.task.findUniqueOrThrow({ where: { id: options.parentId } })
+    : null;
+  const list = parent
+    ? null
+    : await db.taskList.findFirstOrThrow({
+        where: { projectId: project.id, archivedAt: null },
+        orderBy: { position: "asc" },
+      });
+  const { taskSeq } = await db.organization.update({
+    where: { id: project.organizationId },
+    data: { taskSeq: { increment: 1 } },
+    select: { taskSeq: true },
+  });
+  return db.task.create({
+    data: {
+      organizationId: project.organizationId,
+      projectId: project.id,
+      number: taskSeq,
+      parentId: parent?.id ?? null,
+      depth: parent ? parent.depth + 1 : 0,
+      listId: list?.id ?? null,
+      title: options.title ?? `Tarefa ${taskSeq}`,
+      statusId: status.id,
+      assigneeId: options.assigneeId ?? null,
+      dueDate: options.dueDate ? new Date(options.dueDate) : null,
+      archivedAt: options.archived ? new Date() : null,
+      createdById: options.createdById,
     },
   });
 }

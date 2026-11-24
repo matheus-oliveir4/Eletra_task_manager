@@ -61,3 +61,100 @@ export async function createViaMaster(
     await context.close();
   }
 }
+
+/** Cadastra a pessoa pelo master e devolve um contexto já logado como ela. */
+export async function signedInUser(
+  browser: Browser,
+  user: TestUser,
+  role: string,
+) {
+  const link = await createViaMaster(browser, user, role);
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  await setPasswordViaLink(page, link, user.password);
+  return { context, page };
+}
+
+async function asMaster<T>(browser: Browser, run: (page: Page) => Promise<T>) {
+  const context = await browser.newContext({ storageState: MASTER_STATE });
+  try {
+    return await run(await context.newPage());
+  } finally {
+    await context.close();
+  }
+}
+
+/** Cria a equipe ou o espaço pelo diálogo da lista de administração. */
+async function createOrgEntity(
+  page: Page,
+  path: string,
+  createLabel: string,
+  submitLabel: string,
+  name: string,
+) {
+  await page.goto(path);
+  await page.getByRole("button", { name: createLabel }).first().click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Nome").fill(name);
+  await dialog.getByRole("button", { name: submitLabel }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole("link", { name }).first()).toBeVisible();
+}
+
+export async function createSpaceViaMaster(browser: Browser, name: string) {
+  await asMaster(browser, (page) =>
+    createOrgEntity(
+      page,
+      "/admin/espacos",
+      "Novo espaço",
+      "Criar espaço",
+      name,
+    ),
+  );
+}
+
+/** Cria a equipe e adiciona os integrantes pela tela da equipe. */
+export async function createTeamViaMaster(
+  browser: Browser,
+  name: string,
+  members: TestUser[],
+) {
+  await asMaster(browser, async (page) => {
+    await createOrgEntity(
+      page,
+      "/admin/equipes",
+      "Nova equipe",
+      "Criar equipe",
+      name,
+    );
+    await page.getByRole("link", { name }).first().click();
+    await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
+    for (const member of members) {
+      const option = page
+        .getByLabel("Pessoa")
+        .locator("option", { hasText: member.name });
+      await page
+        .getByLabel("Pessoa")
+        .selectOption((await option.getAttribute("value")) ?? "");
+      await page.getByRole("button", { name: "Adicionar" }).click();
+      await expect(
+        page.getByRole("list", { name: "Integrantes" }).getByText(member.name),
+      ).toBeVisible();
+    }
+  });
+}
+
+/** Cria o projeto pela tela /projetos/novo e devolve o id (da URL do redirect). */
+export async function createProjectViaUi(
+  page: Page,
+  name: string,
+  spaceName: string,
+) {
+  await page.goto("/projetos/novo");
+  await page.getByLabel("Nome").fill(name);
+  await page.getByLabel("Espaço").selectOption({ label: spaceName });
+  await page.getByRole("button", { name: "Criar projeto" }).click();
+  await expect(page).toHaveURL(/\/projetos\/[^/]+$/);
+  await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
+  return new URL(page.url()).pathname.split("/").at(-1) ?? "";
+}

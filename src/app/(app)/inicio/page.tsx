@@ -1,4 +1,4 @@
-import { UserRound, Users } from "lucide-react";
+import { FolderKanban, UserRound, Users } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import {
@@ -17,6 +17,12 @@ export default async function HomePage() {
   const user = await requireUser();
   const firstName = user.name.split(" ")[0];
   const shortcuts = [
+    {
+      href: "/projetos",
+      title: "Projetos",
+      description: "Veja os projetos a que você tem acesso.",
+      icon: FolderKanban,
+    },
     {
       href: "/perfil",
       title: "Meu perfil",

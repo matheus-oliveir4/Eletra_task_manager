@@ -192,11 +192,16 @@ exemplo, 03a: tarefas, subtarefas, checklists e status; 03b: dependências, camp
 
 ## Decisões
 
-(vazio)
+- 2026-11-24 (Etapa 0): a pessoa escolheu a recomendação nas quatro decisões. (1) Editar cria e altera
+  qualquer tarefa; Administrar também configura status, listas, etiquetas e campos; responsável ou
+  colaborador com Ver ou Comentar (inclusive convidado) muda status, bloqueio e checklist da própria tarefa.
+  (2) Status por projeto, com o fluxo padrão e categorias. (3) Dois níveis abaixo da tarefa. (4) Campos por
+  projeto, copiáveis de outro projeto sem valores nem histórico. Os requisitos acima valem sem ajuste.
 
 ## Estado
 
 - 2026-11-24: briefing criado (Claude Code) após o fechamento da Tarefa 02. Próximo passo: Etapa 0.
+- 2026-11-24: Etapa 0 concluída (decisões acima). Próximo passo: Etapa 1 (especificação e plano).
 
 ## Lições e pendências
 

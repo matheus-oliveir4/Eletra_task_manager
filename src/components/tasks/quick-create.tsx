@@ -1,0 +1,91 @@
+"use client";
+
+import { Plus } from "lucide-react";
+import { useEffect, useRef } from "react";
+import { toast } from "sonner";
+import { Field } from "@/components/forms/field";
+import { FormMessage } from "@/components/forms/form-message";
+import { SelectField } from "@/components/forms/select-field";
+import { SubmitButton } from "@/components/forms/submit-button";
+import { useFocusFirstError } from "@/components/forms/use-focus-first-error";
+import { useSafeAction } from "@/components/forms/use-safe-action";
+import { quickCreateTaskAction } from "@/server/tasks/actions";
+
+/** Criação rápida (R8): só título e lista; o resto se completa no detalhe. */
+export function QuickCreate({
+  projectId,
+  lists,
+  defaultListId,
+}: {
+  projectId: string;
+  lists: { id: string; name: string }[];
+  /** Lista do filtro atual, se houver. */
+  defaultListId?: string;
+}) {
+  const [state, formAction] = useSafeAction(quickCreateTaskAction);
+  const formRef = useRef<HTMLFormElement>(null);
+  const failure = state.status === "error" ? state : null;
+  useFocusFirstError(formRef, failure);
+  useEffect(() => {
+    if (state.status === "success") toast.success(state.message);
+  }, [state]);
+  const title = failure?.values?.title ?? "";
+  const listId =
+    failure?.values?.listId ??
+    (lists.some((list) => list.id === defaultListId)
+      ? defaultListId
+      : lists[0]?.id) ??
+    "";
+
+  return (
+    <form
+      ref={formRef}
+      action={formAction}
+      noValidate
+      aria-label="Criação rápida de tarefa"
+      className="grid gap-3"
+    >
+      {failure && !failure.fieldErrors ? <FormMessage state={failure} /> : null}
+      <input type="hidden" name="projectId" value={projectId} />
+      <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-end">
+        <Field
+          key={`title:${title}`}
+          id="tarefa-rapida-titulo"
+          label="Nova tarefa"
+          name="title"
+          autoComplete="off"
+          required
+          maxLength={200}
+          placeholder="O que precisa ser feito?"
+          defaultValue={title}
+          errors={failure?.fieldErrors?.title}
+        />
+        {lists.length > 1 ? (
+          <SelectField
+            key={`list:${listId}`}
+            id="tarefa-rapida-lista"
+            label="Lista"
+            name="listId"
+            defaultValue={listId}
+            options={lists.map((list) => ({
+              value: list.id,
+              label: list.name,
+            }))}
+            errors={failure?.fieldErrors?.listId}
+          />
+        ) : (
+          <input type="hidden" name="listId" value={listId} />
+        )}
+        <SubmitButton pendingLabel="Criando…">
+          <Plus className="size-4" aria-hidden />
+          Criar
+        </SubmitButton>
+      </div>
+      {lists.length <= 1 && failure?.fieldErrors?.listId ? (
+        <p className="text-destructive text-sm">
+          {failure.fieldErrors.listId.join(" ")}
+        </p>
+      ) : null}
+    </form>
+  );
+}

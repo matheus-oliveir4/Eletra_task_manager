@@ -1,11 +1,19 @@
-import { Archive, ArrowLeft, Settings, ShieldCheck } from "lucide-react";
+import {
+  Archive,
+  ArrowLeft,
+  ListTodo,
+  Settings,
+  ShieldCheck,
+} from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { formatDate, formatDateOnly, formatDateTime } from "@/lib/dates";
 import { hasLevel, PERMISSION_LEVEL_LABELS } from "@/lib/permission-levels";
+import { TaskSummaryCard } from "@/components/tasks/task-summary-card";
 import type { ProjectOverview as Overview } from "@/server/projects/queries";
+import type { ProjectTaskSummary } from "@/server/tasks/queries";
 import { RestoreProjectButton } from "./archive-controls";
 import { ProjectPriorityBadge, ProjectStatusBadge } from "./project-badges";
 
@@ -85,9 +93,11 @@ function TextSection({
 export function ProjectOverview({
   project,
   timeZone,
+  taskSummary,
 }: {
   project: Overview;
   timeZone: string;
+  taskSummary: ProjectTaskSummary;
 }) {
   const access = `${PERMISSION_LEVEL_LABELS[project.permission.level]}${
     project.permission.finance ? " com Financeiro" : ""
@@ -110,14 +120,22 @@ export function ProjectOverview({
               </span>
             </div>
           </div>
-          {canOpenSettings(project) ? (
+          <div className="flex flex-wrap gap-2">
             <Button asChild variant="outline">
-              <Link href={`/projetos/${project.id}/configuracoes`}>
-                <Settings className="size-4" aria-hidden />
-                Configurações
+              <Link href={`/projetos/${project.id}/tarefas`}>
+                <ListTodo className="size-4" aria-hidden />
+                Tarefas
               </Link>
             </Button>
-          ) : null}
+            {canOpenSettings(project) ? (
+              <Button asChild variant="outline">
+                <Link href={`/projetos/${project.id}/configuracoes`}>
+                  <Settings className="size-4" aria-hidden />
+                  Configurações
+                </Link>
+              </Button>
+            ) : null}
+          </div>
         </div>
       </header>
 
@@ -132,6 +150,8 @@ export function ProjectOverview({
           ) : null}
         </div>
       ) : null}
+
+      <TaskSummaryCard projectId={project.id} summary={taskSummary} />
 
       <section aria-labelledby="projeto-dados" className="grid gap-4">
         <h2 id="projeto-dados" className="sr-only">

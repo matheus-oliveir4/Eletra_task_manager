@@ -1,0 +1,112 @@
+import { Archive, ListTodo, SearchX } from "lucide-react";
+import { EmptyState } from "@/components/feedback/empty-state";
+import { TaskCard, TaskTableRows } from "@/components/tasks/task-row";
+import {
+  Table,
+  TableBody,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import type { TaskGroup } from "@/server/tasks/queries";
+
+type Props = {
+  projectId: string;
+  groups: TaskGroup[];
+  filtered: boolean;
+  archived: boolean;
+  canCreate: boolean;
+};
+
+function Empty({
+  filtered,
+  archived,
+  canCreate,
+}: Omit<Props, "groups" | "projectId">) {
+  if (filtered)
+    return (
+      <EmptyState
+        icon={SearchX}
+        title="Nenhuma tarefa encontrada"
+        description="Tente outro termo ou limpe os filtros."
+      />
+    );
+  if (archived)
+    return (
+      <EmptyState
+        icon={Archive}
+        title="Nenhuma tarefa arquivada"
+        description="Tarefas arquivadas aparecem aqui e podem ser restauradas por quem edita o projeto."
+      />
+    );
+  return (
+    <EmptyState
+      icon={ListTodo}
+      title="Nenhuma tarefa ainda"
+      description={
+        canCreate
+          ? "Crie a primeira com a criação rápida acima ou com o botão Nova tarefa."
+          : "Quando alguém criar tarefas neste projeto, elas aparecem aqui."
+      }
+    />
+  );
+}
+
+const countLabel = (count: number) =>
+  count === 1 ? "1 tarefa" : `${count} tarefas`;
+
+/** Tarefas principais agrupadas (por lista ou status): tabela no desktop, cartões no celular. */
+export function TaskTable({ projectId, groups, ...empty }: Props) {
+  if (groups.length === 0) return <Empty {...empty} />;
+  return (
+    <div className="grid gap-8">
+      {groups.map((group) => {
+        const headingId = `grupo-${group.key}`;
+        return (
+          <section
+            key={group.key}
+            aria-labelledby={headingId}
+            className="grid gap-3"
+          >
+            <h2
+              id={headingId}
+              className="font-display flex items-baseline gap-2 text-lg font-semibold"
+            >
+              {group.label}
+              <span className="text-muted-foreground text-sm font-normal">
+                {countLabel(group.rows.length)}
+              </span>
+            </h2>
+            <div className="hidden rounded-lg border md:block">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Tarefa</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead>Responsável</TableHead>
+                    <TableHead>Prioridade</TableHead>
+                    <TableHead>Vencimento</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {group.rows.map((row) => (
+                    <TaskTableRows
+                      key={row.id}
+                      row={row}
+                      projectId={projectId}
+                    />
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+            <ul className="grid gap-3 md:hidden" aria-label={group.label}>
+              {group.rows.map((row) => (
+                <TaskCard key={row.id} row={row} projectId={projectId} />
+              ))}
+            </ul>
+          </section>
+        );
+      })}
+    </div>
+  );
+}

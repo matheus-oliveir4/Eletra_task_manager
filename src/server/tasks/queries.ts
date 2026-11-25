@@ -594,3 +594,66 @@ export async function projectTaskSummary(
     blocked: summary.blocked,
   };
 }
+
+export type TaskFormContext = {
+  project: { id: string; name: string };
+  /** Listas ativas; vazio para subtarefa (D5). */
+  lists: Ref[];
+  members: ProjectMember[];
+  parent: { number: number; title: string } | null;
+  /** null = pode criar; senão, a explicação para a tela. */
+  blockedReason: "forbidden" | "lastLevel" | "archived" | null;
+};
+
+/** Dados do formulário de criação, de tarefa principal ou de subtarefa (`parentNumber`). */
+export async function getTaskFormContext(
+  actor: Actor,
+  projectId: string,
+  parentNumber: number | null,
+): Promise<TaskFormContext> {
+  if (parentNumber === null) {
+    const { project, permission } = await getProjectAccess(actor, projectId);
+    const archived = Boolean(project.archivedAt);
+    const [lists, members] = await Promise.all([
+      db.taskList.findMany({
+        where: { projectId: project.id, archivedAt: null },
+        orderBy: { position: "asc" },
+        select: { id: true, name: true },
+      }),
+      membersOf(project),
+    ]);
+    return {
+      project: { id: project.id, name: project.name },
+      lists,
+      members,
+      parent: null,
+      blockedReason: archived
+        ? "archived"
+        : can(actor, "task.create", {
+              permission,
+              archived,
+              taskArchived: false,
+              involved: false,
+            })
+          ? null
+          : "forbidden",
+    };
+  }
+  const access = await getTaskAccess(actor, projectId, parentNumber);
+  const { project, task } = access;
+  const blockedReason =
+    project.archivedAt || task.archivedAt
+      ? "archived"
+      : !can(actor, "task.create", { ...access.target, involved: false })
+        ? "forbidden"
+        : task.depth >= MAX_TASK_DEPTH
+          ? "lastLevel"
+          : null;
+  return {
+    project: { id: project.id, name: project.name },
+    lists: [],
+    members: await membersOf(project),
+    parent: { number: task.number, title: task.title },
+    blockedReason,
+  };
+}

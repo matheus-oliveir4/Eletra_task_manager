@@ -1116,6 +1116,8 @@ describe("getTaskDetail", () => {
       update: false,
       progress: false,
       createSubtask: false,
+      checklist: false,
+      convertItem: false,
       archive: false,
       restore: false,
     });

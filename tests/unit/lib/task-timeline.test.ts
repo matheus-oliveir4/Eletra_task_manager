@@ -104,6 +104,57 @@ describe("describeTaskChange", () => {
     ).toEqual(["Item da checklist convertido em T-1043"]);
   });
 
+  it("subtarefa criada a partir de item da checklist registra a origem", () => {
+    expect(
+      describeTaskChange("task.create", null, {
+        parentId: "t1",
+        fromChecklistOf: 1042,
+      }),
+    ).toEqual(["Subtarefa criada a partir da checklist de T-1042"]);
+  });
+
+  it("itens da checklist: adicionar, editar, marcar, reabrir, remover e reordenar", () => {
+    const item = { itemId: "i1", text: "Medir isolação" };
+    expect(describeTaskChange("task.checklist.add", null, item)).toEqual([
+      "Item adicionado à checklist: Medir isolação",
+    ]);
+    expect(
+      describeTaskChange(
+        "task.checklist.update",
+        { itemId: "i1", text: "Medir" },
+        item,
+      ),
+    ).toEqual(["Item da checklist: Medir → Medir isolação"]);
+    expect(
+      describeTaskChange(
+        "task.checklist.toggle",
+        { ...item, done: false },
+        { ...item, done: true },
+      ),
+    ).toEqual(["Item concluído: Medir isolação"]);
+    expect(
+      describeTaskChange(
+        "task.checklist.toggle",
+        { ...item, done: true },
+        { ...item, done: false },
+      ),
+    ).toEqual(["Item reaberto: Medir isolação"]);
+    expect(
+      describeTaskChange(
+        "task.checklist.remove",
+        { ...item, done: false },
+        null,
+      ),
+    ).toEqual(["Item removido da checklist: Medir isolação"]);
+    expect(
+      describeTaskChange(
+        "task.checklist.reorder",
+        { order: ["a", "b"] },
+        { order: ["b", "a"] },
+      ),
+    ).toEqual(["Checklist reordenada"]);
+  });
+
   it("ação desconhecida não quebra a linha do tempo", () => {
     expect(describeTaskChange("task.algo", null, null)).toEqual([
       "Tarefa alterada",

@@ -345,8 +345,9 @@ exemplo, 03a: tarefas, subtarefas, checklists e status; 03b: dependências, camp
   mínimo, ver Estado de 2026-11-25); (6) `projectTaskSummary` carrega as tarefas para contar (`groupBy` quando houver
   volume); (7) `task-access.ts` importa mensagens de `tasks/shared` (mover para `server/errors`); (8) o
   teste de corrida lista × tarefa não garante o cruzamento das transações.
-- Decisão da Etapa 7 (pelo agente, reversível): restaurar a tarefa principal cuja lista está arquivada é
-  recusado ("Restaure a lista antes"), para manter D9 (nenhuma tarefa ativa em lista arquivada).
+- Decisão da Etapa 7 (proposta pelo agente, confirmada pela pessoa em 2026-11-25): restaurar a tarefa
+  principal cuja lista está arquivada é recusado ("Restaure a lista antes"), para manter D9 (nenhuma
+  tarefa ativa em lista arquivada).
 - Lição (revisão da Etapa 7): quem insere ou restaura sob uma linha-mãe trava a mãe com `FOR SHARE`; a
   cascata trava os descendentes num comando próprio, ordenado, antes do UPDATE (em READ COMMITTED, o
   UPDATE seguinte usa instantâneo novo e enxerga o que foi gravado enquanto a trava esperava).

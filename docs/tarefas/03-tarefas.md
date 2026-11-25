@@ -251,6 +251,17 @@ exemplo, 03a: tarefas, subtarefas, checklists e status; 03b: dependências, camp
   verificação completa verde. Sem revisão por subagente (a revisão do servidor das Etapas 4 a 6 é
   agrupada no fim da Etapa 6); revisão própria do diff. Conferência visual e E2E ficam para a Etapa 8.
   Próximo passo: Etapa 6 (subtarefas e checklists).
+- 2026-11-25: Etapa 6 da 03a concluída. Validação da checklist em `src/lib/validation/tasks.ts`
+  (`idListSchema` e `isSameOrderSet` agora exportados de `workflow.ts`); serviços em
+  `src/server/tasks/checklist.ts` (`addChecklistItem`, `updateChecklistItem`, `toggleChecklistItem`,
+  `removeChecklistItem`, `reorderChecklist`, `convertChecklistItem`); `insertTask` extraído de `createTask`
+  e reutilizado na conversão; `writableTask` exportado; seis actions novas em `actions.ts`; frases da
+  checklist em `describeTaskChange`; `getTaskDetail` traz `checklist` e `can.checklist`/`can.convertItem`;
+  tela `Checklist` (`src/components/tasks/checklist.tsx`) no detalhe; barra de progresso das subtarefas
+  com `role="progressbar"`; `ReorderButtons` recebe `scope` (projeto ou tarefa). AC-06 coberto no nível de
+  serviço (`checklist-actions.test.ts`); AC-03 já estava em `tasks-actions.test.ts`. Commits `2247535` a
+  `6af5fe1`. Suíte: 1255 testes, verificação completa verde. Revisão própria do diff. Próximo passo:
+  revisão única do servidor das Etapas 4 a 6 (`src/server src/lib`), se a pessoa aprovar; depois Etapa 7.
 
 ## Lições e pendências
 
@@ -285,3 +296,12 @@ exemplo, 03a: tarefas, subtarefas, checklists e status; 03b: dependências, camp
 - Lição: o nome acessível junta os filhos sem espaço; título com número e texto em elementos separados
   precisa de separador em texto (`sr-only`) entre eles (`<h1>` do detalhe: "T-12 · título").
 - Lição: no Windows, `open(..., "w")` do Python grava CRLF; use `newline=""` ou rode o Prettier depois.
+- Decisões da Etapa 6 (pelo agente, reversíveis): (1) transformar em subtarefa um item com mais de 200
+  caracteres (limite do título) é recusado com explicação, sem cortar o texto; (2) a subtarefa criada nasce
+  no primeiro status não iniciado, sem responsável, mesmo se o item estava marcado; (3) reordenar a
+  checklist não muda a `version` dos itens e trava a linha da tarefa (`FOR UPDATE`) para duas
+  reordenações simultâneas não passarem ambas; (4) remover item pede confirmação; marcar, transformar e
+  reordenar não pedem.
+- Pendência: a reordenação de status e listas (`workflow.ts`) não trava a linha do projeto como a
+  checklist; duas reordenações simultâneas podem passar ambas pela conferência. Corrigir na revisão das
+  Etapas 4 a 6 ou registrar.

@@ -141,6 +141,27 @@ export function describeTaskChange(
       return [
         arrow("Status", text(before?.statusName), text(after?.statusName)),
       ];
+    case "task.block":
+      return [
+        `Bloqueada: ${text(after?.blockedReason)}`,
+        ...(typeof after?.blockedOwnerId === "string"
+          ? [`Quem resolve: ${person(after.blockedOwnerId, people)}`]
+          : []),
+      ];
+    case "task.unblock":
+      return [
+        "Desbloqueada",
+        ...(typeof after?.note === "string" && after.note
+          ? [`Observação: ${after.note}`]
+          : []),
+      ];
+    case "task.archive":
+    case "task.restore": {
+      const verb = action === "task.archive" ? "Arquivada" : "Restaurada";
+      return typeof after?.withTaskNumber === "number"
+        ? [`${verb} junto com ${formatTaskNumber(after.withTaskNumber)}`]
+        : [`Tarefa ${verb.toLowerCase()}`];
+    }
     case "task.checklist.add":
       return [`Item adicionado à checklist: ${text(after?.text)}`];
     case "task.checklist.update":

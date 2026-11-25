@@ -73,12 +73,13 @@ export type TaskAccess = Awaited<ReturnType<typeof getTaskAccessById>>;
 
 /**
  * Trava a tarefa (FOR NO KEY UPDATE) até o fim da transação e confere de novo que ela e o projeto estão
- * ativos. O projeto é travado antes (FOR SHARE), na mesma ordem das mutações de configuração, para não
+ * ativos (a tarefa pode estar arquivada com `allowArchived`, para restaurar). O projeto é travado antes (FOR SHARE), na mesma ordem das mutações de configuração, para não
  * haver deadlock; o arquivamento do projeto espera a escrita terminar.
  */
 export async function lockTask(
   tx: Prisma.TransactionClient,
   taskId: string,
+  options: { allowArchived?: boolean } = {},
 ): Promise<void> {
   const [task] = await tx.$queryRaw<{ projectId: string }[]>`
     SELECT "projectId" FROM "task" WHERE "id" = ${taskId}`;
@@ -89,5 +90,6 @@ export async function lockTask(
   const [locked] = await tx.$queryRaw<{ archivedAt: Date | null }[]>`
     SELECT "archivedAt" FROM "task" WHERE "id" = ${taskId} FOR NO KEY UPDATE`;
   if (!locked) throw new DomainError("NOT_FOUND", NOT_FOUND_MESSAGE);
-  if (locked.archivedAt) throw invalidState(TASK_ARCHIVED_MESSAGE);
+  if (locked.archivedAt && !options.allowArchived)
+    throw invalidState(TASK_ARCHIVED_MESSAGE);
 }

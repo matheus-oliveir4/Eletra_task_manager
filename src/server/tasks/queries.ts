@@ -354,6 +354,13 @@ export type TaskDetail = {
   estimateMinutes: number | null;
   overdue: boolean;
   blocked: boolean;
+  /** D11: motivo, quem resolve, quando e por quem foi aberto. */
+  block: {
+    reason: string;
+    owner: TaskPerson | null;
+    at: Date;
+    by: string | null;
+  } | null;
   archived: { at: Date; by: string | null } | null;
   version: number;
   createdBy: Ref;
@@ -407,6 +414,8 @@ export async function getTaskDetail(
       assignee: { select: { id: true, name: true, displayUsername: true } },
       createdBy: { select: { id: true, name: true } },
       archivedBy: { select: { name: true } },
+      blockedBy: { select: { name: true } },
+      blockedOwner: { select: { id: true, name: true, displayUsername: true } },
       collaborators: {
         orderBy: { createdAt: "asc" },
         select: {
@@ -525,6 +534,15 @@ export async function getTaskDetail(
     estimateMinutes: task.estimateMinutes,
     overdue: isOverdue(dueDate, task.status.category, today),
     blocked: Boolean(task.blockedAt),
+    block:
+      task.blockedAt && task.blockedReason
+        ? {
+            reason: task.blockedReason,
+            owner: task.blockedOwner ? person(task.blockedOwner) : null,
+            at: task.blockedAt,
+            by: task.blockedBy?.name ?? null,
+          }
+        : null,
     archived: task.archivedAt
       ? { at: task.archivedAt, by: task.archivedBy?.name ?? null }
       : null,

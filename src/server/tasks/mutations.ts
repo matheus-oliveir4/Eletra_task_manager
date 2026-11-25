@@ -1,23 +1,28 @@
 import "server-only";
 import { dateOnlyToDate } from "@/lib/dates";
-import { MAX_TASK_DEPTH } from "@/lib/tasks";
+import { MAX_TASK_DEPTH, formatTaskNumber } from "@/lib/tasks";
 import type {
+  ArchiveTaskInput,
   AssignInput,
+  BlockInput,
   CollaboratorInput,
   CreateTaskInput,
   QuickCreateInput,
   StatusChangeInput,
+  UnblockInput,
   UpdateTaskInput,
 } from "@/lib/validation/tasks";
 import { conflictError, recordAudit } from "@/server/audit/audit";
 import { authorize, type Actor } from "@/server/authz/policy";
 import {
   getProjectAccess,
+  lockProjectRow,
   projectMembersWhere,
 } from "@/server/authz/project-access";
 import {
   getTaskAccess,
   getTaskAccessById,
+  lockTask,
   type TaskAccess,
 } from "@/server/authz/task-access";
 import { db } from "@/server/db";
@@ -85,10 +90,17 @@ const listName = async (listId: string | null) =>
  * Trava a lista ativa (FOR SHARE) até o fim da transação: arquivar a lista espera esta escrita e, em
  * seguida, encontra a tarefa na contagem (D9). Lista arquivada agora é recusada.
  */
-async function lockActiveList(tx: Prisma.TransactionClient, listId: string) {
+async function lockListIfActive(
+  tx: Prisma.TransactionClient,
+  listId: string,
+): Promise<boolean> {
   const rows = await tx.$queryRaw<{ id: string }[]>`
     SELECT "id" FROM "task_list" WHERE "id" = ${listId} AND "archivedAt" IS NULL FOR SHARE`;
-  if (rows.length === 0)
+  return rows.length > 0;
+}
+
+async function lockActiveList(tx: Prisma.TransactionClient, listId: string) {
+  if (!(await lockListIfActive(tx, listId)))
     throw new DomainError("INVALID_STATE", LIST_INVALID_MESSAGE, {
       field: "listId",
     });
@@ -175,6 +187,11 @@ export async function createTask(
     await assertProjectMember(project, input.assigneeId, "assigneeId");
 
   return db.$transaction(async (tx) => {
+    // Projeto travado antes de tudo (mesma ordem da configuração): status e lista lidos abaixo não são
+    // removidos nem arquivados no meio.
+    const locked = await lockProjectRow(tx, project.id, "share");
+    if (!locked) throw notFound();
+    if (locked.archivedAt) throw invalidState(PROJECT_ARCHIVED_MESSAGE);
     // Conferidos de novo na transação: a principal ou a lista podem ter sido arquivadas agora.
     if (parent) {
       const active = await tx.task.count({
@@ -282,7 +299,11 @@ export async function writableTask(
   actor: Actor,
   taskId: string,
   action:
-    "task.update" | "task.progress" | "task.checklist" | "task.convertItem",
+    | "task.update"
+    | "task.progress"
+    | "task.checklist"
+    | "task.convertItem"
+    | "task.archive",
   version?: number,
 ) {
   const access = await getTaskAccessById(actor, taskId);
@@ -326,6 +347,7 @@ export async function updateTask(
   if (!changes) return refOf(task);
 
   await db.$transaction(async (tx) => {
+    await lockTask(tx, task.id);
     const result = await tx.task.updateMany({
       where: { id: task.id, version: input.version, archivedAt: null },
       data: { ...data, version: { increment: 1 } },
@@ -361,6 +383,7 @@ export async function assignTask(
     await assertProjectMember(project, input.assigneeId, "assigneeId");
 
   await db.$transaction(async (tx) => {
+    await lockTask(tx, task.id);
     const result = await tx.task.updateMany({
       where: { id: task.id, version: input.version, archivedAt: null },
       data: { assigneeId: input.assigneeId, version: { increment: 1 } },
@@ -407,8 +430,9 @@ export async function addCollaborator(
   await assertProjectMember(project, input.userId, "userId");
   try {
     await db.$transaction(async (tx) => {
-      // A versão sobe para quem editar a tarefa ao mesmo tempo receber o conflito (D17); o update
-      // também trava a tarefa, então a lista lida abaixo já inclui a de quem gravou antes.
+      await lockTask(tx, task.id);
+      // A versão sobe para quem editar a tarefa ao mesmo tempo receber o conflito (D17); a tarefa
+      // está travada, então a lista lida abaixo já inclui a de quem gravou antes.
       const updated = await tx.task.update({
         where: { id: task.id },
         data: { version: { increment: 1 } },
@@ -458,6 +482,7 @@ export async function removeCollaborator(
 ): Promise<TaskRef> {
   const { task } = await writableTask(actor, input.taskId, "task.update");
   await db.$transaction(async (tx) => {
+    await lockTask(tx, task.id);
     const updated = await tx.task.update({
       where: { id: task.id },
       data: { version: { increment: 1 } },
@@ -500,17 +525,21 @@ export async function changeTaskStatus(
     "task.progress",
     input.version,
   );
-  const status = await db.taskStatus.findFirst({
-    where: { id: input.statusId, projectId: task.projectId },
-    select: { id: true, name: true },
-  });
-  if (!status)
-    throw new DomainError("INVALID_STATE", "Escolha um status deste projeto.", {
-      field: "statusId",
-    });
-  if (status.id === task.statusId) return refOf(task);
+  if (input.statusId === task.statusId) return refOf(task);
 
   await db.$transaction(async (tx) => {
+    // Lido com o projeto travado (lockTask): o status não é removido no meio (D7).
+    await lockTask(tx, task.id);
+    const status = await tx.taskStatus.findFirst({
+      where: { id: input.statusId, projectId: task.projectId },
+      select: { id: true, name: true },
+    });
+    if (!status)
+      throw new DomainError(
+        "INVALID_STATE",
+        "Escolha um status deste projeto.",
+        { field: "statusId" },
+      );
     const result = await tx.task.updateMany({
       where: { id: task.id, version: input.version, archivedAt: null },
       data: { statusId: status.id, version: { increment: 1 } },
@@ -527,4 +556,212 @@ export async function changeTaskStatus(
     });
   });
   return refOf(task);
+}
+
+const ALREADY_BLOCKED = "Esta tarefa já está bloqueada.";
+const NOT_BLOCKED = "Esta tarefa não está bloqueada.";
+const NOT_ARCHIVED = "Esta tarefa não está arquivada.";
+const LIST_ARCHIVED_ON_RESTORE =
+  "A lista desta tarefa está arquivada. Restaure a lista antes.";
+
+/** D11: bloqueio separado do status; quem está envolvido também bloqueia (task.progress). */
+export async function blockTask(
+  actor: Actor,
+  input: BlockInput,
+): Promise<TaskRef> {
+  const { task, project } = await writableTask(
+    actor,
+    input.taskId,
+    "task.progress",
+    input.version,
+  );
+  if (task.blockedAt) throw invalidState(ALREADY_BLOCKED);
+  if (input.ownerId)
+    await assertProjectMember(project, input.ownerId, "ownerId");
+
+  await db.$transaction(async (tx) => {
+    await lockTask(tx, task.id);
+    const result = await tx.task.updateMany({
+      where: { id: task.id, version: input.version, blockedAt: null },
+      data: {
+        blockedReason: input.reason,
+        blockedOwnerId: input.ownerId,
+        blockedAt: new Date(),
+        blockedById: actor.id,
+        version: { increment: 1 },
+      },
+    });
+    if (result.count === 0) throw await conflictError(tx, "task", task.id);
+    await recordAudit(tx, {
+      organizationId: actor.organizationId,
+      actorId: actor.id,
+      action: "task.block",
+      entityType: "task",
+      entityId: task.id,
+      before: { blockedReason: null, blockedOwnerId: null },
+      after: {
+        blockedReason: input.reason,
+        blockedOwnerId: input.ownerId,
+      },
+    });
+  });
+  return refOf(task);
+}
+
+/** D11: limpa o bloqueio; a resolução (quem, quando, observação) fica na auditoria. */
+export async function unblockTask(
+  actor: Actor,
+  input: UnblockInput,
+): Promise<TaskRef> {
+  const { task } = await writableTask(
+    actor,
+    input.taskId,
+    "task.progress",
+    input.version,
+  );
+  if (!task.blockedAt) throw invalidState(NOT_BLOCKED);
+
+  await db.$transaction(async (tx) => {
+    await lockTask(tx, task.id);
+    const result = await tx.task.updateMany({
+      where: { id: task.id, version: input.version },
+      data: {
+        blockedReason: null,
+        blockedOwnerId: null,
+        blockedAt: null,
+        blockedById: null,
+        version: { increment: 1 },
+      },
+    });
+    if (result.count === 0) throw await conflictError(tx, "task", task.id);
+    await recordAudit(tx, {
+      organizationId: actor.organizationId,
+      actorId: actor.id,
+      action: "task.unblock",
+      entityType: "task",
+      entityId: task.id,
+      before: {
+        blockedReason: task.blockedReason,
+        blockedOwnerId: task.blockedOwnerId,
+      },
+      after: { blockedReason: null, blockedOwnerId: null, note: input.note },
+    });
+  });
+  return refOf(task);
+}
+
+/** Descendentes da tarefa (subtarefas e sub-subtarefas, D1). */
+const descendantsOf = (taskId: string): Prisma.TaskWhereInput => ({
+  OR: [{ parentId: taskId }, { parent: { parentId: taskId } }],
+});
+
+/**
+ * D15: arquiva a tarefa e os descendentes ainda ativos com o mesmo instante, para a restauração trazer
+ * de volta só esses. Cada um recebe a própria entrada na linha do tempo.
+ */
+export async function archiveTask(
+  actor: Actor,
+  input: ArchiveTaskInput,
+): Promise<TaskRef> {
+  const { task } = await writableTask(
+    actor,
+    input.taskId,
+    "task.archive",
+    input.version,
+  );
+  await db.$transaction(async (tx) => {
+    await lockTask(tx, task.id);
+    const data = {
+      archivedAt: new Date(),
+      archivedById: actor.id,
+      version: { increment: 1 },
+    };
+    const result = await tx.task.updateMany({
+      where: { id: task.id, version: input.version, archivedAt: null },
+      data,
+    });
+    if (result.count === 0) throw await conflictError(tx, "task", task.id);
+    const descendants = await tx.task.updateManyAndReturn({
+      where: { AND: [descendantsOf(task.id), { archivedAt: null }] },
+      data,
+      select: { id: true },
+    });
+    await auditCascade(tx, actor, "task.archive", task, descendants, true);
+  });
+  return refOf(task);
+}
+
+/**
+ * D15: restaura a tarefa e os descendentes arquivados no mesmo instante (os arquivados antes continuam
+ * arquivados). Subtarefa com principal arquivada e principal em lista arquivada são recusadas.
+ */
+export async function restoreTask(
+  actor: Actor,
+  input: ArchiveTaskInput,
+): Promise<TaskRef> {
+  const access = await getTaskAccessById(actor, input.taskId);
+  const { task, project } = access;
+  if (project.archivedAt) throw invalidState(PROJECT_ARCHIVED_MESSAGE);
+  authorize(actor, "task.restore", access.target);
+  if (!task.archivedAt) throw invalidState(NOT_ARCHIVED);
+  if (input.version !== task.version)
+    throw await conflictError(db, "task", task.id);
+  const archivedAt = task.archivedAt;
+
+  await db.$transaction(async (tx) => {
+    await lockTask(tx, task.id, { allowArchived: true });
+    if (task.parentId) {
+      const parent = await tx.task.findUniqueOrThrow({
+        where: { id: task.parentId },
+        select: { number: true, archivedAt: true },
+      });
+      if (parent.archivedAt)
+        throw invalidState(
+          `Restaure antes a tarefa principal ${formatTaskNumber(parent.number)}.`,
+        );
+    }
+    // D9: nenhuma tarefa ativa em lista arquivada.
+    if (task.listId && !(await lockListIfActive(tx, task.listId)))
+      throw invalidState(LIST_ARCHIVED_ON_RESTORE);
+    const data = {
+      archivedAt: null,
+      archivedById: null,
+      version: { increment: 1 },
+    };
+    const result = await tx.task.updateMany({
+      where: { id: task.id, version: input.version, archivedAt },
+      data,
+    });
+    if (result.count === 0) throw await conflictError(tx, "task", task.id);
+    const descendants = await tx.task.updateManyAndReturn({
+      where: { AND: [descendantsOf(task.id), { archivedAt }] },
+      data,
+      select: { id: true },
+    });
+    await auditCascade(tx, actor, "task.restore", task, descendants, false);
+  });
+  return refOf(task);
+}
+
+async function auditCascade(
+  tx: Prisma.TransactionClient,
+  actor: Actor,
+  action: "task.archive" | "task.restore",
+  task: { id: string; number: number },
+  descendants: { id: string }[],
+  archived: boolean,
+) {
+  const entry = (entityId: string, after: Record<string, unknown>) =>
+    recordAudit(tx, {
+      organizationId: actor.organizationId,
+      actorId: actor.id,
+      action,
+      entityType: "task",
+      entityId,
+      before: { archived: !archived },
+      after: { archived, ...after },
+    });
+  await entry(task.id, { subtasks: descendants.length });
+  for (const descendant of descendants)
+    await entry(descendant.id, { withTaskNumber: task.number });
 }

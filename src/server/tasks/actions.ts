@@ -6,7 +6,9 @@ import type { z } from "zod";
 import type { FormState } from "@/lib/form-state";
 import { formatTaskNumber } from "@/lib/tasks";
 import {
+  archiveTaskSchema,
   assignSchema,
+  blockSchema,
   checklistItemSchema,
   collaboratorSchema,
   convertItemSchema,
@@ -16,6 +18,7 @@ import {
   reorderChecklistSchema,
   statusChangeSchema,
   toggleChecklistItemSchema,
+  unblockSchema,
   updateChecklistItemSchema,
   updateTaskSchema,
 } from "@/lib/validation/tasks";
@@ -36,11 +39,15 @@ import {
 } from "@/server/tasks/checklist";
 import {
   addCollaborator,
+  archiveTask,
   assignTask,
+  blockTask,
   changeTaskStatus,
   createTask,
   quickCreateTask,
   removeCollaborator,
+  restoreTask,
+  unblockTask,
   updateTask,
   type TaskRef,
 } from "@/server/tasks/mutations";
@@ -235,5 +242,48 @@ export async function convertChecklistItemAction(
     convertItemSchema,
     convertChecklistItem,
     (ref) => `Item transformado na subtarefa ${formatTaskNumber(ref.number)}.`,
+  );
+}
+
+export async function blockTaskAction(
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  return run(formData, blockSchema, blockTask, () => "Tarefa bloqueada.");
+}
+
+export async function unblockTaskAction(
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  return run(
+    formData,
+    unblockSchema,
+    unblockTask,
+    () => "Tarefa desbloqueada.",
+  );
+}
+
+export async function archiveTaskAction(
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  return run(
+    formData,
+    archiveTaskSchema,
+    archiveTask,
+    () => "Tarefa arquivada.",
+  );
+}
+
+export async function restoreTaskAction(
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  return run(
+    formData,
+    archiveTaskSchema,
+    restoreTask,
+    () => "Tarefa restaurada.",
   );
 }

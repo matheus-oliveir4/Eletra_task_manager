@@ -21,6 +21,7 @@ import {
   updateListAction,
   updateStatusAction,
 } from "@/server/tasks/workflow-actions";
+import { createTaskAction } from "@/server/tasks/actions";
 import { listWorkflow } from "@/server/tasks/workflow";
 import {
   createOrganization,
@@ -32,6 +33,10 @@ import {
 } from "./helpers/fixtures";
 
 const IDLE = { status: "idle" } as const;
+const PROJECT_ARCHIVED = "Este projeto está arquivado. Restaure-o para editar.";
+const GENERIC = "Não foi possível concluir a operação. Tente novamente.";
+const CONFLICT =
+  "Este registro foi alterado por outra pessoa enquanto você editava.";
 
 function form(values: Record<string, string | number>): FormData {
   const data = new FormData();
@@ -214,7 +219,8 @@ describe("createStatusAction", () => {
       category: "IN_PROGRESS",
     });
     expect(revalidatePath).toHaveBeenCalledWith(
-      `/projetos/${w.project.id}/configuracoes`,
+      `/projetos/${w.project.id}`,
+      "layout",
     );
   });
 
@@ -542,7 +548,9 @@ describe("reorderStatusesAction", () => {
         order: ids.slice(1).join(","),
       }),
     );
-    expect(invalid.status).toBe("error");
+    expect(
+      invalid.status === "error" && invalid.fieldErrors?.order,
+    ).toBeTruthy();
     actAs(w.editor);
     expect(
       await reorderStatusesAction(
@@ -728,6 +736,28 @@ describe("listas", () => {
       }),
     );
     expect(stale.status === "error" && stale.conflict).toBeTruthy();
+    const invalid = await reorderListsAction(
+      IDLE,
+      form({ projectId: w.project.id, expected: ids.join(","), order: "" }),
+    );
+    expect(
+      invalid.status === "error" && invalid.fieldErrors?.order,
+    ).toBeTruthy();
+    const current = reversed.join(",");
+    actAs(w.editor);
+    expect(
+      await reorderListsAction(
+        IDLE,
+        form({ projectId: w.project.id, expected: current, order: current }),
+      ),
+    ).toMatchObject({ status: "error", message: FORBIDDEN_MESSAGE });
+    actAs(w.outsider);
+    expect(
+      await reorderListsAction(
+        IDLE,
+        form({ projectId: w.project.id, expected: current, order: current }),
+      ),
+    ).toMatchObject({ status: "error", message: NOT_FOUND_MESSAGE });
     actAs(w.editor);
     expect(
       await createListAction(
@@ -742,5 +772,271 @@ describe("listas", () => {
         form({ projectId: w.project.id, name: "C" }),
       ),
     ).toMatchObject({ status: "error", message: NOT_FOUND_MESSAGE });
+  });
+});
+
+describe("listas: permissão, entrada inválida e projeto arquivado", () => {
+  it("renomear, arquivar e restaurar: Editar é recusado, sem acesso é inexistente, versão inválida vira erro no campo", async () => {
+    const w = await world();
+    const [list] = await listsOf(w.project.id);
+    const base = { projectId: w.project.id, listId: list.id, version: 1 };
+    const calls = [
+      () => updateListAction(IDLE, form({ ...base, name: "Outra" })),
+      () => archiveListAction(IDLE, form(base)),
+      () => restoreListAction(IDLE, form(base)),
+    ];
+    for (const call of calls) {
+      actAs(w.editor);
+      expect(await call()).toMatchObject({ message: FORBIDDEN_MESSAGE });
+      actAs(w.outsider);
+      expect(await call()).toMatchObject({ message: NOT_FOUND_MESSAGE });
+    }
+    actAs(w.manager);
+    for (const action of [archiveListAction, restoreListAction]) {
+      const invalid = await action(IDLE, form({ ...base, version: "x" }));
+      expect(
+        invalid.status === "error" && invalid.fieldErrors?.version,
+      ).toBeTruthy();
+    }
+    expect(await listsOf(w.project.id)).toEqual([list]);
+  });
+
+  it("projeto arquivado recusa toda configuração de status e listas", async () => {
+    const w = await world();
+    const projectId = w.archived.id;
+    const statuses = await statusesOf(projectId);
+    const [status, other] = statuses;
+    const [list] = await listsOf(projectId);
+    const statusIds = statuses.map((s) => s.id).join(",");
+    const results = [
+      await updateStatusAction(
+        IDLE,
+        form({
+          projectId,
+          statusId: status.id,
+          version: 1,
+          name: "X",
+          color: "INFO",
+          category: "NOT_STARTED",
+        }),
+      ),
+      await removeStatusAction(
+        IDLE,
+        form({ projectId, statusId: other.id, targetStatusId: status.id }),
+      ),
+      await reorderStatusesAction(
+        IDLE,
+        form({ projectId, expected: statusIds, order: statusIds }),
+      ),
+      await createListAction(IDLE, form({ projectId, name: "Nova" })),
+      await updateListAction(
+        IDLE,
+        form({ projectId, listId: list.id, version: 1, name: "Nova" }),
+      ),
+      await archiveListAction(
+        IDLE,
+        form({ projectId, listId: list.id, version: 1 }),
+      ),
+      await reorderListsAction(
+        IDLE,
+        form({ projectId, expected: list.id, order: list.id }),
+      ),
+    ];
+    for (const result of results)
+      expect(result).toMatchObject({
+        status: "error",
+        message: PROJECT_ARCHIVED,
+      });
+  });
+});
+
+describe("limites e concorrência (D6, D9, D10)", () => {
+  it("duas reordenações simultâneas com a mesma ordem esperada: uma grava, a outra recebe conflito", async () => {
+    const w = await world();
+    const ids = (await statusesOf(w.project.id)).map((s) => s.id);
+    const reorder = (order: string[]) =>
+      reorderStatusesAction(
+        IDLE,
+        form({
+          projectId: w.project.id,
+          expected: ids.join(","),
+          order: order.join(","),
+        }),
+      );
+    const results = await Promise.all([
+      reorder([...ids].reverse()),
+      reorder([ids[1], ids[0], ...ids.slice(2)]),
+    ]);
+    expect(results.map((r) => r.status).sort()).toEqual(["error", "success"]);
+    expect(results.find((r) => r.status === "error")).toMatchObject({
+      message: CONFLICT,
+    });
+    expect(await auditOf("taskStatus.reorder")).toHaveLength(1);
+  });
+
+  it("dois admins tirando ao mesmo tempo os dois status não iniciados: um é recusado (D6)", async () => {
+    const w = await world();
+    await createStatusAction(
+      IDLE,
+      form({
+        projectId: w.project.id,
+        name: "Triagem",
+        color: "NEUTRAL",
+        category: "NOT_STARTED",
+      }),
+    );
+    const notStarted = await db.taskStatus.findMany({
+      where: { projectId: w.project.id, category: "NOT_STARTED" },
+    });
+    expect(notStarted).toHaveLength(2);
+    const results = await Promise.all(
+      notStarted.map((status) =>
+        updateStatusAction(
+          IDLE,
+          form({
+            projectId: w.project.id,
+            statusId: status.id,
+            version: status.version,
+            name: status.name,
+            color: status.color,
+            category: "IN_PROGRESS",
+          }),
+        ),
+      ),
+    );
+    expect(results.map((r) => r.status).sort()).toEqual(["error", "success"]);
+    expect(results.find((r) => r.status === "error")).toMatchObject({
+      message: "O projeto precisa de pelo menos um status não iniciado.",
+    });
+    expect(
+      await db.taskStatus.count({
+        where: { projectId: w.project.id, category: "NOT_STARTED" },
+      }),
+    ).toBe(1);
+  });
+
+  it("arquivar as duas únicas listas ao mesmo tempo: uma é recusada (D9)", async () => {
+    const w = await world();
+    await createListAction(IDLE, form({ projectId: w.project.id, name: "B" }));
+    const lists = await listsOf(w.project.id);
+    const results = await Promise.all(
+      lists.map((list) =>
+        archiveListAction(
+          IDLE,
+          form({
+            projectId: w.project.id,
+            listId: list.id,
+            version: list.version,
+          }),
+        ),
+      ),
+    );
+    expect(results.map((r) => r.status).sort()).toEqual(["error", "success"]);
+    expect(results.find((r) => r.status === "error")).toMatchObject({
+      message: "O projeto precisa de pelo menos uma lista ativa.",
+    });
+  });
+
+  it("arquivar a lista enquanto alguém cria tarefa nela não deixa tarefa ativa em lista arquivada", async () => {
+    const w = await world();
+    await createListAction(IDLE, form({ projectId: w.project.id, name: "B" }));
+    const [list] = await listsOf(w.project.id);
+    for (let round = 0; round < 3; round += 1) {
+      const current = await db.taskList.findUniqueOrThrow({
+        where: { id: list.id },
+      });
+      const results = await Promise.all([
+        archiveListAction(
+          IDLE,
+          form({
+            projectId: w.project.id,
+            listId: list.id,
+            version: current.version,
+          }),
+        ),
+        createTaskAction(
+          IDLE,
+          form({
+            projectId: w.project.id,
+            listId: list.id,
+            parentNumber: "",
+            title: `Tarefa ${round}`,
+            type: "ACTIVITY",
+            priority: "MEDIUM",
+          }),
+        ).catch(() => null),
+      ]);
+      for (const result of results)
+        if (result) expect(result).not.toMatchObject({ message: GENERIC });
+      const after = await db.taskList.findUniqueOrThrow({
+        where: { id: list.id },
+      });
+      const active = await db.task.count({
+        where: { listId: list.id, archivedAt: null },
+      });
+      expect(after.archivedAt === null || active === 0).toBe(true);
+      if (after.archivedAt)
+        await restoreListAction(
+          IDLE,
+          form({
+            projectId: w.project.id,
+            listId: list.id,
+            version: after.version,
+          }),
+        );
+      await db.task.updateMany({
+        where: { listId: list.id },
+        data: { archivedAt: new Date() },
+      });
+    }
+  });
+
+  it("status e listas param em 100 por projeto (limite da reordenação)", async () => {
+    const w = await world();
+    const existing = await statusesOf(w.project.id);
+    await db.taskStatus.createMany({
+      data: Array.from({ length: 100 - existing.length }, (_, i) => ({
+        organizationId: w.organizationId,
+        projectId: w.project.id,
+        name: `S${i}`,
+        nameKey: `s${i}`,
+        color: "NEUTRAL" as const,
+        category: "IN_PROGRESS" as const,
+        position: existing.length + i,
+      })),
+    });
+    expect(
+      await createStatusAction(
+        IDLE,
+        form({
+          projectId: w.project.id,
+          name: "Mais um",
+          color: "INFO",
+          category: "DONE",
+        }),
+      ),
+    ).toMatchObject({
+      status: "error",
+      message: "O projeto chegou ao limite de 100 status.",
+    });
+    await db.taskList.createMany({
+      data: Array.from({ length: 99 }, (_, i) => ({
+        organizationId: w.organizationId,
+        projectId: w.project.id,
+        name: `L${i}`,
+        nameKey: `l${i}`,
+        position: i + 1,
+        createdById: w.manager.id,
+      })),
+    });
+    expect(
+      await createListAction(
+        IDLE,
+        form({ projectId: w.project.id, name: "Mais uma" }),
+      ),
+    ).toMatchObject({
+      status: "error",
+      message: "O projeto chegou ao limite de 100 listas.",
+    });
   });
 });

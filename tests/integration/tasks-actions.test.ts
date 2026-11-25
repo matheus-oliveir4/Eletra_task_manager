@@ -731,6 +731,60 @@ describe("colaboradores", () => {
     ).toEqual([expect.objectContaining({ userId: w.guest.id })]);
   });
 
+  it("remover: entrada inválida, Ver, convidado envolvido e sem acesso são recusados", async () => {
+    const w = await world();
+    const task = await createTask({
+      projectId: w.project.id,
+      createdById: w.manager.id,
+      assigneeId: w.guest.id,
+    });
+    await addCollaboratorAction(
+      IDLE,
+      form({ taskId: task.id, userId: w.viewer.id }),
+    );
+    const invalid = await removeCollaboratorAction(
+      IDLE,
+      form({ taskId: task.id, userId: "" }),
+    );
+    expect(invalid.status === "error" && invalid.fieldErrors?.userId).toEqual([
+      "Escolha uma pessoa.",
+    ]);
+    const remove = () =>
+      removeCollaboratorAction(
+        IDLE,
+        form({ taskId: task.id, userId: w.viewer.id }),
+      );
+    for (const user of [w.viewer, w.guest]) {
+      actAs(user);
+      expect(await remove()).toMatchObject({ message: FORBIDDEN_MESSAGE });
+    }
+    actAs(w.outsider);
+    expect(await remove()).toMatchObject({ message: NOT_FOUND_MESSAGE });
+    expect(
+      await db.taskCollaborator.count({ where: { taskId: task.id } }),
+    ).toBe(1);
+  });
+
+  it("duas adições simultâneas: a auditoria de cada uma parte da lista que a outra deixou", async () => {
+    const w = await world();
+    const task = await createTask({
+      projectId: w.project.id,
+      createdById: w.manager.id,
+    });
+    await Promise.all(
+      [w.viewer.id, w.guest.id].map((userId) =>
+        addCollaboratorAction(IDLE, form({ taskId: task.id, userId })),
+      ),
+    );
+    const logs = await auditOf("task.collaborators");
+    expect(logs.map((log) => log.before)).toContainEqual({
+      collaboratorIds: [],
+    });
+    expect(logs.map((log) => log.after)).toContainEqual({
+      collaboratorIds: [w.viewer.id, w.guest.id].sort(),
+    });
+  });
+
   it("convidado envolvido não mexe nos colaboradores; entrada inválida", async () => {
     const w = await world();
     const task = await createTask({

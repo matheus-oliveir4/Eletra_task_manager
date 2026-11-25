@@ -747,3 +747,49 @@ describe("AC-06: outra pessoa vê a atualização da subtarefa na próxima carga
     );
   });
 });
+
+describe("checklist: limite e concorrência", () => {
+  it("para em 100 itens por tarefa (limite da reordenação)", async () => {
+    const w = await world();
+    await db.checklistItem.createMany({
+      data: Array.from({ length: 100 }, (_, i) => ({
+        organizationId: w.organizationId,
+        taskId: w.task.id,
+        text: `Item ${i}`,
+        position: i,
+        createdById: w.manager.id,
+      })),
+    });
+    expect(
+      await addChecklistItemAction(
+        IDLE,
+        form({ taskId: w.task.id, text: "Mais um" }),
+      ),
+    ).toMatchObject({
+      status: "error",
+      message: "A checklist chegou ao limite de 100 itens.",
+    });
+  });
+
+  it("remover e reordenar ao mesmo tempo: nenhum dos dois cai no erro genérico", async () => {
+    const w = await world();
+    const a = await addItem(w.task.id, "A", w.manager.id);
+    const b = await addItem(w.task.id, "B", w.manager.id);
+    const results = await Promise.all([
+      removeChecklistItemAction(IDLE, form({ itemId: a.id, version: 1 })),
+      reorderChecklistAction(
+        IDLE,
+        form({
+          taskId: w.task.id,
+          expected: [a.id, b.id].join(","),
+          order: [b.id, a.id].join(","),
+        }),
+      ),
+    ]);
+    for (const result of results)
+      expect(result).not.toMatchObject({
+        message: "Não foi possível concluir a operação. Tente novamente.",
+      });
+    expect(results[0].status).toBe("success");
+  });
+});

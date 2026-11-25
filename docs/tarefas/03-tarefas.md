@@ -237,8 +237,20 @@ exemplo, 03a: tarefas, subtarefas, checklists e status; 03b: dependências, camp
   tem a cópia antiga do hook; não foi mexida, fora do escopo). `getProjectOverview` ganhou
   `canConfigureTasks`. Commits `e720567` a `ee7a388`. Suíte: 1104 testes, verificação completa verde.
   Sem revisão própria por subagente (o plano agrupa a revisão do servidor das Etapas 4 a 6); revisão
-  própria do diff, sem pendências. Conferência visual fica para a Etapa 8. Próximo passo: Etapa 5
-  (tarefas: criar, editar, atribuir, lista, detalhe e linha do tempo).
+  própria do diff, sem pendências. Conferência visual fica para a Etapa 8.
+- 2026-11-24: Etapa 5 da 03a concluída. Validação em `src/lib/validation/tasks.ts` (schemas e
+  `parseTaskListFilters`); serviços em `src/server/tasks/mutations.ts` (`createTask`, `quickCreateTask`,
+  `updateTask`, `assignTask`, `addCollaborator`, `removeCollaborator`, `changeTaskStatus`, todos devolvendo
+  `{ projectId, number }`), `queries.ts` (`listTasks`, `getTaskDetail`, `projectTaskSummary`,
+  `listProjectMembers`, `getTaskFormContext`) e `timeline.ts`; `describeTaskChange` puro em
+  `src/lib/task-timeline.ts`; actions em `src/server/tasks/actions.ts` (revalidam o layout de
+  `/projetos/[id]`); telas `/projetos/[id]/tarefas` (lista, filtros GET, criação rápida, agrupamento,
+  subtarefas expansíveis), `/tarefas/nova` (com `?pai=`), `/tarefas/[numero]` (detalhe, status,
+  responsável, colaboradores, edição em `<details>`, subtarefas com consolidado, linha do tempo,
+  `not-found`) e cartão Tarefas na visão geral. Commits `af0444d` a `cb4d035`. Suíte: 1217 testes,
+  verificação completa verde. Sem revisão por subagente (a revisão do servidor das Etapas 4 a 6 é
+  agrupada no fim da Etapa 6); revisão própria do diff. Conferência visual e E2E ficam para a Etapa 8.
+  Próximo passo: Etapa 6 (subtarefas e checklists).
 
 ## Lições e pendências
 
@@ -252,8 +264,8 @@ exemplo, 03a: tarefas, subtarefas, checklists e status; 03b: dependências, camp
   relação nova não escapar.
 - Rotas com número de tarefa passam por `parseTaskNumber` antes de `getTaskAccess` (número inválido →
   `notFound()`); `getTaskAccess` não valida o número.
-- Pendência (Etapa 5): a estimativa é guardada em minutos; "1,01" h vira 61 min e volta como "1,02". Decidir
-  na validação: aceitar com arredondamento ao minuto (e mostrar o valor gravado) ou só múltiplos de 0,05 h.
+- Decisão (Etapa 5, pelo agente, reversível): a estimativa aceita horas com até duas casas e é arredondada
+  ao minuto; o formulário mostra o valor gravado ("1,01" h → 61 min → "1,02"), com dica no campo.
 - Desvios do plano na Etapa 4: (1) o campo de criar status chama "Novo status" (não "Nome"), para não
   repetir o rótulo do formulário de dados do projeto na mesma página; (2) `listWorkflow` devolve
   `taskCount` (todas as tarefas do status) e `activeTaskCount` (principais ativas da lista), para os
@@ -261,3 +273,15 @@ exemplo, 03a: tarefas, subtarefas, checklists e status; 03b: dependências, camp
   (reversível; a recusa do servidor vira aviso).
 - Pendência conhecida (igual à varredura de projetos): SQL bruto sem aspas ou com esquema (`FROM task`,
   `"public"."task"`) e `db.task?.findMany` não são detectados pela varredura.
+- Desvios do plano na Etapa 5: (1) `collaboratorSchema` sem `version` (adicionar e remover são
+  idempotentes: repetido → `DUPLICATE`, ausente → `NOT_FOUND`), mas as duas ações sobem a `version` da
+  tarefa; (2) as actions revalidam `revalidatePath("/projetos/[id]", "layout")`, que cobre visão geral,
+  lista e todos os detalhes (inclusive o da principal); (3) `describeTaskChange` ficou em
+  `src/lib/task-timeline.ts` (puro, testado em `tests/unit/lib/task-timeline.test.ts`); (4) consulta
+  nova `getTaskFormContext` para a página Nova tarefa; (5) a URL do detalhe aceita só dígitos
+  (`/tarefas/12`); `T-12` na URL é 404; (6) `updateTask` sem mudança não grava nem audita.
+- Lição: a regra entre campos (`refine`) do Zod só roda quando os demais campos são válidos; teste a ordem
+  das datas com o resto do formulário válido.
+- Lição: o nome acessível junta os filhos sem espaço; título com número e texto em elementos separados
+  precisa de separador em texto (`sr-only`) entre eles (`<h1>` do detalhe: "T-12 · título").
+- Lição: no Windows, `open(..., "w")` do Python grava CRLF; use `newline=""` ou rode o Prettier depois.

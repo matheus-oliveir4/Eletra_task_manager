@@ -14,6 +14,7 @@ import { parseTaskListFilters } from "@/lib/validation/tasks";
 import {
   addChecklistItemAction,
   archiveTaskAction,
+  createTaskAction,
   blockTaskAction,
   changeTaskStatusAction,
   restoreTaskAction,
@@ -520,5 +521,110 @@ describe("só leitura", () => {
       archive: false,
       restore: false,
     });
+  });
+});
+
+describe("lacunas apontadas na revisão da Etapa 7", () => {
+  it("desbloquear: convidado envolvido pode; sem acesso é inexistente; versão velha dá conflito; arquivada é só leitura", async () => {
+    const w = await world();
+    await block(w.task.id, 1);
+    const unblock = (version: number) =>
+      unblockTaskAction(IDLE, form({ taskId: w.task.id, version, note: "" }));
+    actAs(w.outsider);
+    expect(await unblock(2)).toMatchObject({ message: NOT_FOUND_MESSAGE });
+    actAs(w.guest);
+    expect(await unblock(1)).toMatchObject({ message: CONFLICT });
+    expect(await unblock(2)).toMatchObject({ status: "success" });
+    actAs(w.editor);
+    await block(w.task.id, 3);
+    await archiveTaskAction(IDLE, form({ taskId: w.task.id, version: 4 }));
+    expect(await unblock(5)).toMatchObject({ message: TASK_ARCHIVED });
+  });
+
+  it("arquivar uma subtarefa leva a sub-subtarefa junto; restaurá-la com a principal ativa traz as duas de volta", async () => {
+    const w = await world();
+    const { child, grandchild } = await tree(w);
+    expect(
+      await archiveTaskAction(IDLE, form({ taskId: child.id, version: 1 })),
+    ).toMatchObject({ status: "success" });
+    expect((await reload(w.task.id)).archivedAt).toBeNull();
+    const archived = await reload(child.id);
+    expect((await reload(grandchild.id)).archivedAt).toEqual(
+      archived.archivedAt,
+    );
+    expect(
+      await restoreTaskAction(IDLE, form({ taskId: child.id, version: 2 })),
+    ).toMatchObject({ status: "success" });
+    for (const id of [child.id, grandchild.id])
+      expect((await reload(id)).archivedAt).toBeNull();
+  });
+});
+
+/** Invariante de D15: nenhuma tarefa ativa sob uma principal arquivada. */
+async function activeUnderArchived(projectId: string) {
+  return db.task.count({
+    where: {
+      projectId,
+      archivedAt: null,
+      parent: { archivedAt: { not: null } },
+    },
+  });
+}
+
+describe("concorrência do arquivamento (D15)", () => {
+  it("criar subtarefa e sub-subtarefa enquanto a principal é arquivada não deixa tarefa ativa sob arquivada", async () => {
+    const w = await world();
+    const child = await createTask({
+      projectId: w.project.id,
+      createdById: w.manager.id,
+      parentId: w.task.id,
+    });
+    const create = (parentNumber: number, title: string) =>
+      createTaskAction(
+        IDLE,
+        form({
+          projectId: w.project.id,
+          listId: "",
+          parentNumber,
+          title,
+          type: "ACTIVITY",
+          priority: "MEDIUM",
+        }),
+      ).catch(() => null);
+    await Promise.all([
+      archiveTaskAction(IDLE, form({ taskId: w.task.id, version: 1 })),
+      create(w.task.number, "Nova subtarefa"),
+      create(child.number, "Nova sub-subtarefa"),
+    ]);
+    expect(await activeUnderArchived(w.project.id)).toBe(0);
+  });
+
+  it("restaurar a subtarefa enquanto a principal é arquivada não deixa tarefa ativa sob arquivada", async () => {
+    const w = await world();
+    const child = await createTask({
+      projectId: w.project.id,
+      createdById: w.manager.id,
+      parentId: w.task.id,
+    });
+    await archiveTaskAction(IDLE, form({ taskId: child.id, version: 1 }));
+    await Promise.all([
+      archiveTaskAction(IDLE, form({ taskId: w.task.id, version: 1 })),
+      restoreTaskAction(IDLE, form({ taskId: child.id, version: 2 })),
+    ]);
+    expect(await activeUnderArchived(w.project.id)).toBe(0);
+  });
+
+  it("arquivar a principal e a subtarefa ao mesmo tempo não cai no erro genérico (deadlock)", async () => {
+    const w = await world();
+    const { child } = await tree(w);
+    const results = await Promise.all([
+      archiveTaskAction(IDLE, form({ taskId: w.task.id, version: 1 })),
+      archiveTaskAction(IDLE, form({ taskId: child.id, version: 1 })),
+    ]);
+    for (const result of results)
+      expect(result).not.toMatchObject({
+        message: "Não foi possível concluir a operação. Tente novamente.",
+      });
+    expect(await activeUnderArchived(w.project.id)).toBe(0);
   });
 });

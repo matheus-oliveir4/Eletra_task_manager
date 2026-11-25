@@ -298,7 +298,7 @@ export function StatusSettings({
                 <span className="flex items-center gap-1">
                   <ReorderButtons
                     action={reorderStatusesAction}
-                    projectId={projectId}
+                    scope={{ name: "projectId", id: projectId }}
                     ids={ids}
                     index={index}
                     name={status.name}

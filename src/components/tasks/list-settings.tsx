@@ -207,7 +207,7 @@ export function ListSettings({
               <span className="flex items-center gap-1">
                 <ReorderButtons
                   action={reorderListsAction}
-                  projectId={projectId}
+                  scope={{ name: "projectId", id: projectId }}
                   ids={ids}
                   index={index}
                   name={list.name}

@@ -22,13 +22,14 @@ function moved(ids: string[], index: number, offset: -1 | 1): string[] {
  */
 export function ReorderButtons({
   action,
-  projectId,
+  scope,
   ids,
   index,
   name,
 }: {
   action: Action;
-  projectId: string;
+  /** Campo que identifica o conjunto reordenado: o projeto (status, listas) ou a tarefa (checklist). */
+  scope: { name: "projectId" | "taskId"; id: string };
   ids: string[];
   index: number;
   name: string;
@@ -43,7 +44,7 @@ export function ReorderButtons({
   const expected = ids.join(",");
   return (
     <form action={formAction} className="flex gap-1">
-      <input type="hidden" name="projectId" value={projectId} />
+      <input type="hidden" name={scope.name} value={scope.id} />
       <input type="hidden" name="expected" value={expected} />
       <Button
         type="submit"

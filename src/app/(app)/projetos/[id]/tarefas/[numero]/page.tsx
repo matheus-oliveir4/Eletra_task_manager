@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { ProjectPriorityBadge } from "@/components/projects/project-badges";
 import { BackLink } from "@/components/tasks/back-link";
+import { Checklist } from "@/components/tasks/checklist";
 import { StatusBadge } from "@/components/tasks/status-badge";
 import { SubtaskSection } from "@/components/tasks/subtask-section";
 import { TaskFlags, TaskNumber } from "@/components/tasks/task-badges";
@@ -232,6 +233,15 @@ export default async function TaskPage({ params }: Params) {
               </div>
             </details>
           ) : null}
+
+          <Checklist
+            taskId={task.id}
+            items={task.checklist}
+            canEdit={task.can.checklist}
+            canToggle={task.can.progress}
+            canConvert={task.can.convertItem}
+            timeZone={timeZone}
+          />
 
           <SubtaskSection
             projectId={projectId}

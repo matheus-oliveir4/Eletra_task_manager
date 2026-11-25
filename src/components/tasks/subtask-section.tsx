@@ -37,7 +37,15 @@ function Progress({ progress }: { progress: ProgressSummary }) {
             ? `, mais ${progress.byCategory.CANCELED} cancelada${progress.byCategory.CANCELED === 1 ? "" : "s"}`
             : ""}
         </p>
-        <div className="bg-muted h-2 overflow-hidden rounded-full" aria-hidden>
+        <div
+          role="progressbar"
+          aria-label="Andamento das subtarefas"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={percent}
+          aria-valuetext={`${progress.byCategory.DONE} de ${countable} concluídas`}
+          className="bg-muted h-2 overflow-hidden rounded-full"
+        >
           <div
             className="bg-success h-full rounded-full motion-safe:transition-[width]"
             style={{ width: `${percent}%` }}

@@ -50,6 +50,12 @@ vi.mock("@/server/tasks/actions", () => ({
   assignTaskAction: vi.fn(),
   addCollaboratorAction: vi.fn(),
   removeCollaboratorAction: vi.fn(),
+  addChecklistItemAction: vi.fn(),
+  updateChecklistItemAction: vi.fn(),
+  toggleChecklistItemAction: vi.fn(),
+  removeChecklistItemAction: vi.fn(),
+  reorderChecklistAction: vi.fn(),
+  convertChecklistItemAction: vi.fn(),
   changeTaskStatusAction: vi.fn(),
 }));
 const notFound = vi.fn(() => {

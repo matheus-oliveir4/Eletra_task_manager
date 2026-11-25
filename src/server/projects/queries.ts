@@ -121,6 +121,8 @@ export type ProjectOverview = {
   canRevoke: boolean;
   canArchive: boolean;
   canRestore: boolean;
+  /** Status e listas das tarefas (Administrar, projeto ativo). */
+  canConfigureTasks: boolean;
 };
 
 /**
@@ -176,6 +178,7 @@ export async function getProjectOverview(
     canRevoke: can(actor, "projectShare.revoke", target),
     canArchive: can(actor, "project.archive", target),
     canRestore: can(actor, "project.restore", target),
+    canConfigureTasks: can(actor, "project.configureTasks", target),
   };
 }
 

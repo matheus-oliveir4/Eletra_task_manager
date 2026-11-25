@@ -1,7 +1,12 @@
 import "server-only";
 import type { Prisma } from "@/generated/prisma/client";
 import { nameKey } from "@/lib/projects";
-import { DEFAULT_LIST_NAME, DEFAULT_STATUSES } from "@/lib/tasks";
+import {
+  DEFAULT_LIST_NAME,
+  DEFAULT_STATUSES,
+  type StatusCategory,
+  type StatusColor,
+} from "@/lib/tasks";
 import type {
   CreateListInput,
   CreateStatusInput,
@@ -75,8 +80,32 @@ export async function createWorkflowDefaults(
   });
 }
 
+export type WorkflowStatus = {
+  id: string;
+  name: string;
+  color: StatusColor;
+  category: StatusCategory;
+  position: number;
+  version: number;
+  /** Todas as tarefas no status, inclusive subtarefas e arquivadas (são movidas na remoção, D7). */
+  taskCount: number;
+};
+
+export type WorkflowList = {
+  id: string;
+  name: string;
+  position: number;
+  version: number;
+  archived: boolean;
+  /** Tarefas principais ativas: impedem arquivar a lista (D9). */
+  activeTaskCount: number;
+};
+
 /** Status e listas (inclusive arquivadas) em ordem, para quem vê o projeto. */
-export async function listWorkflow(actor: Actor, projectId: string) {
+export async function listWorkflow(
+  actor: Actor,
+  projectId: string,
+): Promise<{ statuses: WorkflowStatus[]; lists: WorkflowList[] }> {
   const { project, permission } = await getProjectAccess(actor, projectId);
   authorize(actor, "project.view", {
     permission,
@@ -86,13 +115,35 @@ export async function listWorkflow(actor: Actor, projectId: string) {
     db.taskStatus.findMany({
       where: { projectId: project.id },
       orderBy: { position: "asc" },
+      include: { _count: { select: { tasks: true } } },
     }),
     db.taskList.findMany({
       where: { projectId: project.id },
       orderBy: { position: "asc" },
+      include: {
+        _count: { select: { tasks: { where: { archivedAt: null } } } },
+      },
     }),
   ]);
-  return { statuses, lists };
+  return {
+    statuses: statuses.map((status) => ({
+      id: status.id,
+      name: status.name,
+      color: status.color,
+      category: status.category,
+      position: status.position,
+      version: status.version,
+      taskCount: status._count.tasks,
+    })),
+    lists: lists.map((list) => ({
+      id: list.id,
+      name: list.name,
+      position: list.position,
+      version: list.version,
+      archived: Boolean(list.archivedAt),
+      activeTaskCount: list._count.tasks,
+    })),
+  };
 }
 
 /** Projeto ativo em que o ator configura status e listas (Administrar). */

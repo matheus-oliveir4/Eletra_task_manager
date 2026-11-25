@@ -14,6 +14,9 @@ import {
 } from "@/components/projects/archive-controls";
 import { ManagerForm } from "@/components/projects/manager-form";
 import { SharePanel } from "@/components/projects/share-panel";
+import { ListSettings } from "@/components/tasks/list-settings";
+import { StatusSettings } from "@/components/tasks/status-settings";
+import { hasLevel } from "@/lib/permission-levels";
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { requireUser } from "@/server/auth/session";
@@ -25,6 +28,7 @@ import {
 } from "@/server/projects/queries";
 import { listProjectShares } from "@/server/projects/shares";
 import { listActiveSpacesWithFolders } from "@/server/spaces/queries";
+import { listWorkflow } from "@/server/tasks/workflow";
 import { projectTitle } from "../project-title";
 
 export const dynamic = "force-dynamic";
@@ -36,8 +40,8 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
 }
 
 /**
- * Configurações do projeto: Dados (Editar), Gestor e Compartilhamento (Administrar). Em projeto
- * arquivado só resta revogar e restaurar (D6).
+ * Configurações do projeto: Dados (Editar), Status e Listas das tarefas, Gestor e Compartilhamento
+ * (Administrar). Em projeto arquivado só resta revogar e restaurar (D6).
  */
 export default async function ProjectSettingsPage({ params }: Params) {
   const actor = await requireUser();
@@ -62,11 +66,18 @@ export default async function ProjectSettingsPage({ params }: Params) {
       ];
   }
 
-  const [managerCandidates, sharing] = await Promise.all([
+  // Status e listas: Administrar configura; em projeto arquivado, quem administra só consulta.
+  const workflowReadOnly = !project.canConfigureTasks;
+  const showWorkflow =
+    project.canConfigureTasks ||
+    (Boolean(project.archived) && hasLevel(project.permission.level, "ADMIN"));
+
+  const [managerCandidates, sharing, workflow] = await Promise.all([
     project.canChangeManager ? listManagerCandidates(actor, project.id) : null,
     project.canShare || project.canRevoke
       ? listProjectShares(actor, project.id)
       : null,
+    showWorkflow ? listWorkflow(actor, project.id) : null,
   ]);
 
   return (
@@ -113,6 +124,50 @@ export default async function ProjectSettingsPage({ params }: Params) {
             }}
           />
         </section>
+      ) : null}
+      {workflow ? (
+        <>
+          <section aria-labelledby="config-status" className="grid gap-4">
+            <div className="grid gap-1">
+              <h2
+                id="config-status"
+                className="font-display text-xl font-semibold"
+              >
+                Status das tarefas
+              </h2>
+              <p className="text-muted-foreground text-sm">
+                Etapas por que as tarefas passam neste projeto, na ordem em que
+                aparecem.
+              </p>
+            </div>
+            <StatusSettings
+              projectId={project.id}
+              statuses={workflow.statuses}
+              timeZone={timeZone}
+              readOnly={workflowReadOnly}
+            />
+          </section>
+          <section aria-labelledby="config-listas" className="grid gap-4">
+            <div className="grid gap-1">
+              <h2
+                id="config-listas"
+                className="font-display text-xl font-semibold"
+              >
+                Listas
+              </h2>
+              <p className="text-muted-foreground text-sm">
+                Listas organizam as tarefas principais do projeto, como etapas
+                ou frentes de trabalho.
+              </p>
+            </div>
+            <ListSettings
+              projectId={project.id}
+              lists={workflow.lists}
+              timeZone={timeZone}
+              readOnly={workflowReadOnly}
+            />
+          </section>
+        </>
       ) : null}
       {managerCandidates ? (
         <section aria-labelledby="config-gestor-titulo" className="grid gap-4">

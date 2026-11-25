@@ -1,0 +1,367 @@
+import { describe, expect, it } from "vitest";
+import { z } from "zod";
+import {
+  ESTIMATE_MESSAGE,
+  assignSchema,
+  collaboratorSchema,
+  createTaskSchema,
+  parseTaskListFilters,
+  quickCreateSchema,
+  statusChangeSchema,
+  taskFieldsSchema,
+  updateTaskSchema,
+} from "@/lib/validation/tasks";
+
+const errorsOf = (result: {
+  success: boolean;
+  error?: z.ZodError;
+}): Record<string, string[] | undefined> =>
+  result.error ? z.flattenError(result.error).fieldErrors : {};
+
+const fields = {
+  title: "  Trocar disjuntor  ",
+  description: "",
+  type: "FIX",
+  acceptanceCriteria: "  ",
+  priority: "HIGH",
+  startDate: "",
+  dueDate: "",
+  estimate: "",
+  assigneeId: "",
+};
+
+describe("taskFieldsSchema", () => {
+  it("apara o título e converte opcionais vazios em null", () => {
+    expect(taskFieldsSchema.parse(fields)).toEqual({
+      title: "Trocar disjuntor",
+      description: null,
+      type: "FIX",
+      acceptanceCriteria: null,
+      priority: "HIGH",
+      startDate: null,
+      dueDate: null,
+      estimate: null,
+      assigneeId: null,
+    });
+  });
+
+  it("usa atividade e prioridade média quando ausentes", () => {
+    expect(taskFieldsSchema.parse({ title: "Obra" })).toMatchObject({
+      type: "ACTIVITY",
+      priority: "MEDIUM",
+      assigneeId: null,
+    });
+  });
+
+  it.each([
+    ["", "Informe o título."],
+    ["   ", "Informe o título."],
+    ["a".repeat(201), "O título deve ter no máximo 200 caracteres."],
+  ])("recusa o título %j", (title, message) => {
+    expect(
+      errorsOf(taskFieldsSchema.safeParse({ ...fields, title })).title,
+    ).toEqual([message]);
+  });
+
+  it("aceita descrição de 10 000 caracteres e recusa uma a mais", () => {
+    expect(
+      taskFieldsSchema.safeParse({ ...fields, description: "a".repeat(10_000) })
+        .success,
+    ).toBe(true);
+    expect(
+      errorsOf(
+        taskFieldsSchema.safeParse({
+          ...fields,
+          description: "a".repeat(10_001),
+        }),
+      ).description,
+    ).toEqual(["A descrição deve ter no máximo 10.000 caracteres."]);
+  });
+
+  it("aceita critérios de 5 000 caracteres e recusa um a mais", () => {
+    expect(
+      taskFieldsSchema.safeParse({
+        ...fields,
+        acceptanceCriteria: "a".repeat(5_000),
+      }).success,
+    ).toBe(true);
+    expect(
+      errorsOf(
+        taskFieldsSchema.safeParse({
+          ...fields,
+          acceptanceCriteria: "a".repeat(5_001),
+        }),
+      ).acceptanceCriteria,
+    ).toEqual(["Os critérios de aceite devem ter no máximo 5.000 caracteres."]);
+  });
+
+  it("recusa tipo e prioridade fora da lista", () => {
+    const errors = errorsOf(
+      taskFieldsSchema.safeParse({
+        ...fields,
+        type: "BUG",
+        priority: "URGENT",
+      }),
+    );
+    expect(errors.type).toEqual(["Escolha um tipo válido."]);
+    expect(errors.priority).toEqual(["Escolha uma prioridade válida."]);
+  });
+
+  it("aceita vencimento igual ou posterior ao início", () => {
+    expect(
+      taskFieldsSchema.parse({
+        ...fields,
+        startDate: "2026-12-01",
+        dueDate: "2026-12-01",
+      }),
+    ).toMatchObject({ startDate: "2026-12-01", dueDate: "2026-12-01" });
+  });
+
+  it("recusa vencimento anterior ao início, no campo do vencimento", () => {
+    expect(
+      errorsOf(
+        taskFieldsSchema.safeParse({
+          ...fields,
+          startDate: "2026-12-02",
+          dueDate: "2026-12-01",
+        }),
+      ).dueDate,
+    ).toEqual(["O vencimento não pode ser anterior ao início."]);
+  });
+
+  it("recusa data inexistente", () => {
+    expect(
+      errorsOf(taskFieldsSchema.safeParse({ ...fields, dueDate: "2026-02-30" }))
+        .dueDate,
+    ).toEqual(["Informe uma data válida."]);
+  });
+
+  it.each([
+    ["1,5", 90],
+    ["1.5", 90],
+    ["0,25", 15],
+    ["8", 480],
+    ["1,01", 61],
+    ["99999", 99_999 * 60],
+  ])("converte a estimativa %j em %i minutos", (estimate, minutes) => {
+    expect(taskFieldsSchema.parse({ ...fields, estimate }).estimate).toBe(
+      minutes,
+    );
+  });
+
+  it.each(["1,555", "-1", "abc", "1h", "100000"])(
+    "recusa a estimativa %j",
+    (estimate) => {
+      expect(
+        errorsOf(taskFieldsSchema.safeParse({ ...fields, estimate })).estimate,
+      ).toEqual([ESTIMATE_MESSAGE]);
+    },
+  );
+});
+
+describe("createTaskSchema", () => {
+  const base = { ...fields, projectId: "p1", listId: "l1", parentNumber: "" };
+
+  it("cria tarefa principal com lista e sem principal", () => {
+    expect(createTaskSchema.parse(base)).toMatchObject({
+      projectId: "p1",
+      listId: "l1",
+      parentNumber: null,
+    });
+  });
+
+  it("exige a lista quando não há tarefa principal", () => {
+    expect(
+      errorsOf(createTaskSchema.safeParse({ ...base, listId: "" })).listId,
+    ).toEqual(["Escolha uma lista."]);
+  });
+
+  it("aceita subtarefa sem lista, com o número da principal", () => {
+    expect(
+      createTaskSchema.parse({ ...base, listId: "", parentNumber: "42" }),
+    ).toMatchObject({ listId: null, parentNumber: 42 });
+  });
+
+  it.each(["0", "-3", "1,5", "abc"])(
+    "recusa o número de principal %j",
+    (parentNumber) => {
+      expect(
+        errorsOf(createTaskSchema.safeParse({ ...base, parentNumber }))
+          .parentNumber,
+      ).toEqual(["Tarefa principal inválida."]);
+    },
+  );
+
+  it("mantém a regra das datas", () => {
+    expect(
+      errorsOf(
+        createTaskSchema.safeParse({
+          ...base,
+          startDate: "2026-12-02",
+          dueDate: "2026-12-01",
+        }),
+      ).dueDate,
+    ).toEqual(["O vencimento não pode ser anterior ao início."]);
+  });
+});
+
+describe("quickCreateSchema", () => {
+  it("aceita projeto, lista e título aparado", () => {
+    expect(
+      quickCreateSchema.parse({ projectId: "p1", listId: "l1", title: " X " }),
+    ).toEqual({ projectId: "p1", listId: "l1", title: "X" });
+  });
+
+  it("exige lista e título", () => {
+    const errors = errorsOf(
+      quickCreateSchema.safeParse({ projectId: "p1", listId: "", title: "" }),
+    );
+    expect(errors.listId).toEqual(["Escolha uma lista."]);
+    expect(errors.title).toEqual(["Informe o título."]);
+  });
+});
+
+describe("updateTaskSchema", () => {
+  const base = { ...fields, taskId: "t1", version: "3", listId: "l1" };
+
+  it("converte a versão e não aceita responsável (atribuir é outra ação)", () => {
+    const parsed = updateTaskSchema.parse(base);
+    expect(parsed).toMatchObject({ taskId: "t1", version: 3, listId: "l1" });
+    expect(parsed).not.toHaveProperty("assigneeId");
+  });
+
+  it("aceita lista vazia (subtarefa)", () => {
+    expect(updateTaskSchema.parse({ ...base, listId: "" }).listId).toBeNull();
+  });
+
+  it.each(["0", "abc", ""])("recusa a versão %j", (version) => {
+    expect(updateTaskSchema.safeParse({ ...base, version }).success).toBe(
+      false,
+    );
+  });
+
+  it("mantém a regra das datas", () => {
+    expect(
+      errorsOf(
+        updateTaskSchema.safeParse({
+          ...base,
+          startDate: "2026-12-02",
+          dueDate: "2026-12-01",
+        }),
+      ).dueDate,
+    ).toEqual(["O vencimento não pode ser anterior ao início."]);
+  });
+});
+
+describe("assignSchema, collaboratorSchema e statusChangeSchema", () => {
+  it("atribui ou remove o responsável", () => {
+    expect(
+      assignSchema.parse({ taskId: "t1", version: "1", assigneeId: "u1" }),
+    ).toEqual({ taskId: "t1", version: 1, assigneeId: "u1" });
+    expect(
+      assignSchema.parse({ taskId: "t1", version: "1", assigneeId: "" })
+        .assigneeId,
+    ).toBeNull();
+  });
+
+  it("exige a pessoa do colaborador", () => {
+    expect(
+      errorsOf(collaboratorSchema.safeParse({ taskId: "t1", userId: "" }))
+        .userId,
+    ).toEqual(["Escolha uma pessoa."]);
+    expect(collaboratorSchema.parse({ taskId: "t1", userId: "u1" })).toEqual({
+      taskId: "t1",
+      userId: "u1",
+    });
+  });
+
+  it("exige o status e a versão", () => {
+    expect(
+      errorsOf(
+        statusChangeSchema.safeParse({
+          taskId: "t1",
+          version: "1",
+          statusId: "",
+        }),
+      ).statusId,
+    ).toEqual(["Escolha um status."]);
+    expect(
+      statusChangeSchema.safeParse({ taskId: "t1", statusId: "s1" }).success,
+    ).toBe(false);
+  });
+});
+
+describe("parseTaskListFilters", () => {
+  it("usa os padrões quando não há parâmetros", () => {
+    expect(parseTaskListFilters({})).toEqual({
+      blocked: false,
+      overdue: false,
+      archived: false,
+      groupBy: "list",
+    });
+  });
+
+  it("lê todos os filtros válidos", () => {
+    expect(
+      parseTaskListFilters({
+        q: "  disjuntor ",
+        lista: "l1",
+        resp: "u1",
+        status: "s1",
+        prioridade: "HIGH",
+        de: "2026-12-01",
+        ate: "2026-12-31",
+        bloqueadas: "1",
+        atrasadas: "1",
+        arquivadas: "1",
+        agrupar: "status",
+      }),
+    ).toEqual({
+      q: "disjuntor",
+      listId: "l1",
+      assignee: "u1",
+      statusId: "s1",
+      priority: "HIGH",
+      dueFrom: "2026-12-01",
+      dueTo: "2026-12-31",
+      blocked: true,
+      overdue: true,
+      archived: true,
+      groupBy: "status",
+    });
+  });
+
+  it("traduz 'eu' e 'nenhum' no responsável", () => {
+    expect(parseTaskListFilters({ resp: "eu" }).assignee).toBe("me");
+    expect(parseTaskListFilters({ resp: "nenhum" }).assignee).toBe("none");
+  });
+
+  it("ignora valores inválidos, cada um isoladamente", () => {
+    expect(
+      parseTaskListFilters({
+        q: ["a", "b"],
+        lista: "",
+        resp: ["u1"],
+        prioridade: "URGENT",
+        de: "2026-02-30",
+        ate: "ontem",
+        bloqueadas: "sim",
+        agrupar: "pessoa",
+        status: "s1",
+      }),
+    ).toEqual({
+      statusId: "s1",
+      blocked: false,
+      overdue: false,
+      archived: false,
+      groupBy: "list",
+    });
+  });
+
+  it("ignora busca vazia ou longa demais", () => {
+    expect(parseTaskListFilters({ q: "   " })).not.toHaveProperty("q");
+    expect(parseTaskListFilters({ q: "a".repeat(101) })).not.toHaveProperty(
+      "q",
+    );
+  });
+});

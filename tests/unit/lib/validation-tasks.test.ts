@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import {
   ESTIMATE_MESSAGE,
+  archiveTaskSchema,
   assignSchema,
+  blockSchema,
   checklistItemSchema,
   collaboratorSchema,
   convertItemSchema,
@@ -15,6 +17,7 @@ import {
   toggleChecklistItemSchema,
   updateChecklistItemSchema,
   taskFieldsSchema,
+  unblockSchema,
   updateTaskSchema,
 } from "@/lib/validation/tasks";
 
@@ -294,6 +297,79 @@ describe("assignSchema, collaboratorSchema e statusChangeSchema", () => {
     expect(
       statusChangeSchema.safeParse({ taskId: "t1", statusId: "s1" }).success,
     ).toBe(false);
+  });
+});
+
+describe("bloqueio e arquivamento", () => {
+  it("bloquear exige motivo de 1 a 500 caracteres; quem resolve é opcional", () => {
+    expect(
+      blockSchema.parse({
+        taskId: "t1",
+        version: "2",
+        reason: "  Aguardando peça  ",
+        ownerId: "",
+      }),
+    ).toEqual({
+      taskId: "t1",
+      version: 2,
+      reason: "Aguardando peça",
+      ownerId: null,
+    });
+    expect(
+      blockSchema.parse({
+        taskId: "t1",
+        version: "2",
+        reason: "Ok",
+        ownerId: "u1",
+      }).ownerId,
+    ).toBe("u1");
+    expect(
+      errorsOf(
+        blockSchema.safeParse({ taskId: "t1", version: "1", reason: " " }),
+      ).reason,
+    ).toEqual(["Informe o motivo do bloqueio."]);
+    expect(
+      errorsOf(
+        blockSchema.safeParse({
+          taskId: "t1",
+          version: "1",
+          reason: "a".repeat(501),
+        }),
+      ).reason,
+    ).toEqual(["O motivo deve ter no máximo 500 caracteres."]);
+    expect(blockSchema.safeParse({ taskId: "t1", reason: "Ok" }).success).toBe(
+      false,
+    );
+  });
+
+  it("desbloquear aceita observação opcional de até 500 caracteres", () => {
+    expect(
+      unblockSchema.parse({
+        taskId: "t1",
+        version: "3",
+        note: " Peça chegou ",
+      }),
+    ).toEqual({ taskId: "t1", version: 3, note: "Peça chegou" });
+    expect(
+      unblockSchema.parse({ taskId: "t1", version: "3", note: "" }).note,
+    ).toBeNull();
+    expect(
+      errorsOf(
+        unblockSchema.safeParse({
+          taskId: "t1",
+          version: "3",
+          note: "a".repeat(501),
+        }),
+      ).note,
+    ).toEqual(["A observação deve ter no máximo 500 caracteres."]);
+  });
+
+  it("arquivar e restaurar exigem tarefa e versão", () => {
+    expect(archiveTaskSchema.parse({ taskId: "t1", version: "4" })).toEqual({
+      taskId: "t1",
+      version: 4,
+    });
+    expect(archiveTaskSchema.safeParse({ taskId: "t1" }).success).toBe(false);
   });
 });
 

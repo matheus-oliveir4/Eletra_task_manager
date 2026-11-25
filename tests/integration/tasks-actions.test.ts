@@ -1306,6 +1306,34 @@ describe("projectTaskSummary e listProjectMembers", () => {
       "Gina Gestora",
       "Vera Leitora",
     ]);
+    expect(Object.keys(members[0]).sort()).toEqual(["id", "name"]);
+  });
+
+  it("o detalhe só manda as pessoas do projeto a quem pode atribuir ou indicar quem resolve", async () => {
+    const w = await world();
+    const task = await createTask({
+      projectId: w.project.id,
+      createdById: w.manager.id,
+      assigneeId: w.guest.id,
+    });
+    const membersFor = async (user: TestUser) =>
+      (await getTaskDetail(asActor(user), w.project.id, task.number)).members;
+    expect(await membersFor(w.viewer)).toEqual([]);
+    expect((await membersFor(w.guest)).map((m) => m.name)).toContain(
+      "Vera Leitora",
+    );
+    const forEditor = await membersFor(w.editor);
+    expect(forEditor.length).toBeGreaterThan(0);
+    expect(Object.keys(forEditor[0]).sort()).toEqual(["id", "name"]);
+    const viewerDetail = await getTaskDetail(
+      asActor(w.viewer),
+      w.project.id,
+      task.number,
+    );
+    expect(viewerDetail.assignee).toMatchObject({
+      name: "Caio Convidado",
+      hasAccess: true,
+    });
   });
 });
 

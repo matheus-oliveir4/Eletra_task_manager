@@ -111,7 +111,7 @@ function listResult(extra: Partial<TaskListResult> = {}): TaskListResult {
     groups: [{ key: "l1", label: "Geral", rows: [row()] }],
     total: 1,
     truncated: false,
-    members: [{ id: "u2", name: "Ana", matricula: null }],
+    members: [{ id: "u2", name: "Ana" }],
     statuses: [todo],
     lists: [{ id: "l1", name: "Geral" }],
     canCreate: true,
@@ -159,7 +159,7 @@ function detail(extra: Partial<TaskDetail> = {}): TaskDetail {
     permission: { level: "EDIT", finance: false },
     statuses: [todo],
     lists: [{ id: "l1", name: "Geral" }],
-    members: [{ id: "u2", name: "Ana", matricula: "AB1" }],
+    members: [{ id: "u2", name: "Ana" }],
     can: {
       update: true,
       progress: true,
@@ -394,7 +394,7 @@ describe("/projetos/[id]/tarefas/nova", () => {
   const context = {
     project: { id: "p1", name: "Subestação Norte" },
     lists: [{ id: "l1", name: "Geral" }],
-    members: [{ id: "u2", name: "Ana", matricula: null }],
+    members: [{ id: "u2", name: "Ana" }],
     parent: null,
     blockedReason: null,
   };

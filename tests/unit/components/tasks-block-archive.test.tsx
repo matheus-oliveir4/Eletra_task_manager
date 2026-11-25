@@ -33,8 +33,8 @@ vi.mock("sonner", () => ({ toast }));
 
 const timeZone = "America/Sao_Paulo";
 const members = [
-  { id: "u2", name: "Ana", matricula: "AB1" },
-  { id: "u3", name: "Bruno", matricula: null },
+  { id: "u2", name: "Ana" },
+  { id: "u3", name: "Bruno" },
 ];
 const block = {
   reason: "Aguardando peça",

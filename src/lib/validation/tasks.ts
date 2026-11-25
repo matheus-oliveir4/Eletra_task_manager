@@ -202,6 +202,33 @@ export const reorderChecklistSchema = z
   .refine(isSameOrderSet, { path: ["order"], message: "Ordem inválida." });
 export type ReorderChecklistInput = z.infer<typeof reorderChecklistSchema>;
 
+export const blockSchema = z.object({
+  taskId: idSchema,
+  version: versionSchema,
+  reason: z
+    .string("Informe o motivo do bloqueio.")
+    .trim()
+    .min(1, "Informe o motivo do bloqueio.")
+    .max(500, "O motivo deve ter no máximo 500 caracteres."),
+  /** Quem resolve o bloqueio (D11); vazio vira null. */
+  ownerId: optionalId,
+});
+export type BlockInput = z.infer<typeof blockSchema>;
+
+export const unblockSchema = z.object({
+  taskId: idSchema,
+  version: versionSchema,
+  note: optionalText(500, "A observação deve ter no máximo 500 caracteres."),
+});
+export type UnblockInput = z.infer<typeof unblockSchema>;
+
+/** Arquivar e restaurar (D15). */
+export const archiveTaskSchema = z.object({
+  taskId: idSchema,
+  version: versionSchema,
+});
+export type ArchiveTaskInput = z.infer<typeof archiveTaskSchema>;
+
 export type TaskGroupBy = "list" | "status";
 
 export type TaskListFilters = {

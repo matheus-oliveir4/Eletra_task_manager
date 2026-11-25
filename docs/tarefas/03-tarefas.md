@@ -279,6 +279,15 @@ exemplo, 03a: tarefas, subtarefas, checklists e status; 03b: dependências, camp
   `tasks-block-archive.test.tsx`. Commits `861432a` a `f54b9a7`. Suíte: 1293 testes, verificação completa
   verde. Revisão própria do diff. Próximo passo: revisão do servidor da Etapa 7 (perguntar à pessoa) e
   Etapa 8 (E2E, conferência visual e revisão agrupada das telas das Etapas 4 a 7).
+- 2026-11-25: revisão única do servidor da Etapa 7 (aprovada pela pessoa): aprovada com ressalvas; duas
+  corridas que deixavam subtarefa ativa sob principal arquivada (criar e restaurar subtarefa durante o
+  arquivamento), reproduzidas em teste e corrigidas com `lockParent` (FOR SHARE) e `lockDescendants`
+  (ordenado por nível e id, FOR NO KEY UPDATE), que também evita deadlock entre dois arquivamentos da mesma
+  árvore; lacunas de teste cobertas. Re-revisão aprovada. Pendência 5 decidida pela pessoa ("expor o
+  mínimo"): `ProjectMember` sem matrícula; o detalhe e o formulário de criação só mandam a lista de pessoas
+  a quem pode usá-la; a lista de tarefas mantém id e nome para o filtro. Commits `2896b32` a `HEAD`. Suíte:
+  1299 testes. Próximo passo: Etapa 8 (E2E, conferência visual e revisão agrupada das telas das Etapas 4
+  a 7), numa sessão nova.
 
 ## Lições e pendências
 
@@ -332,9 +341,12 @@ exemplo, 03a: tarefas, subtarefas, checklists e status; 03b: dependências, camp
   mutações de tarefa); (2) as mutações de tarefa conferem o projeto arquivado fora da transação (Etapa 7,
   idem); (3) conflito de reordenação sai sem autor quando a ordem mudou por criação ou remoção;
   (4) `assignTask` grava só `leftCollaborators: true`, e a linha do tempo não mostra a saída do
-  colaborador; (5) a lista de pessoas com matrícula vai também para quem só vê (decisão da pessoa,
-  perguntada em 2026-11-25); (6) `projectTaskSummary` carrega as tarefas para contar (`groupBy` quando houver
+  colaborador; (5) a lista de pessoas com matrícula vai também para quem só vê (decidida: expor o
+  mínimo, ver Estado de 2026-11-25); (6) `projectTaskSummary` carrega as tarefas para contar (`groupBy` quando houver
   volume); (7) `task-access.ts` importa mensagens de `tasks/shared` (mover para `server/errors`); (8) o
   teste de corrida lista × tarefa não garante o cruzamento das transações.
 - Decisão da Etapa 7 (pelo agente, reversível): restaurar a tarefa principal cuja lista está arquivada é
   recusado ("Restaure a lista antes"), para manter D9 (nenhuma tarefa ativa em lista arquivada).
+- Lição (revisão da Etapa 7): quem insere ou restaura sob uma linha-mãe trava a mãe com `FOR SHARE`; a
+  cascata trava os descendentes num comando próprio, ordenado, antes do UPDATE (em READ COMMITTED, o
+  UPDATE seguinte usa instantâneo novo e enxerga o que foi gravado enquanto a trava esperava).

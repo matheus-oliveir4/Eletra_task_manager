@@ -1,0 +1,215 @@
+import { z } from "zod";
+import { PROJECT_PRIORITIES, type ProjectPriority } from "@/lib/projects";
+import { TASK_TYPES, hoursToMinutes } from "@/lib/tasks";
+import { idSchema, versionSchema } from "@/lib/validation/common";
+
+export const ESTIMATE_MESSAGE = "Use horas com até duas casas, como 1,5.";
+
+/** Texto longo opcional; vazio ou só espaços vira null. */
+const optionalText = (max: number, message: string) =>
+  z
+    .string()
+    .trim()
+    .max(max, message)
+    .optional()
+    .transform((value) => (value ? value : null));
+
+/** Data opcional AAAA-MM-DD (dia válido no calendário); vazia vira null. */
+const optionalDate = z
+  .union([
+    z.literal("").transform(() => null),
+    z.iso.date("Informe uma data válida."),
+  ])
+  .optional()
+  .transform((value) => value ?? null);
+
+const optionalId = z
+  .union([z.literal("").transform(() => null), idSchema])
+  .optional()
+  .transform((value) => value ?? null);
+
+/** Horas como texto ("1,5") em minutos, arredondadas ao minuto; vazio vira null. */
+const estimateSchema = z
+  .string()
+  .trim()
+  .optional()
+  .transform((value, ctx) => {
+    if (!value) return null;
+    const minutes = hoursToMinutes(value);
+    if (minutes === null) {
+      ctx.addIssue({ code: "custom", message: ESTIMATE_MESSAGE });
+      return z.NEVER;
+    }
+    return minutes;
+  });
+
+const titleSchema = z
+  .string("Informe o título.")
+  .trim()
+  .min(1, "Informe o título.")
+  .max(200, "O título deve ter no máximo 200 caracteres.");
+
+const taskFieldsObject = z.object({
+  title: titleSchema,
+  description: optionalText(
+    10_000,
+    "A descrição deve ter no máximo 10.000 caracteres.",
+  ),
+  type: z.enum(TASK_TYPES, "Escolha um tipo válido.").default("ACTIVITY"),
+  acceptanceCriteria: optionalText(
+    5_000,
+    "Os critérios de aceite devem ter no máximo 5.000 caracteres.",
+  ),
+  priority: z
+    .enum(PROJECT_PRIORITIES, "Escolha uma prioridade válida.")
+    .default("MEDIUM"),
+  startDate: optionalDate,
+  dueDate: optionalDate,
+  estimate: estimateSchema,
+});
+
+/** O vencimento não pode ser anterior ao início (datas ISO se comparam como texto). */
+function withDateOrder<
+  T extends z.ZodType<{ startDate: string | null; dueDate: string | null }>,
+>(schema: T) {
+  return schema.refine(
+    (data) =>
+      !data.startDate || !data.dueDate || data.dueDate >= data.startDate,
+    {
+      message: "O vencimento não pode ser anterior ao início.",
+      path: ["dueDate"],
+    },
+  );
+}
+
+export const taskFieldsSchema = withDateOrder(
+  taskFieldsObject.extend({ assigneeId: optionalId }),
+);
+
+const LIST_REQUIRED = "Escolha uma lista.";
+
+const PARENT_INVALID = "Tarefa principal inválida.";
+
+/** Número da tarefa principal, quando é subtarefa; vazio vira null. */
+const parentNumberSchema = z
+  .string(PARENT_INVALID)
+  .trim()
+  .optional()
+  .transform((value, ctx) => {
+    if (!value) return null;
+    const number = /^\d{1,9}$/.test(value) ? Number(value) : 0;
+    if (number > 0) return number;
+    ctx.addIssue({ code: "custom", message: PARENT_INVALID });
+    return z.NEVER;
+  });
+
+export const createTaskSchema = withDateOrder(
+  taskFieldsObject.extend({
+    assigneeId: optionalId,
+    projectId: idSchema,
+    listId: optionalId,
+    parentNumber: parentNumberSchema,
+  }),
+).refine((data) => data.parentNumber !== null || data.listId !== null, {
+  message: LIST_REQUIRED,
+  path: ["listId"],
+});
+export type CreateTaskInput = z.infer<typeof createTaskSchema>;
+
+export const quickCreateSchema = z.object({
+  projectId: idSchema,
+  listId: z.string(LIST_REQUIRED).min(1, LIST_REQUIRED).max(64, LIST_REQUIRED),
+  title: titleSchema,
+});
+export type QuickCreateInput = z.infer<typeof quickCreateSchema>;
+
+/** A lista só vale para a tarefa principal; na subtarefa o serviço ignora o campo (D5). */
+export const updateTaskSchema = withDateOrder(
+  taskFieldsObject.extend({
+    taskId: idSchema,
+    version: versionSchema,
+    listId: optionalId,
+  }),
+);
+export type UpdateTaskInput = z.infer<typeof updateTaskSchema>;
+
+export const assignSchema = z.object({
+  taskId: idSchema,
+  version: versionSchema,
+  assigneeId: optionalId,
+});
+export type AssignInput = z.infer<typeof assignSchema>;
+
+/** Sem `version`: adicionar e remover são idempotentes (repetido → DUPLICATE; ausente → NOT_FOUND). */
+export const collaboratorSchema = z.object({
+  taskId: idSchema,
+  userId: z
+    .string("Escolha uma pessoa.")
+    .min(1, "Escolha uma pessoa.")
+    .max(64, "Escolha uma pessoa."),
+});
+export type CollaboratorInput = z.infer<typeof collaboratorSchema>;
+
+export const statusChangeSchema = z.object({
+  taskId: idSchema,
+  version: versionSchema,
+  statusId: z
+    .string("Escolha um status.")
+    .min(1, "Escolha um status.")
+    .max(64, "Escolha um status."),
+});
+export type StatusChangeInput = z.infer<typeof statusChangeSchema>;
+
+export type TaskGroupBy = "list" | "status";
+
+export type TaskListFilters = {
+  q?: string;
+  listId?: string;
+  /** "me" = o próprio ator; "none" = sem responsável; senão, id da pessoa. */
+  assignee?: string;
+  statusId?: string;
+  priority?: ProjectPriority;
+  dueFrom?: string;
+  dueTo?: string;
+  blocked: boolean;
+  overdue: boolean;
+  archived: boolean;
+  groupBy: TaskGroupBy;
+};
+
+const searchParam = z.string().trim().max(100);
+const dateParam = z.iso.date();
+const priorityParam = z.enum(PROJECT_PRIORITIES);
+
+function assigneeParam(value: unknown): string | undefined {
+  if (value === "eu") return "me";
+  if (value === "nenhum") return "none";
+  const id = idSchema.safeParse(value);
+  return id.success ? id.data : undefined;
+}
+
+/** Search params podem conter arrays ou valores externos inválidos. Cada filtro falha isoladamente. */
+export function parseTaskListFilters(
+  input: Record<string, unknown>,
+): TaskListFilters {
+  const q = searchParam.safeParse(input.q);
+  const listId = idSchema.safeParse(input.lista);
+  const statusId = idSchema.safeParse(input.status);
+  const priority = priorityParam.safeParse(input.prioridade);
+  const dueFrom = dateParam.safeParse(input.de);
+  const dueTo = dateParam.safeParse(input.ate);
+  const assignee = assigneeParam(input.resp);
+  return {
+    ...(q.success && q.data ? { q: q.data } : {}),
+    ...(listId.success ? { listId: listId.data } : {}),
+    ...(assignee ? { assignee } : {}),
+    ...(statusId.success ? { statusId: statusId.data } : {}),
+    ...(priority.success ? { priority: priority.data } : {}),
+    ...(dueFrom.success ? { dueFrom: dueFrom.data } : {}),
+    ...(dueTo.success ? { dueTo: dueTo.data } : {}),
+    blocked: input.bloqueadas === "1",
+    overdue: input.atrasadas === "1",
+    archived: input.arquivadas === "1",
+    groupBy: input.agrupar === "status" ? "status" : "list",
+  };
+}

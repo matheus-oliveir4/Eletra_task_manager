@@ -173,7 +173,10 @@ export const checklistItemSchema = z.object({
 });
 export type ChecklistItemInput = z.infer<typeof checklistItemSchema>;
 
-const itemVersionObject = z.object({ itemId: idSchema, version: versionSchema });
+const itemVersionObject = z.object({
+  itemId: idSchema,
+  version: versionSchema,
+});
 
 export const updateChecklistItemSchema = itemVersionObject.extend({
   text: checklistTextSchema,

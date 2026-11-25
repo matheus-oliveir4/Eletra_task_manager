@@ -2,6 +2,7 @@ import { z } from "zod";
 import { PROJECT_PRIORITIES, type ProjectPriority } from "@/lib/projects";
 import { TASK_TYPES, hoursToMinutes } from "@/lib/tasks";
 import { idSchema, versionSchema } from "@/lib/validation/common";
+import { idListSchema, isSameOrderSet } from "@/lib/validation/workflow";
 
 export const ESTIMATE_MESSAGE = "Use horas com até duas casas, como 1,5.";
 
@@ -159,6 +160,44 @@ export const statusChangeSchema = z.object({
     .max(64, "Escolha um status."),
 });
 export type StatusChangeInput = z.infer<typeof statusChangeSchema>;
+
+const checklistTextSchema = z
+  .string("Informe o texto do item.")
+  .trim()
+  .min(1, "Informe o texto do item.")
+  .max(500, "O item deve ter no máximo 500 caracteres.");
+
+export const checklistItemSchema = z.object({
+  taskId: idSchema,
+  text: checklistTextSchema,
+});
+export type ChecklistItemInput = z.infer<typeof checklistItemSchema>;
+
+const itemVersionObject = z.object({ itemId: idSchema, version: versionSchema });
+
+export const updateChecklistItemSchema = itemVersionObject.extend({
+  text: checklistTextSchema,
+});
+export type UpdateChecklistItemInput = z.infer<
+  typeof updateChecklistItemSchema
+>;
+
+/** O formulário envia o estado novo do item ("true" marca, "false" desmarca). */
+export const toggleChecklistItemSchema = itemVersionObject.extend({
+  done: z.enum(["true", "false"]).transform((value) => value === "true"),
+});
+export type ToggleChecklistItemInput = z.infer<
+  typeof toggleChecklistItemSchema
+>;
+
+export const removeChecklistItemSchema = itemVersionObject;
+export const convertItemSchema = itemVersionObject;
+export type ChecklistItemVersionInput = z.infer<typeof itemVersionObject>;
+
+export const reorderChecklistSchema = z
+  .object({ taskId: idSchema, expected: idListSchema, order: idListSchema })
+  .refine(isSameOrderSet, { path: ["order"], message: "Ordem inválida." });
+export type ReorderChecklistInput = z.infer<typeof reorderChecklistSchema>;
 
 export type TaskGroupBy = "list" | "status";
 

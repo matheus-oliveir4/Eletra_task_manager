@@ -44,7 +44,7 @@ export const removeStatusSchema = z
 export type RemoveStatusInput = z.infer<typeof removeStatusSchema>;
 
 /** "a, b,c" → ["a", "b", "c"]; de 1 a 100 ids. */
-const idListSchema = z
+export const idListSchema = z
   .string()
   .transform((value) =>
     value
@@ -55,20 +55,25 @@ const idListSchema = z
   .pipe(z.array(idSchema).min(1).max(100));
 
 /** D10: a ordem nova tem exatamente os mesmos ids da ordem esperada, sem repetição. */
+export function isSameOrderSet({
+  expected,
+  order,
+}: {
+  expected: string[];
+  order: string[];
+}): boolean {
+  const set = new Set(order);
+  return (
+    set.size === order.length &&
+    new Set(expected).size === expected.length &&
+    expected.length === order.length &&
+    expected.every((id) => set.has(id))
+  );
+}
+
 export const reorderSchema = z
   .object({ projectId: idSchema, expected: idListSchema, order: idListSchema })
-  .refine(
-    ({ expected, order }) => {
-      const set = new Set(order);
-      return (
-        set.size === order.length &&
-        new Set(expected).size === expected.length &&
-        expected.length === order.length &&
-        expected.every((id) => set.has(id))
-      );
-    },
-    { path: ["order"], message: "Ordem inválida." },
-  );
+  .refine(isSameOrderSet, { path: ["order"], message: "Ordem inválida." });
 export type ReorderInput = z.infer<typeof reorderSchema>;
 
 export const createListSchema = z.object({

@@ -227,8 +227,18 @@ exemplo, 03a: tarefas, subtarefas, checklists e status; 03b: dependências, camp
   criar projeto no Preview falha até a migration ser aplicada em `eletra_hml` (Etapa 9); não peça
   validação no Preview antes disso.
 - 2026-11-24: revisão única das Etapas 2 e 3 (aprovada pela pessoa): código de produção aprovado; lacunas
-  de teste corrigidas em `c225271` e `422aefb`; re-revisão aprovada. Suíte: 1068 testes. Próximo passo:
-  Etapa 4 (status e listas).
+  de teste corrigidas em `c225271` e `422aefb`; re-revisão aprovada. Suíte: 1068 testes.
+- 2026-11-24: Etapa 4 da 03a concluída. Validação em `src/lib/validation/workflow.ts`; serviços em
+  `src/server/tasks/workflow.ts` (`listWorkflow` com contagens, `createStatus`, `updateStatus`,
+  `removeStatus` com destino, `reorderStatuses`, `createList`, `updateList`, `archiveList`, `restoreList`,
+  `reorderLists`) e actions em `workflow-actions.ts`; mensagens comuns em `src/server/tasks/shared.ts`;
+  telas `StatusSettings`, `ListSettings`, `ReorderButtons` e `StatusBadge` (`src/components/tasks/`) nas
+  configurações; `useSafeAction` e `ConflictAlert` novos em `src/components/forms/` (a `FolderList` ainda
+  tem a cópia antiga do hook; não foi mexida, fora do escopo). `getProjectOverview` ganhou
+  `canConfigureTasks`. Commits `e720567` a `ee7a388`. Suíte: 1104 testes, verificação completa verde.
+  Sem revisão própria por subagente (o plano agrupa a revisão do servidor das Etapas 4 a 6); revisão
+  própria do diff, sem pendências. Conferência visual fica para a Etapa 8. Próximo passo: Etapa 5
+  (tarefas: criar, editar, atribuir, lista, detalhe e linha do tempo).
 
 ## Lições e pendências
 
@@ -244,5 +254,10 @@ exemplo, 03a: tarefas, subtarefas, checklists e status; 03b: dependências, camp
   `notFound()`); `getTaskAccess` não valida o número.
 - Pendência (Etapa 5): a estimativa é guardada em minutos; "1,01" h vira 61 min e volta como "1,02". Decidir
   na validação: aceitar com arredondamento ao minuto (e mostrar o valor gravado) ou só múltiplos de 0,05 h.
+- Desvios do plano na Etapa 4: (1) o campo de criar status chama "Novo status" (não "Nome"), para não
+  repetir o rótulo do formulário de dados do projeto na mesma página; (2) `listWorkflow` devolve
+  `taskCount` (todas as tarefas do status) e `activeTaskCount` (principais ativas da lista), para os
+  diálogos explicarem a remoção e o arquivamento; (3) arquivar e restaurar lista não pedem confirmação
+  (reversível; a recusa do servidor vira aviso).
 - Pendência conhecida (igual à varredura de projetos): SQL bruto sem aspas ou com esquema (`FROM task`,
   `"public"."task"`) e `db.task?.findMany` não são detectados pela varredura.

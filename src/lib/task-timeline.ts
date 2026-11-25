@@ -120,6 +120,10 @@ export function describeTaskChange(
 ): string[] {
   switch (action) {
     case "task.create":
+      if (typeof after?.fromChecklistOf === "number")
+        return [
+          `Subtarefa criada a partir da checklist de ${formatTaskNumber(after.fromChecklistOf)}`,
+        ];
       return [after?.parentId ? "Subtarefa criada" : "Tarefa criada"];
     case "task.update":
       return describeUpdate(before, after);
@@ -137,6 +141,20 @@ export function describeTaskChange(
       return [
         arrow("Status", text(before?.statusName), text(after?.statusName)),
       ];
+    case "task.checklist.add":
+      return [`Item adicionado à checklist: ${text(after?.text)}`];
+    case "task.checklist.update":
+      return [
+        arrow("Item da checklist", text(before?.text), text(after?.text)),
+      ];
+    case "task.checklist.toggle":
+      return [
+        `${after?.done ? "Item concluído" : "Item reaberto"}: ${text(after?.text)}`,
+      ];
+    case "task.checklist.remove":
+      return [`Item removido da checklist: ${text(before?.text)}`];
+    case "task.checklist.reorder":
+      return ["Checklist reordenada"];
     case "task.checklist.convert":
       return typeof after?.subtaskNumber === "number"
         ? [

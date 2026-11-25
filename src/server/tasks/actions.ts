@@ -7,10 +7,16 @@ import type { FormState } from "@/lib/form-state";
 import { formatTaskNumber } from "@/lib/tasks";
 import {
   assignSchema,
+  checklistItemSchema,
   collaboratorSchema,
+  convertItemSchema,
   createTaskSchema,
   quickCreateSchema,
+  removeChecklistItemSchema,
+  reorderChecklistSchema,
   statusChangeSchema,
+  toggleChecklistItemSchema,
+  updateChecklistItemSchema,
   updateTaskSchema,
 } from "@/lib/validation/tasks";
 import {
@@ -20,6 +26,14 @@ import {
 } from "@/server/action-utils";
 import { requireUser } from "@/server/auth/session";
 import type { Actor } from "@/server/authz/policy";
+import {
+  addChecklistItem,
+  convertChecklistItem,
+  removeChecklistItem,
+  reorderChecklist,
+  toggleChecklistItem,
+  updateChecklistItem,
+} from "@/server/tasks/checklist";
 import {
   addCollaborator,
   assignTask,
@@ -150,5 +164,76 @@ export async function changeTaskStatusAction(
     statusChangeSchema,
     changeTaskStatus,
     () => "Status atualizado.",
+  );
+}
+
+export async function addChecklistItemAction(
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  return run(
+    formData,
+    checklistItemSchema,
+    addChecklistItem,
+    () => "Item adicionado.",
+  );
+}
+
+export async function updateChecklistItemAction(
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  return run(
+    formData,
+    updateChecklistItemSchema,
+    updateChecklistItem,
+    () => "Item salvo.",
+  );
+}
+
+export async function toggleChecklistItemAction(
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const done = formData.get("done") === "true";
+  return run(formData, toggleChecklistItemSchema, toggleChecklistItem, () =>
+    done ? "Item concluído." : "Item reaberto.",
+  );
+}
+
+export async function removeChecklistItemAction(
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  return run(
+    formData,
+    removeChecklistItemSchema,
+    removeChecklistItem,
+    () => "Item removido.",
+  );
+}
+
+export async function reorderChecklistAction(
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  return run(
+    formData,
+    reorderChecklistSchema,
+    reorderChecklist,
+    () => "Ordem salva.",
+  );
+}
+
+/** A mensagem e `data.number` trazem o número da subtarefa criada. */
+export async function convertChecklistItemAction(
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  return run(
+    formData,
+    convertItemSchema,
+    convertChecklistItem,
+    (ref) => `Item transformado na subtarefa ${formatTaskNumber(ref.number)}.`,
   );
 }

@@ -331,6 +331,13 @@ export type TaskPerson = Ref & {
   hasAccess: boolean;
 };
 
+export type ChecklistEntry = {
+  id: string;
+  text: string;
+  done: boolean;
+  version: number;
+};
+
 export type TaskDetail = {
   id: string;
   number: number;
@@ -358,6 +365,8 @@ export type TaskDetail = {
   trail: Array<{ number: number; title: string }>;
   subtasks: TaskRow[];
   progress: ProgressSummary;
+  /** Na ordem da checklist (posição e, no empate, id). */
+  checklist: ChecklistEntry[];
   project: { id: string; name: string; archived: boolean };
   permission: ProjectPermission;
   statuses: TaskStatusRef[];
@@ -368,6 +377,9 @@ export type TaskDetail = {
     update: boolean;
     progress: boolean;
     createSubtask: boolean;
+    /** Adicionar, editar, remover e reordenar itens; marcar é `progress`. */
+    checklist: boolean;
+    convertItem: boolean;
     archive: boolean;
     restore: boolean;
   };
@@ -407,6 +419,10 @@ export async function getTaskDetail(
           title: true,
           parent: { select: { number: true, title: true } },
         },
+      },
+      checklistItems: {
+        orderBy: [{ position: "asc" }, { id: "asc" }],
+        select: { id: true, text: true, done: true, version: true },
       },
     },
   });
@@ -521,6 +537,7 @@ export async function getTaskDetail(
     trail,
     subtasks: children,
     progress,
+    checklist: task.checklistItems,
     project: {
       id: project.id,
       name: project.name,
@@ -536,6 +553,9 @@ export async function getTaskDetail(
       createSubtask:
         task.depth < MAX_TASK_DEPTH &&
         can(actor, "task.create", { ...target, involved: false }),
+      checklist: can(actor, "task.checklist", target),
+      convertItem:
+        task.depth < MAX_TASK_DEPTH && can(actor, "task.convertItem", target),
       archive: can(actor, "task.archive", target),
       restore: can(actor, "task.restore", target),
     },

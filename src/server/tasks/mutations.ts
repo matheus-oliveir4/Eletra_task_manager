@@ -21,6 +21,7 @@ import {
   type TaskAccess,
 } from "@/server/authz/task-access";
 import { db } from "@/server/db";
+import type { Prisma } from "@/generated/prisma/client";
 import { DomainError } from "@/server/errors";
 import {
   NO_PROJECT_ACCESS_MESSAGE,
@@ -32,7 +33,8 @@ import {
 } from "@/server/tasks/shared";
 import { changedFields, taskSnapshot } from "@/server/tasks/snapshot";
 
-const LAST_LEVEL_MESSAGE = "Esta tarefa já está no último nível de subtarefas.";
+export const LAST_LEVEL_MESSAGE =
+  "Esta tarefa já está no último nível de subtarefas.";
 const PARENT_ARCHIVED_MESSAGE =
   "A tarefa principal está arquivada. Restaure-a para criar subtarefas.";
 const LIST_INVALID_MESSAGE = "Escolha uma lista ativa deste projeto.";
@@ -40,7 +42,7 @@ const LIST_INVALID_MESSAGE = "Escolha uma lista ativa deste projeto.";
 /** Projeto e número da tarefa alterada, para a action revalidar as páginas. */
 export type TaskRef = { projectId: string; number: number };
 
-const refOf = (task: TaskRef): TaskRef => ({
+export const refOf = (task: TaskRef): TaskRef => ({
   projectId: task.projectId,
   number: task.number,
 });
@@ -94,7 +96,19 @@ async function activeListOf(projectId: string, listId: string | null) {
   return list;
 }
 
-function fieldData(input: CreateTaskInput | UpdateTaskInput) {
+type TaskFields = Pick<
+  CreateTaskInput,
+  | "title"
+  | "description"
+  | "type"
+  | "acceptanceCriteria"
+  | "priority"
+  | "startDate"
+  | "dueDate"
+  | "estimate"
+>;
+
+function fieldData(input: TaskFields) {
   return {
     title: input.title,
     description: input.description,
@@ -164,49 +178,77 @@ export async function createTask(
           field: "listId",
         });
     }
-    const status = await tx.taskStatus.findFirst({
-      where: { projectId: project.id, category: "NOT_STARTED" },
-      orderBy: { position: "asc" },
+    return insertTask(tx, actor, {
+      project,
+      parent,
+      list,
+      fields: input,
+      assigneeId: input.assigneeId,
     });
-    if (!status)
-      throw invalidState(
-        "O projeto precisa de pelo menos um status não iniciado.",
-      );
-    const { taskSeq } = await tx.organization.update({
-      where: { id: project.organizationId },
-      data: { taskSeq: { increment: 1 } },
-      select: { taskSeq: true },
-    });
-    const task = await tx.task.create({
-      data: {
-        ...fieldData(input),
-        organizationId: project.organizationId,
-        projectId: project.id,
-        number: taskSeq,
-        parentId: parent?.id ?? null,
-        depth: parent ? parent.depth + 1 : 0,
-        listId: list?.id ?? null,
-        statusId: status.id,
-        assigneeId: input.assigneeId,
-        createdById: actor.id,
-      },
-    });
-    await recordAudit(tx, {
-      organizationId: actor.organizationId,
-      actorId: actor.id,
-      action: "task.create",
-      entityType: "task",
-      entityId: task.id,
-      after: {
-        projectId: project.id,
-        ...taskSnapshot(task, {
-          statusName: status.name,
-          listName: list?.name ?? null,
-        }),
-      },
-    });
-    return { id: task.id, number: task.number };
   });
+}
+
+/**
+ * Grava a tarefa dentro da transação de quem chama, já autorizada: número de `organization.taskSeq`
+ * (D2), primeiro status não iniciado (D6) e auditoria `task.create`. `origin` entra no `after` da
+ * auditoria (ex.: a conversão de item de checklist, D14).
+ */
+export async function insertTask(
+  tx: Prisma.TransactionClient,
+  actor: Actor,
+  options: {
+    project: { id: string; organizationId: string };
+    parent: { id: string; depth: number } | null;
+    list: { id: string; name: string } | null;
+    fields: TaskFields;
+    assigneeId: string | null;
+    origin?: Record<string, unknown>;
+  },
+): Promise<{ id: string; number: number }> {
+  const { project, parent, list } = options;
+  const status = await tx.taskStatus.findFirst({
+    where: { projectId: project.id, category: "NOT_STARTED" },
+    orderBy: { position: "asc" },
+  });
+  if (!status)
+    throw invalidState(
+      "O projeto precisa de pelo menos um status não iniciado.",
+    );
+  const { taskSeq } = await tx.organization.update({
+    where: { id: project.organizationId },
+    data: { taskSeq: { increment: 1 } },
+    select: { taskSeq: true },
+  });
+  const task = await tx.task.create({
+    data: {
+      ...fieldData(options.fields),
+      organizationId: project.organizationId,
+      projectId: project.id,
+      number: taskSeq,
+      parentId: parent?.id ?? null,
+      depth: parent ? parent.depth + 1 : 0,
+      listId: list?.id ?? null,
+      statusId: status.id,
+      assigneeId: options.assigneeId,
+      createdById: actor.id,
+    },
+  });
+  await recordAudit(tx, {
+    organizationId: actor.organizationId,
+    actorId: actor.id,
+    action: "task.create",
+    entityType: "task",
+    entityId: task.id,
+    after: {
+      projectId: project.id,
+      ...taskSnapshot(task, {
+        statusName: status.name,
+        listName: list?.name ?? null,
+      }),
+      ...options.origin,
+    },
+  });
+  return { id: task.id, number: task.number };
 }
 
 /** Criação rápida na lista: só título e lista; o resto fica no padrão. */
@@ -231,10 +273,11 @@ export function quickCreateTask(
 }
 
 /** Tarefa editável pelo ator para a ação, já com a versão conferida (R5 de projetos, AC-20). */
-async function writableTask(
+export async function writableTask(
   actor: Actor,
   taskId: string,
-  action: "task.update" | "task.progress",
+  action:
+    "task.update" | "task.progress" | "task.checklist" | "task.convertItem",
   version?: number,
 ) {
   const access = await getTaskAccessById(actor, taskId);

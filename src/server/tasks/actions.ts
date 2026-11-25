@@ -1,0 +1,154 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import type { z } from "zod";
+import type { FormState } from "@/lib/form-state";
+import { formatTaskNumber } from "@/lib/tasks";
+import {
+  assignSchema,
+  collaboratorSchema,
+  createTaskSchema,
+  quickCreateSchema,
+  statusChangeSchema,
+  updateTaskSchema,
+} from "@/lib/validation/tasks";
+import {
+  formValues,
+  toErrorState,
+  validationError,
+} from "@/server/action-utils";
+import { requireUser } from "@/server/auth/session";
+import type { Actor } from "@/server/authz/policy";
+import {
+  addCollaborator,
+  assignTask,
+  changeTaskStatus,
+  createTask,
+  quickCreateTask,
+  removeCollaborator,
+  updateTask,
+  type TaskRef,
+} from "@/server/tasks/mutations";
+
+/**
+ * D19: a visão geral, a lista e os detalhes do projeto (inclusive o da principal, que mostra o
+ * consolidado) ficam abaixo de /projetos/[id]; revalidar o layout cobre todos.
+ */
+function revalidateTasks(projectId: string) {
+  revalidatePath(`/projetos/${projectId}`, "layout");
+}
+
+/** Sessão → Zod → serviço → revalidação → FormState. */
+async function run<S extends z.ZodType>(
+  formData: FormData,
+  schema: S,
+  service: (actor: Actor, input: z.output<S>) => Promise<TaskRef>,
+  message: (ref: TaskRef) => string,
+): Promise<FormState<{ number: number }>> {
+  const actor = await requireUser();
+  const values = formValues(formData);
+  const parsed = schema.safeParse(values);
+  if (!parsed.success) return validationError(parsed.error, values);
+  try {
+    const ref = await service(actor, parsed.data);
+    revalidateTasks(ref.projectId);
+    return {
+      status: "success",
+      message: message(ref),
+      data: { number: ref.number },
+    };
+  } catch (error) {
+    return toErrorState(error, values);
+  }
+}
+
+/** Formulário completo; em caso de sucesso abre o detalhe da tarefa criada. */
+export async function createTaskAction(
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const actor = await requireUser();
+  const values = formValues(formData);
+  const parsed = createTaskSchema.safeParse(values);
+  if (!parsed.success) return validationError(parsed.error, values);
+  let created: { number: number };
+  try {
+    created = await createTask(actor, parsed.data);
+    revalidateTasks(parsed.data.projectId);
+  } catch (error) {
+    return toErrorState(error, values);
+  }
+  // Fora do try: o redirect lança NEXT_REDIRECT.
+  redirect(`/projetos/${parsed.data.projectId}/tarefas/${created.number}`);
+}
+
+export async function quickCreateTaskAction(
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  return run(
+    formData,
+    quickCreateSchema,
+    async (actor, input) => ({
+      projectId: input.projectId,
+      number: (await quickCreateTask(actor, input)).number,
+    }),
+    (ref) => `Tarefa ${formatTaskNumber(ref.number)} criada.`,
+  );
+}
+
+export async function updateTaskAction(
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  return run(formData, updateTaskSchema, updateTask, () => "Tarefa salva.");
+}
+
+export async function assignTaskAction(
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  return run(
+    formData,
+    assignSchema,
+    assignTask,
+    () => "Responsável atualizado.",
+  );
+}
+
+export async function addCollaboratorAction(
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  return run(
+    formData,
+    collaboratorSchema,
+    addCollaborator,
+    () => "Colaborador adicionado.",
+  );
+}
+
+export async function removeCollaboratorAction(
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  return run(
+    formData,
+    collaboratorSchema,
+    removeCollaborator,
+    () => "Colaborador removido.",
+  );
+}
+
+export async function changeTaskStatusAction(
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  return run(
+    formData,
+    statusChangeSchema,
+    changeTaskStatus,
+    () => "Status atualizado.",
+  );
+}

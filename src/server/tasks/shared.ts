@@ -13,3 +13,9 @@ export const invalidState = (message: string) =>
 export const isUniqueViolation = (error: unknown) =>
   error instanceof Prisma.PrismaClientKnownRequestError &&
   error.code === "P2002";
+
+export const TASK_ARCHIVED_MESSAGE =
+  "Esta tarefa está arquivada. Restaure-a para editar.";
+
+export const NO_PROJECT_ACCESS_MESSAGE =
+  "Esta pessoa não tem acesso ao projeto.";

@@ -1,0 +1,161 @@
+import { formatDateOnly } from "@/lib/dates";
+import { PROJECT_PRIORITY_LABELS, type ProjectPriority } from "@/lib/projects";
+import {
+  TASK_TYPE_LABELS,
+  formatTaskNumber,
+  minutesToHours,
+  type TaskType,
+} from "@/lib/tasks";
+
+type Snapshot = Record<string, unknown> | null | undefined;
+
+/** Nome das pessoas citadas na auditoria, resolvido de uma vez pela linha do tempo. */
+export type PeopleNames = Record<string, string>;
+
+const EMPTY = "—";
+
+const text = (value: unknown) =>
+  typeof value === "string" && value ? value : EMPTY;
+
+const person = (id: unknown, people: PeopleNames) =>
+  typeof id === "string" ? (people[id] ?? "Pessoa removida") : "ninguém";
+
+const ids = (value: unknown): string[] =>
+  Array.isArray(value)
+    ? value.filter((id): id is string => typeof id === "string")
+    : [];
+
+const arrow = (label: string, from: string, to: string) =>
+  `${label}: ${from} → ${to}`;
+
+/** Campos de `task.update`, na ordem da tela. Descrição e critérios aparecem como "alterado" (D16). */
+const FIELDS: Array<{
+  key: string;
+  label: string;
+  format?: (value: unknown) => string;
+  changedOnly?: string;
+}> = [
+  { key: "title", label: "Título" },
+  { key: "description", label: "", changedOnly: "Descrição alterada" },
+  {
+    key: "type",
+    label: "Tipo",
+    format: (value) => TASK_TYPE_LABELS[value as TaskType] ?? text(value),
+  },
+  {
+    key: "priority",
+    label: "Prioridade",
+    format: (value) =>
+      PROJECT_PRIORITY_LABELS[value as ProjectPriority] ?? text(value),
+  },
+  { key: "listName", label: "Lista" },
+  {
+    key: "startDate",
+    label: "Início",
+    format: (value) =>
+      typeof value === "string" ? formatDateOnly(value) : EMPTY,
+  },
+  {
+    key: "dueDate",
+    label: "Vencimento",
+    format: (value) =>
+      typeof value === "string" ? formatDateOnly(value) : EMPTY,
+  },
+  {
+    key: "estimateMinutes",
+    label: "Estimativa",
+    format: (value) =>
+      typeof value === "number" ? `${minutesToHours(value)} h` : EMPTY,
+  },
+  {
+    key: "acceptanceCriteria",
+    label: "",
+    changedOnly: "Critérios de aceite alterados",
+  },
+];
+
+function describeUpdate(before: Snapshot, after: Snapshot): string[] {
+  const lines: string[] = [];
+  for (const field of FIELDS) {
+    if (!after || !(field.key in after)) continue;
+    if (field.changedOnly) {
+      lines.push(field.changedOnly);
+      continue;
+    }
+    const format = field.format ?? text;
+    lines.push(
+      arrow(field.label, format(before?.[field.key]), format(after[field.key])),
+    );
+  }
+  return lines.length > 0 ? lines : ["Tarefa alterada"];
+}
+
+function describeCollaborators(
+  before: Snapshot,
+  after: Snapshot,
+  people: PeopleNames,
+): string[] {
+  const was = ids(before?.collaboratorIds);
+  const now = ids(after?.collaboratorIds);
+  const lines = [
+    ...now
+      .filter((id) => !was.includes(id))
+      .map((id) => `Colaborador adicionado: ${person(id, people)}`),
+    ...was
+      .filter((id) => !now.includes(id))
+      .map((id) => `Colaborador removido: ${person(id, people)}`),
+  ];
+  return lines.length > 0 ? lines : ["Colaboradores alterados"];
+}
+
+/**
+ * Frases da linha do tempo para uma entrada de auditoria da tarefa (D16). Ações desconhecidas viram
+ * "Tarefa alterada", para a linha do tempo nunca quebrar com uma ação nova.
+ */
+export function describeTaskChange(
+  action: string,
+  before: Snapshot,
+  after: Snapshot,
+  people: PeopleNames = {},
+): string[] {
+  switch (action) {
+    case "task.create":
+      return [after?.parentId ? "Subtarefa criada" : "Tarefa criada"];
+    case "task.update":
+      return describeUpdate(before, after);
+    case "task.assign":
+      return [
+        arrow(
+          "Responsável",
+          person(before?.assigneeId ?? null, people),
+          person(after?.assigneeId ?? null, people),
+        ),
+      ];
+    case "task.collaborators":
+      return describeCollaborators(before, after, people);
+    case "task.status":
+      return [
+        arrow("Status", text(before?.statusName), text(after?.statusName)),
+      ];
+    case "task.checklist.convert":
+      return typeof after?.subtaskNumber === "number"
+        ? [
+            `Item da checklist convertido em ${formatTaskNumber(after.subtaskNumber)}`,
+          ]
+        : ["Item da checklist convertido em subtarefa"];
+    default:
+      return ["Tarefa alterada"];
+  }
+}
+
+/** Ids de pessoas citados numa entrada, para resolver os nomes numa só consulta. */
+export function peopleIn(before: Snapshot, after: Snapshot): string[] {
+  const found = new Set<string>();
+  for (const snapshot of [before, after]) {
+    if (!snapshot) continue;
+    for (const key of ["assigneeId", "blockedOwnerId"])
+      if (typeof snapshot[key] === "string") found.add(snapshot[key]);
+    for (const id of ids(snapshot.collaboratorIds)) found.add(id);
+  }
+  return [...found];
+}

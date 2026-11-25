@@ -262,6 +262,11 @@ exemplo, 03a: tarefas, subtarefas, checklists e status; 03b: dependências, camp
   serviço (`checklist-actions.test.ts`); AC-03 já estava em `tasks-actions.test.ts`. Commits `2247535` a
   `6af5fe1`. Suíte: 1255 testes, verificação completa verde. Revisão própria do diff. Próximo passo:
   revisão única do servidor das Etapas 4 a 6 (`src/server src/lib`), se a pessoa aprovar; depois Etapa 7.
+- 2026-11-25: revisão única do servidor das Etapas 4 a 6 (um subagente revisor, aprovada pela pessoa):
+  sem falha de autorização nem vazamento; quatro problemas importantes de concorrência e limites corrigidos
+  em `96073b4` (test) e `8baf2bf` (fix): travas `lockProjectRow` (`project-access.ts`), `lockTask`
+  (`task-access.ts`) e `lockActiveList` (`mutations.ts`), checagem de D9 depois da escrita, limite de 100
+  status, listas e itens. Re-revisão aprovada. Suíte: 1266 testes. Próximo passo: Etapa 7.
 
 ## Lições e pendências
 
@@ -302,6 +307,20 @@ exemplo, 03a: tarefas, subtarefas, checklists e status; 03b: dependências, camp
   checklist não muda a `version` dos itens e trava a linha da tarefa (`FOR UPDATE`) para duas
   reordenações simultâneas não passarem ambas; (4) remover item pede confirmação; marcar, transformar e
   reordenar não pedem.
-- Pendência: a reordenação de status e listas (`workflow.ts`) não trava a linha do projeto como a
-  checklist; duas reordenações simultâneas podem passar ambas pela conferência. Corrigir na revisão das
-  Etapas 4 a 6 ou registrar.
+- Lição (revisão das Etapas 4 a 6): sob READ COMMITTED, conferir uma regra de conjunto ("resta um status não
+  iniciado", "resta uma lista ativa", "a ordem é a esperada") dentro da transação não basta; é preciso
+  travar a linha-mãe (`lockProjectRow`, `lockTask`) antes de ler. Ordem das travas: projeto → lista ou
+  tarefa → organização. `FOR NO KEY UPDATE`/`FOR SHARE`, nunca `FOR UPDATE` (bloquearia as chaves
+  estrangeiras). Regra que depende de linhas de outra tabela (tarefas ativas na lista) é conferida depois da
+  escrita, e quem insere trava a linha-mãe com `FOR SHARE`.
+- Lição: SQL bruto em `project` só em `project-access.ts`, e em tabelas de tarefa só nos arquivos da
+  varredura de tarefas; as travas ficam nesses arquivos.
+- Pendências da revisão das Etapas 4 a 6: (1) `changeTaskStatus` e `insertTask` leem o status fora da trava
+  do projeto; uma remoção de status simultânea gera P2003 e mensagem genérica (Etapa 7: `lockTask` nas
+  mutações de tarefa); (2) as mutações de tarefa conferem o projeto arquivado fora da transação (Etapa 7,
+  idem); (3) conflito de reordenação sai sem autor quando a ordem mudou por criação ou remoção;
+  (4) `assignTask` grava só `leftCollaborators: true`, e a linha do tempo não mostra a saída do
+  colaborador; (5) a lista de pessoas com matrícula vai também para quem só vê (decisão da pessoa,
+  perguntada em 2026-11-25); (6) `projectTaskSummary` carrega as tarefas para contar (`groupBy` quando houver
+  volume); (7) `task-access.ts` importa mensagens de `tasks/shared` (mover para `server/errors`); (8) o
+  teste de corrida lista × tarefa não garante o cruzamento das transações.

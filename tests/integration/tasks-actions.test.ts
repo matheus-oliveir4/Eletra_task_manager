@@ -1397,9 +1397,8 @@ describe("getTaskFormContext", () => {
     });
     expect(context.members.map((m) => m.name)).toContain("Caio Convidado");
     expect(
-      (await getTaskFormContext(asActor(w.viewer), w.project.id, null))
-        .blockedReason,
-    ).toBe("forbidden");
+      await getTaskFormContext(asActor(w.viewer), w.project.id, null),
+    ).toMatchObject({ blockedReason: "forbidden", members: [] });
     expect(
       (await getTaskFormContext(asActor(w.manager), w.archived.id, null))
         .blockedReason,
@@ -1438,7 +1437,10 @@ describe("getTaskFormContext", () => {
       parent: { number: root.number, title: "Principal" },
       blockedReason: null,
     });
-    expect((await context(grandchild.number)).blockedReason).toBe("lastLevel");
+    expect(await context(grandchild.number)).toMatchObject({
+      blockedReason: "lastLevel",
+      members: [],
+    });
     expect((await context(archived.number)).blockedReason).toBe("archived");
     expect(
       (await getTaskFormContext(asActor(w.guest), w.project.id, root.number))

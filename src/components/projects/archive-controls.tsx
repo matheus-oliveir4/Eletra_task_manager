@@ -25,7 +25,7 @@ import {
 type Props = { projectId: string; version: number };
 
 /** Botão com confirmação que executa a action e avisa o resultado; conflito recarrega a tela. */
-function ConfirmAction({
+export function ConfirmAction({
   trigger,
   title,
   description,

@@ -4,7 +4,12 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { ProjectPriorityBadge } from "@/components/projects/project-badges";
+import {
+  ArchiveTaskButton,
+  RestoreTaskButton,
+} from "@/components/tasks/archive-task-controls";
 import { BackLink } from "@/components/tasks/back-link";
+import { BlockButton, BlockNotice } from "@/components/tasks/block-panel";
 import { Checklist } from "@/components/tasks/checklist";
 import { StatusBadge } from "@/components/tasks/status-badge";
 import { SubtaskSection } from "@/components/tasks/subtask-section";
@@ -148,11 +153,26 @@ export default async function TaskPage({ params }: Params) {
         <Alert>
           <Archive aria-hidden />
           <AlertTitle>Tarefa arquivada — somente leitura</AlertTitle>
-          <AlertDescription>
-            Arquivada por {task.archived.by ?? "pessoa removida"} em{" "}
-            {formatDateTime(task.archived.at, timeZone)}.
+          <AlertDescription className="grid gap-3">
+            <span>
+              Arquivada por {task.archived.by ?? "pessoa removida"} em{" "}
+              {formatDateTime(task.archived.at, timeZone)}.
+            </span>
+            {task.can.restore ? (
+              <RestoreTaskButton taskId={task.id} version={task.version} />
+            ) : null}
           </AlertDescription>
         </Alert>
+      ) : null}
+
+      {task.block ? (
+        <BlockNotice
+          taskId={task.id}
+          version={task.version}
+          block={task.block}
+          canUnblock={task.can.progress}
+          timeZone={timeZone}
+        />
       ) : null}
 
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
@@ -291,6 +311,21 @@ export default async function TaskPage({ params }: Params) {
             canEdit={task.can.update}
             timeZone={timeZone}
           />
+          {task.can.progress && !task.block ? (
+            <BlockButton
+              taskId={task.id}
+              version={task.version}
+              members={task.members}
+              timeZone={timeZone}
+            />
+          ) : null}
+          {task.can.archive ? (
+            <ArchiveTaskButton
+              taskId={task.id}
+              version={task.version}
+              subtasks={task.progress.total}
+            />
+          ) : null}
         </aside>
       </div>
     </div>

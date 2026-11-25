@@ -653,29 +653,31 @@ export async function getTaskFormContext(
   if (parentNumber === null) {
     const { project, permission } = await getProjectAccess(actor, projectId);
     const archived = Boolean(project.archivedAt);
+    const blockedReason = archived
+      ? "archived"
+      : can(actor, "task.create", {
+            permission,
+            archived,
+            taskArchived: false,
+            involved: false,
+          })
+        ? null
+        : "forbidden";
+    // Sem formulário (blockedReason), sem lista de pessoas: expor o mínimo.
     const [lists, members] = await Promise.all([
       db.taskList.findMany({
         where: { projectId: project.id, archivedAt: null },
         orderBy: [{ position: "asc" }, { id: "asc" }],
         select: { id: true, name: true },
       }),
-      membersOf(project),
+      blockedReason ? [] : membersOf(project),
     ]);
     return {
       project: { id: project.id, name: project.name },
       lists,
       members,
       parent: null,
-      blockedReason: archived
-        ? "archived"
-        : can(actor, "task.create", {
-              permission,
-              archived,
-              taskArchived: false,
-              involved: false,
-            })
-          ? null
-          : "forbidden",
+      blockedReason,
     };
   }
   const access = await getTaskAccess(actor, projectId, parentNumber);
@@ -691,7 +693,7 @@ export async function getTaskFormContext(
   return {
     project: { id: project.id, name: project.name },
     lists: [],
-    members: await membersOf(project),
+    members: blockedReason ? [] : await membersOf(project),
     parent: { number: task.number, title: task.title },
     blockedReason,
   };

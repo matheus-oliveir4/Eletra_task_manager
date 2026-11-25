@@ -43,6 +43,9 @@ export const removeStatusSchema = z
   });
 export type RemoveStatusInput = z.infer<typeof removeStatusSchema>;
 
+/** Máximo de status, listas ou itens de checklist reordenáveis num conjunto. */
+export const MAX_ORDERED_ITEMS = 100;
+
 /** "a, b,c" → ["a", "b", "c"]; de 1 a 100 ids. */
 export const idListSchema = z
   .string()
@@ -52,7 +55,7 @@ export const idListSchema = z
       .map((id) => id.trim())
       .filter(Boolean),
   )
-  .pipe(z.array(idSchema).min(1).max(100));
+  .pipe(z.array(idSchema).min(1).max(MAX_ORDERED_ITEMS));
 
 /** D10: a ordem nova tem exatamente os mesmos ids da ordem esperada, sem repetição. */
 export function isSameOrderSet({

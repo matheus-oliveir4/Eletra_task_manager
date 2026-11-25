@@ -16,9 +16,13 @@ import type {
   UpdateListInput,
   UpdateStatusInput,
 } from "@/lib/validation/workflow";
+import { MAX_ORDERED_ITEMS } from "@/lib/validation/workflow";
 import { conflictError, recordAudit } from "@/server/audit/audit";
 import { authorize, type Actor } from "@/server/authz/policy";
-import { getProjectAccess } from "@/server/authz/project-access";
+import {
+  getProjectAccess,
+  lockProjectRow,
+} from "@/server/authz/project-access";
 import { db } from "@/server/db";
 import { DomainError } from "@/server/errors";
 import {
@@ -34,6 +38,24 @@ type WorkflowClient = Pick<Prisma.TransactionClient, "taskStatus" | "taskList">;
 const NEEDS_NOT_STARTED =
   "O projeto precisa de pelo menos um status não iniciado.";
 const NEEDS_ACTIVE_LIST = "O projeto precisa de pelo menos uma lista ativa.";
+const STATUS_LIMIT_MESSAGE = `O projeto chegou ao limite de ${MAX_ORDERED_ITEMS} status.`;
+const LIST_LIMIT_MESSAGE = `O projeto chegou ao limite de ${MAX_ORDERED_ITEMS} listas.`;
+
+/** Ordem estável: posição e, no empate, id (a tela e a conferência da reordenação usam a mesma). */
+const byPosition = [{ position: "asc" as const }, { id: "asc" as const }];
+
+/**
+ * Trava o projeto na transação (FOR NO KEY UPDATE): duas configurações simultâneas do mesmo projeto
+ * rodam uma depois da outra, e as regras D6, D9 e D10 conferidas na transação valem também na corrida.
+ */
+async function lockConfigurable(
+  tx: Prisma.TransactionClient,
+  projectId: string,
+) {
+  const project = await lockProjectRow(tx, projectId, "update");
+  if (!project) throw notFound();
+  if (project.archivedAt) throw invalidState(PROJECT_ARCHIVED_MESSAGE);
+}
 
 const duplicateStatus = () =>
   new DomainError(
@@ -114,12 +136,12 @@ export async function listWorkflow(
   const [statuses, lists] = await Promise.all([
     db.taskStatus.findMany({
       where: { projectId: project.id },
-      orderBy: { position: "asc" },
+      orderBy: byPosition,
       include: { _count: { select: { tasks: true } } },
     }),
     db.taskList.findMany({
       where: { projectId: project.id },
-      orderBy: { position: "asc" },
+      orderBy: byPosition,
       include: {
         _count: { select: { tasks: { where: { archivedAt: null } } } },
       },
@@ -154,8 +176,12 @@ async function configurableProject(actor: Actor, projectId: string) {
   return project;
 }
 
-async function findStatus(projectId: string, statusId: string) {
-  const status = await db.taskStatus.findFirst({
+async function findStatus(
+  projectId: string,
+  statusId: string,
+  client: Pick<Prisma.TransactionClient, "taskStatus"> = db,
+) {
+  const status = await client.taskStatus.findFirst({
     where: { id: statusId, projectId },
   });
   if (!status) throw notFound();
@@ -214,10 +240,14 @@ export async function createStatus(
   await assertStatusNameFree(project.id, key);
   try {
     return await db.$transaction(async (tx) => {
+      await lockConfigurable(tx, project.id);
       const last = await tx.taskStatus.aggregate({
         where: { projectId: project.id },
         _max: { position: true },
+        _count: true,
       });
+      if (last._count >= MAX_ORDERED_ITEMS)
+        throw invalidState(STATUS_LIMIT_MESSAGE);
       const status = await tx.taskStatus.create({
         data: {
           organizationId: project.organizationId,
@@ -257,6 +287,7 @@ export async function updateStatus(
   await assertStatusNameFree(project.id, key, status.id);
   try {
     await db.$transaction(async (tx) => {
+      await lockConfigurable(tx, project.id);
       const result = await tx.taskStatus.updateMany({
         where: { id: status.id, version: input.version },
         data: {
@@ -269,7 +300,7 @@ export async function updateStatus(
       });
       if (result.count === 0)
         throw await conflictError(tx, "taskStatus", status.id);
-      // Conferido depois da escrita, dentro da transação: a regra vale também na corrida (D6).
+      // Conferido depois da escrita, com o projeto travado: vale também na corrida (D6).
       if ((await notStartedCount(tx, project.id)) === 0)
         throw invalidState(NEEDS_NOT_STARTED);
       const updated = await tx.taskStatus.findUniqueOrThrow({
@@ -297,16 +328,16 @@ export async function removeStatus(
   input: RemoveStatusInput,
 ): Promise<void> {
   const project = await configurableProject(actor, input.projectId);
-  const status = await findStatus(project.id, input.statusId);
-  const target = await findStatus(project.id, input.targetStatusId);
   await db.$transaction(async (tx) => {
-    const tasks = await tx.task.findMany({
-      where: { statusId: status.id },
-      select: { id: true },
-    });
-    await tx.task.updateMany({
+    await lockConfigurable(tx, project.id);
+    // Lidos com o projeto travado: ninguém remove o status ou o destino no meio.
+    const status = await findStatus(project.id, input.statusId, tx);
+    const target = await findStatus(project.id, input.targetStatusId, tx);
+    // Os ids vêm da própria escrita: uma tarefa que entre no status agora também é auditada.
+    const tasks = await tx.task.updateManyAndReturn({
       where: { statusId: status.id },
       data: { statusId: target.id, version: { increment: 1 } },
+      select: { id: true },
     });
     for (const task of tasks)
       await recordAudit(tx, {
@@ -341,8 +372,9 @@ async function reorder(actor: Actor, input: ReorderInput, kind: OrderKind) {
   const entityType =
     kind === "taskStatus" ? "taskStatusOrder" : "taskListOrder";
   await db.$transaction(async (tx) => {
+    await lockConfigurable(tx, project.id);
     const where = { projectId: project.id };
-    const orderBy = { position: "asc" as const };
+    const orderBy = byPosition;
     const current =
       kind === "taskStatus"
         ? await tx.taskStatus.findMany({ where, orderBy, select: { id: true } })
@@ -382,10 +414,14 @@ export async function createList(
   await assertListNameFree(project.id, key);
   try {
     return await db.$transaction(async (tx) => {
+      await lockConfigurable(tx, project.id);
       const last = await tx.taskList.aggregate({
         where: { projectId: project.id },
         _max: { position: true },
+        _count: true,
       });
+      if (last._count >= MAX_ORDERED_ITEMS)
+        throw invalidState(LIST_LIMIT_MESSAGE);
       const list = await tx.taskList.create({
         data: {
           organizationId: project.organizationId,
@@ -412,7 +448,11 @@ export async function createList(
   }
 }
 
-/** Escreve a lista com conferência de versão e audita antes e depois. */
+/**
+ * Escreve a lista com conferência de versão e audita antes e depois. `check` roda depois da escrita,
+ * com o projeto travado e a linha da lista atualizada: quem cria ou move tarefa para a lista trava a
+ * lista (FOR SHARE) e espera, ou já gravou e aparece na contagem (D9).
+ */
 async function writeList(
   actor: Actor,
   list: Awaited<ReturnType<typeof findList>>,
@@ -424,12 +464,13 @@ async function writeList(
   if (version !== list.version)
     throw await conflictError(db, "taskList", list.id);
   await db.$transaction(async (tx) => {
-    if (check) await check(tx);
+    await lockConfigurable(tx, list.projectId);
     const result = await tx.taskList.updateMany({
       where: { id: list.id, version },
       data: { ...data, version: { increment: 1 } },
     });
     if (result.count === 0) throw await conflictError(tx, "taskList", list.id);
+    if (check) await check(tx);
     const updated = await tx.taskList.findUniqueOrThrow({
       where: { id: list.id },
     });

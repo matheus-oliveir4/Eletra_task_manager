@@ -100,3 +100,23 @@ export function projectMembersWhere(project: {
     ],
   };
 }
+
+/**
+ * Trava a linha do projeto até o fim da transação e devolve o arquivamento atual (null se não existe).
+ * `update` (FOR NO KEY UPDATE) serializa quem configura o projeto; `share` (FOR SHARE) deixa várias
+ * escritas de tarefas correrem juntas, mas espera a configuração e o arquivamento do projeto. Nenhum dos
+ * dois bloqueia a criação de tarefas, cuja chave estrangeira só pede KEY SHARE.
+ */
+export async function lockProjectRow(
+  tx: Prisma.TransactionClient,
+  projectId: string,
+  mode: "update" | "share",
+): Promise<{ archivedAt: Date | null } | null> {
+  const rows =
+    mode === "update"
+      ? await tx.$queryRaw<{ archivedAt: Date | null }[]>`
+          SELECT "archivedAt" FROM "project" WHERE "id" = ${projectId} FOR NO KEY UPDATE`
+      : await tx.$queryRaw<{ archivedAt: Date | null }[]>`
+          SELECT "archivedAt" FROM "project" WHERE "id" = ${projectId} FOR SHARE`;
+  return rows[0] ?? null;
+}

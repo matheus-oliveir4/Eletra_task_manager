@@ -261,12 +261,12 @@ export async function listTasks(
     }),
     db.taskStatus.findMany({
       where: { projectId: project.id },
-      orderBy: { position: "asc" },
+      orderBy: [{ position: "asc" }, { id: "asc" }],
       ...statusSelect,
     }),
     db.taskList.findMany({
       where: { projectId: project.id },
-      orderBy: { position: "asc" },
+      orderBy: [{ position: "asc" }, { id: "asc" }],
       select: { id: true, name: true, archivedAt: true },
     }),
     membersOf(project),
@@ -447,7 +447,7 @@ export async function getTaskDetail(
     }),
     db.taskStatus.findMany({
       where: { projectId: project.id },
-      orderBy: { position: "asc" },
+      orderBy: [{ position: "asc" }, { id: "asc" }],
       ...statusSelect,
     }),
     db.taskList.findMany({
@@ -458,7 +458,7 @@ export async function getTaskDetail(
           ...(task.listId ? [{ id: task.listId }] : []),
         ],
       },
-      orderBy: { position: "asc" },
+      orderBy: [{ position: "asc" }, { id: "asc" }],
       select: { id: true, name: true },
     }),
     membersOf(project),
@@ -637,7 +637,7 @@ export async function getTaskFormContext(
     const [lists, members] = await Promise.all([
       db.taskList.findMany({
         where: { projectId: project.id, archivedAt: null },
-        orderBy: { position: "asc" },
+        orderBy: [{ position: "asc" }, { id: "asc" }],
         select: { id: true, name: true },
       }),
       membersOf(project),

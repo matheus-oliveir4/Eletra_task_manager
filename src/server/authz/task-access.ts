@@ -3,10 +3,16 @@ import type { Prisma } from "@/generated/prisma/client";
 import type { Actor, TaskTarget } from "@/server/authz/policy";
 import {
   getProjectAccess,
+  lockProjectRow,
   visibleProjectsWhere,
 } from "@/server/authz/project-access";
 import { db } from "@/server/db";
 import { DomainError, NOT_FOUND_MESSAGE } from "@/server/errors";
+import {
+  PROJECT_ARCHIVED_MESSAGE,
+  TASK_ARCHIVED_MESSAGE,
+  invalidState,
+} from "@/server/tasks/shared";
 
 /** Filtro das tarefas que o ator pode ver: as dos projetos visíveis (R5). */
 export function visibleTasksWhere(actor: Actor): Prisma.TaskWhereInput {
@@ -64,3 +70,24 @@ export async function getTaskAccessById(actor: Actor, taskId: string) {
 }
 
 export type TaskAccess = Awaited<ReturnType<typeof getTaskAccessById>>;
+
+/**
+ * Trava a tarefa (FOR NO KEY UPDATE) até o fim da transação e confere de novo que ela e o projeto estão
+ * ativos. O projeto é travado antes (FOR SHARE), na mesma ordem das mutações de configuração, para não
+ * haver deadlock; o arquivamento do projeto espera a escrita terminar.
+ */
+export async function lockTask(
+  tx: Prisma.TransactionClient,
+  taskId: string,
+): Promise<void> {
+  const [task] = await tx.$queryRaw<{ projectId: string }[]>`
+    SELECT "projectId" FROM "task" WHERE "id" = ${taskId}`;
+  if (!task) throw new DomainError("NOT_FOUND", NOT_FOUND_MESSAGE);
+  const project = await lockProjectRow(tx, task.projectId, "share");
+  if (!project) throw new DomainError("NOT_FOUND", NOT_FOUND_MESSAGE);
+  if (project.archivedAt) throw invalidState(PROJECT_ARCHIVED_MESSAGE);
+  const [locked] = await tx.$queryRaw<{ archivedAt: Date | null }[]>`
+    SELECT "archivedAt" FROM "task" WHERE "id" = ${taskId} FOR NO KEY UPDATE`;
+  if (!locked) throw new DomainError("NOT_FOUND", NOT_FOUND_MESSAGE);
+  if (locked.archivedAt) throw invalidState(TASK_ARCHIVED_MESSAGE);
+}

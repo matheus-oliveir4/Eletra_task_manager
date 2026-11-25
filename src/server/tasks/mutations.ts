@@ -81,6 +81,19 @@ const listName = async (listId: string | null) =>
       )?.name ?? null)
     : null;
 
+/**
+ * Trava a lista ativa (FOR SHARE) até o fim da transação: arquivar a lista espera esta escrita e, em
+ * seguida, encontra a tarefa na contagem (D9). Lista arquivada agora é recusada.
+ */
+async function lockActiveList(tx: Prisma.TransactionClient, listId: string) {
+  const rows = await tx.$queryRaw<{ id: string }[]>`
+    SELECT "id" FROM "task_list" WHERE "id" = ${listId} AND "archivedAt" IS NULL FOR SHARE`;
+  if (rows.length === 0)
+    throw new DomainError("INVALID_STATE", LIST_INVALID_MESSAGE, {
+      field: "listId",
+    });
+}
+
 /** Lista ativa do projeto; a lista atual de uma tarefa é aceita mesmo se nada mudar. */
 async function activeListOf(projectId: string, listId: string | null) {
   const list = listId
@@ -169,15 +182,7 @@ export async function createTask(
       });
       if (active === 0) throw invalidState(PARENT_ARCHIVED_MESSAGE);
     }
-    if (list) {
-      const active = await tx.taskList.count({
-        where: { id: list.id, archivedAt: null },
-      });
-      if (active === 0)
-        throw new DomainError("INVALID_STATE", LIST_INVALID_MESSAGE, {
-          field: "listId",
-        });
-    }
+    if (list) await lockActiveList(tx, list.id);
     return insertTask(tx, actor, {
       project,
       parent,
@@ -308,9 +313,11 @@ export async function updateTask(
       : { id: null, name: null };
   const data = { ...fieldData(input), listId: list.id };
   const names = { statusName: task.status.name, listName: list.name };
+  const currentListName =
+    list.id === task.listId ? list.name : await listName(task.listId);
   const before = taskSnapshot(task, {
     statusName: task.status.name,
-    listName: await listName(task.listId),
+    listName: currentListName,
   });
   const changes = changedFields(
     before,
@@ -324,15 +331,7 @@ export async function updateTask(
       data: { ...data, version: { increment: 1 } },
     });
     if (result.count === 0) throw await conflictError(tx, "task", task.id);
-    if (list.id && list.id !== task.listId) {
-      const active = await tx.taskList.count({
-        where: { id: list.id, archivedAt: null },
-      });
-      if (active === 0)
-        throw new DomainError("INVALID_STATE", LIST_INVALID_MESSAGE, {
-          field: "listId",
-        });
-    }
+    if (list.id && list.id !== task.listId) await lockActiveList(tx, list.id);
     await recordAudit(tx, {
       organizationId: actor.organizationId,
       actorId: actor.id,
@@ -408,6 +407,16 @@ export async function addCollaborator(
   await assertProjectMember(project, input.userId, "userId");
   try {
     await db.$transaction(async (tx) => {
+      // A versão sobe para quem editar a tarefa ao mesmo tempo receber o conflito (D17); o update
+      // também trava a tarefa, então a lista lida abaixo já inclui a de quem gravou antes.
+      const updated = await tx.task.update({
+        where: { id: task.id },
+        data: { version: { increment: 1 } },
+        select: { assigneeId: true, archivedAt: true },
+      });
+      if (updated.archivedAt) throw invalidState(TASK_ARCHIVED_MESSAGE);
+      if (updated.assigneeId === input.userId)
+        throw duplicateCollaborator(ALREADY_ASSIGNEE);
       const before = (
         await tx.taskCollaborator.findMany({
           where: { taskId: task.id },
@@ -424,15 +433,6 @@ export async function addCollaborator(
           addedById: actor.id,
         },
       });
-      // A versão sobe para quem editar a tarefa ao mesmo tempo receber o conflito (D17).
-      const updated = await tx.task.update({
-        where: { id: task.id },
-        data: { version: { increment: 1 } },
-        select: { assigneeId: true, archivedAt: true },
-      });
-      if (updated.archivedAt) throw invalidState(TASK_ARCHIVED_MESSAGE);
-      if (updated.assigneeId === input.userId)
-        throw duplicateCollaborator(ALREADY_ASSIGNEE);
       await recordAudit(tx, {
         organizationId: actor.organizationId,
         actorId: actor.id,
@@ -458,6 +458,12 @@ export async function removeCollaborator(
 ): Promise<TaskRef> {
   const { task } = await writableTask(actor, input.taskId, "task.update");
   await db.$transaction(async (tx) => {
+    const updated = await tx.task.update({
+      where: { id: task.id },
+      data: { version: { increment: 1 } },
+      select: { archivedAt: true },
+    });
+    if (updated.archivedAt) throw invalidState(TASK_ARCHIVED_MESSAGE);
     const before = (
       await tx.taskCollaborator.findMany({
         where: { taskId: task.id },
@@ -468,12 +474,6 @@ export async function removeCollaborator(
       where: { taskId: task.id, userId: input.userId },
     });
     if (removed.count === 0) throw notFound();
-    const updated = await tx.task.update({
-      where: { id: task.id },
-      data: { version: { increment: 1 } },
-      select: { archivedAt: true },
-    });
-    if (updated.archivedAt) throw invalidState(TASK_ARCHIVED_MESSAGE);
     await recordAudit(tx, {
       organizationId: actor.organizationId,
       actorId: actor.id,

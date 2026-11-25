@@ -8,13 +8,14 @@ import type {
   UpdateChecklistItemInput,
 } from "@/lib/validation/tasks";
 import type { Prisma } from "@/generated/prisma/client";
+import { MAX_ORDERED_ITEMS } from "@/lib/validation/workflow";
 import {
   conflictError,
   recordAudit,
   type AuditEntry,
 } from "@/server/audit/audit";
 import { type Actor } from "@/server/authz/policy";
-import { visibleTasksWhere } from "@/server/authz/task-access";
+import { lockTask, visibleTasksWhere } from "@/server/authz/task-access";
 import { db } from "@/server/db";
 import {
   LAST_LEVEL_MESSAGE,
@@ -23,11 +24,7 @@ import {
   writableTask,
   type TaskRef,
 } from "@/server/tasks/mutations";
-import {
-  TASK_ARCHIVED_MESSAGE,
-  invalidState,
-  notFound,
-} from "@/server/tasks/shared";
+import { invalidState, notFound } from "@/server/tasks/shared";
 
 /** O título da tarefa vai até 200 caracteres; o item, até 500 (D14 converte o texto em título). */
 const MAX_TITLE_LENGTH = 200;
@@ -57,13 +54,7 @@ async function writableItem(
   return { item, access };
 }
 
-/** A tarefa pode ter sido arquivada entre a leitura e a transação. */
-async function assertTaskActive(tx: Prisma.TransactionClient, taskId: string) {
-  const active = await tx.task.count({
-    where: { id: taskId, archivedAt: null },
-  });
-  if (active === 0) throw invalidState(TASK_ARCHIVED_MESSAGE);
-}
+const ITEM_LIMIT_MESSAGE = `A checklist chegou ao limite de ${MAX_ORDERED_ITEMS} itens.`;
 
 const itemSnapshot = (item: { id: string; text: string; done: boolean }) => ({
   itemId: item.id,
@@ -107,11 +98,14 @@ export async function addChecklistItem(
 ): Promise<TaskRef> {
   const { task } = await writableTask(actor, input.taskId, "task.checklist");
   await db.$transaction(async (tx) => {
-    await assertTaskActive(tx, task.id);
+    await lockTask(tx, task.id);
     const last = await tx.checklistItem.aggregate({
       where: { taskId: task.id },
       _max: { position: true },
+      _count: true,
     });
+    if (last._count >= MAX_ORDERED_ITEMS)
+      throw invalidState(ITEM_LIMIT_MESSAGE);
     const item = await tx.checklistItem.create({
       data: {
         organizationId: task.organizationId,
@@ -140,7 +134,7 @@ export async function updateChecklistItem(
   );
   if (input.text === item.text) return refOf(access.task);
   await db.$transaction(async (tx) => {
-    await assertTaskActive(tx, item.taskId);
+    await lockTask(tx, item.taskId);
     await writeItem(tx, item, { text: input.text });
     await audit(tx, actor, "task.checklist.update", item.taskId, {
       before: { itemId: item.id, text: item.text },
@@ -163,7 +157,7 @@ export async function toggleChecklistItem(
   );
   if (input.done === item.done) return refOf(access.task);
   await db.$transaction(async (tx) => {
-    await assertTaskActive(tx, item.taskId);
+    await lockTask(tx, item.taskId);
     await writeItem(tx, item, { done: input.done });
     await audit(tx, actor, "task.checklist.toggle", item.taskId, {
       before: itemSnapshot(item),
@@ -195,7 +189,7 @@ export async function removeChecklistItem(
     "task.checklist",
   );
   await db.$transaction(async (tx) => {
-    await assertTaskActive(tx, item.taskId);
+    await lockTask(tx, item.taskId);
     await deleteItem(tx, item);
     await audit(tx, actor, "task.checklist.remove", item.taskId, {
       before: itemSnapshot(item),
@@ -205,9 +199,10 @@ export async function removeChecklistItem(
 }
 
 /**
- * D10: confere a ordem esperada e regrava as posições. A linha da tarefa é travada na transação para
- * duas reordenações simultâneas não passarem ambas pela conferência (a segunda recebe o conflito).
- * A reordenação não muda a versão dos itens: quem edita o texto de um item não recebe conflito.
+ * D10: confere a ordem esperada e regrava as posições. Toda escrita da checklist trava a tarefa
+ * (`lockTask`), então duas reordenações, ou uma remoção e uma reordenação, não se cruzam: a segunda
+ * confere a ordem já atualizada e recebe o conflito. A reordenação não muda a versão dos itens: quem
+ * edita o texto de um item não recebe conflito.
  */
 export async function reorderChecklist(
   actor: Actor,
@@ -215,10 +210,7 @@ export async function reorderChecklist(
 ): Promise<TaskRef> {
   const { task } = await writableTask(actor, input.taskId, "task.checklist");
   await db.$transaction(async (tx) => {
-    const locked = await tx.$queryRaw<{ archivedAt: Date | null }[]>`
-      SELECT "archivedAt" FROM "task" WHERE "id" = ${task.id} FOR UPDATE`;
-    if (locked[0]?.archivedAt !== null)
-      throw invalidState(TASK_ARCHIVED_MESSAGE);
+    await lockTask(tx, task.id);
     const current = (
       await tx.checklistItem.findMany({
         where: { taskId: task.id },
@@ -258,7 +250,7 @@ export async function convertChecklistItem(
     throw invalidState(TITLE_TOO_LONG_MESSAGE);
 
   const subtask = await db.$transaction(async (tx) => {
-    await assertTaskActive(tx, task.id);
+    await lockTask(tx, task.id);
     await deleteItem(tx, item);
     const created = await insertTask(tx, actor, {
       project,

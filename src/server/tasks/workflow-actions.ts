@@ -31,10 +31,9 @@ import {
   updateStatus,
 } from "@/server/tasks/workflow";
 
+/** Como nas actions de tarefa: o layout cobre visão geral, configurações, lista e detalhes. */
 function revalidateWorkflow(projectId: string) {
-  revalidatePath(`/projetos/${projectId}`);
-  revalidatePath(`/projetos/${projectId}/configuracoes`);
-  revalidatePath(`/projetos/${projectId}/tarefas`);
+  revalidatePath(`/projetos/${projectId}`, "layout");
 }
 
 /** Sessão → Zod → serviço → revalidação → FormState, igual para todas as actions de configuração. */

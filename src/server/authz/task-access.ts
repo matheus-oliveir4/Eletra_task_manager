@@ -16,6 +16,10 @@ export function visibleTasksWhere(actor: Actor): Prisma.TaskWhereInput {
   };
 }
 
+/**
+ * `collaborators` traz só a linha do próprio ator (para calcular `involved`), não a lista completa:
+ * quem precisar dos colaboradores da tarefa consulta à parte.
+ */
 const include = (actorId: string) =>
   ({
     status: true,

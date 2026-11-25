@@ -56,6 +56,10 @@ vi.mock("@/server/tasks/actions", () => ({
   removeChecklistItemAction: vi.fn(),
   reorderChecklistAction: vi.fn(),
   convertChecklistItemAction: vi.fn(),
+  blockTaskAction: vi.fn(),
+  unblockTaskAction: vi.fn(),
+  archiveTaskAction: vi.fn(),
+  restoreTaskAction: vi.fn(),
   changeTaskStatusAction: vi.fn(),
 }));
 const notFound = vi.fn(() => {
@@ -508,6 +512,52 @@ describe("/projetos/[id]/tarefas/[numero]", () => {
       expect.objectContaining({ id: "u1" }),
       "t1",
     );
+  });
+
+  it("bloqueada mostra a faixa com desbloqueio; quem edita vê arquivar; arquivada oferece restaurar", async () => {
+    getTaskDetail.mockResolvedValue(
+      detail({
+        blocked: true,
+        block: {
+          reason: "Aguardando peça",
+          owner: null,
+          at: new Date("2026-11-20T12:00:00Z"),
+          by: "Caio",
+        },
+      }),
+    );
+    const { unmount } = render(await TaskPage(params("p1", "12")));
+    const notice = screen.getByRole("status");
+    expect(notice.textContent).toContain("Aguardando peça");
+    expect(
+      within(notice).getByRole("button", { name: "Desbloquear" }),
+    ).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Bloquear" })).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Arquivar tarefa" }),
+    ).toBeTruthy();
+    unmount();
+
+    getTaskDetail.mockResolvedValue(
+      detail({
+        archived: { at: new Date("2026-11-22T12:00:00Z"), by: "Gina" },
+        can: {
+          update: false,
+          progress: false,
+          createSubtask: false,
+          checklist: false,
+          convertItem: false,
+          archive: false,
+          restore: true,
+        },
+      }),
+    );
+    render(await TaskPage(params("p1", "12")));
+    expect(
+      screen.getByRole("button", { name: "Restaurar tarefa" }),
+    ).toBeTruthy();
+    for (const name of ["Bloquear", "Arquivar tarefa"])
+      expect(screen.queryByRole("button", { name })).toBeNull();
   });
 
   it("subtarefa mostra a trilha; somente leitura esconde edição, status e atribuição", async () => {

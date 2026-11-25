@@ -1,0 +1,575 @@
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import TasksPage, {
+  generateMetadata as tasksMetadata,
+} from "@/app/(app)/projetos/[id]/tarefas/page";
+import TasksLoading from "@/app/(app)/projetos/[id]/tarefas/loading";
+import NewTaskPage from "@/app/(app)/projetos/[id]/tarefas/nova/page";
+import TaskPage, {
+  generateMetadata as taskMetadata,
+} from "@/app/(app)/projetos/[id]/tarefas/[numero]/page";
+import TaskNotFound from "@/app/(app)/projetos/[id]/tarefas/[numero]/not-found";
+import { TaskFilters } from "@/components/tasks/task-filters";
+import { TaskTable } from "@/components/tasks/task-table";
+import { parseTaskListFilters } from "@/lib/validation/tasks";
+import { DomainError, NOT_FOUND_MESSAGE } from "@/server/errors";
+import type {
+  TaskDetail,
+  TaskListResult,
+  TaskRow,
+} from "@/server/tasks/queries";
+
+const requireUser = vi.fn();
+const listTasks = vi.fn();
+const getTaskDetail = vi.fn();
+const getTaskFormContext = vi.fn();
+const getTaskTimeline = vi.fn();
+const getProjectOverview = vi.fn();
+vi.mock("@/server/auth/session", () => ({ requireUser: () => requireUser() }));
+vi.mock("@/server/tasks/queries", () => ({
+  TASK_LIST_LIMIT: 200,
+  listTasks: (...args: unknown[]) => listTasks(...args),
+  getTaskDetail: (...args: unknown[]) => getTaskDetail(...args),
+  getTaskFormContext: (...args: unknown[]) => getTaskFormContext(...args),
+}));
+vi.mock("@/server/tasks/timeline", () => ({
+  getTaskTimeline: (...args: unknown[]) => getTaskTimeline(...args),
+}));
+vi.mock("@/server/projects/queries", () => ({
+  getProjectOverview: (...args: unknown[]) => getProjectOverview(...args),
+}));
+const getTaskAccess = vi.fn();
+vi.mock("@/server/authz/task-access", () => ({
+  getTaskAccess: (...args: unknown[]) => getTaskAccess(...args),
+}));
+vi.mock("@/server/tasks/actions", () => ({
+  createTaskAction: vi.fn(),
+  quickCreateTaskAction: vi.fn(),
+  updateTaskAction: vi.fn(),
+  assignTaskAction: vi.fn(),
+  addCollaboratorAction: vi.fn(),
+  removeCollaboratorAction: vi.fn(),
+  changeTaskStatusAction: vi.fn(),
+}));
+const notFound = vi.fn(() => {
+  throw new Error("NEXT_NOT_FOUND");
+});
+vi.mock("next/navigation", () => ({
+  notFound: () => notFound(),
+  useRouter: () => ({ refresh: vi.fn() }),
+  unstable_rethrow: () => {},
+}));
+vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+
+const actor = {
+  id: "u1",
+  role: "MEMBER",
+  status: "ACTIVE",
+  organizationId: "o1",
+  organization: { name: "Eletra", timezone: "America/Sao_Paulo" },
+};
+
+const todo = {
+  id: "s1",
+  name: "A fazer",
+  color: "NEUTRAL" as const,
+  category: "NOT_STARTED" as const,
+};
+
+function row(extra: Partial<TaskRow> = {}): TaskRow {
+  return {
+    id: "t1",
+    number: 12,
+    title: "Trocar disjuntor",
+    depth: 0,
+    status: todo,
+    priority: "HIGH",
+    assignee: { id: "u2", name: "Ana" },
+    dueDate: "2026-12-10",
+    overdue: false,
+    blocked: false,
+    archived: false,
+    subtasks: [],
+    ...extra,
+  };
+}
+
+function listResult(extra: Partial<TaskListResult> = {}): TaskListResult {
+  return {
+    project: { id: "p1", name: "Subestação Norte", archived: false },
+    groups: [{ key: "l1", label: "Geral", rows: [row()] }],
+    total: 1,
+    truncated: false,
+    members: [{ id: "u2", name: "Ana", matricula: null }],
+    statuses: [todo],
+    lists: [{ id: "l1", name: "Geral" }],
+    canCreate: true,
+    ...extra,
+  };
+}
+
+function detail(extra: Partial<TaskDetail> = {}): TaskDetail {
+  return {
+    id: "t1",
+    number: 12,
+    title: "Trocar disjuntor",
+    description: "Painel 3",
+    type: "FIX",
+    acceptanceCriteria: null,
+    priority: "HIGH",
+    status: todo,
+    list: { id: "l1", name: "Geral", archived: false },
+    depth: 0,
+    startDate: null,
+    dueDate: "2026-12-10",
+    estimateMinutes: 90,
+    overdue: true,
+    blocked: false,
+    archived: null,
+    version: 3,
+    createdBy: { id: "u1", name: "Gina" },
+    createdAt: new Date("2026-11-20T12:00:00Z"),
+    updatedAt: new Date("2026-11-21T12:00:00Z"),
+    assignee: { id: "u2", name: "Ana", matricula: "AB1", hasAccess: true },
+    collaborators: [],
+    trail: [],
+    subtasks: [],
+    progress: {
+      total: 0,
+      byCategory: { NOT_STARTED: 0, IN_PROGRESS: 0, DONE: 0, CANCELED: 0 },
+      overdue: 0,
+      blocked: 0,
+      estimateTotalMinutes: 0,
+      estimateDoneMinutes: 0,
+    },
+    project: { id: "p1", name: "Subestação Norte", archived: false },
+    permission: { level: "EDIT", finance: false },
+    statuses: [todo],
+    lists: [{ id: "l1", name: "Geral" }],
+    members: [{ id: "u2", name: "Ana", matricula: "AB1" }],
+    can: {
+      update: true,
+      progress: true,
+      createSubtask: true,
+      archive: true,
+      restore: false,
+    },
+    ...extra,
+  };
+}
+
+const params = (id: string, numero?: string) => ({
+  params: Promise.resolve({ id, numero: numero ?? "" }),
+});
+const search = (values: Record<string, string> = {}) => Promise.resolve(values);
+
+beforeEach(() => {
+  for (const fn of [
+    requireUser,
+    listTasks,
+    getTaskDetail,
+    getTaskFormContext,
+    getTaskTimeline,
+    getProjectOverview,
+    getTaskAccess,
+  ])
+    fn.mockReset();
+  notFound.mockClear();
+  requireUser.mockResolvedValue(actor);
+  listTasks.mockResolvedValue(listResult());
+  getTaskTimeline.mockResolvedValue([]);
+});
+
+describe("TaskTable", () => {
+  it("agrupa com cabeçalho e contagem; subtarefas abrem com aria-expanded", async () => {
+    const tree = row({
+      subtasks: [
+        row({
+          id: "t2",
+          number: 13,
+          title: "Medir corrente",
+          depth: 1,
+          overdue: true,
+          subtasks: [row({ id: "t3", number: 14, title: "Anotar", depth: 2 })],
+        }),
+      ],
+    });
+    render(
+      <TaskTable
+        projectId="p1"
+        groups={[{ key: "l1", label: "Geral", rows: [tree] }]}
+        filtered={false}
+        archived={false}
+        canCreate
+      />,
+    );
+    const group = screen.getByRole("region", { name: /Geral/ });
+    expect(within(group).getByText("1 tarefa")).toBeInTheDocument();
+    const table = within(group).getByRole("table");
+    expect(
+      within(table).getByRole("link", { name: "Trocar disjuntor" }),
+    ).toHaveAttribute("href", "/projetos/p1/tarefas/12");
+    expect(within(table).getByText("T-12")).toBeInTheDocument();
+    expect(within(table).queryByText("Medir corrente")).toBeNull();
+    const toggle = within(table).getByRole("button", {
+      name: "Mostrar 1 subtarefa de T-12",
+    });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await userEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(within(table).getByText("Medir corrente")).toBeInTheDocument();
+    expect(within(table).getByText("Atrasada")).toBeInTheDocument();
+    await userEvent.click(
+      within(table).getByRole("button", {
+        name: "Mostrar 1 subtarefa de T-13",
+      }),
+    );
+    expect(within(table).getByText("Anotar")).toBeInTheDocument();
+    // Cartões do celular também existem, com o mesmo conteúdo.
+    expect(
+      within(group).getByRole("list", { name: "Geral" }),
+    ).toBeInTheDocument();
+  });
+
+  it("estados vazios: sem tarefas, por filtro e arquivadas", () => {
+    const empty = (props: {
+      filtered: boolean;
+      archived: boolean;
+      canCreate: boolean;
+    }) => render(<TaskTable projectId="p1" groups={[]} {...props} />).unmount;
+    let unmount = empty({ filtered: false, archived: false, canCreate: true });
+    expect(screen.getByText("Nenhuma tarefa ainda")).toBeInTheDocument();
+    expect(screen.getByText(/criação rápida/)).toBeInTheDocument();
+    unmount();
+    unmount = empty({ filtered: true, archived: false, canCreate: true });
+    expect(screen.getByText("Nenhuma tarefa encontrada")).toBeInTheDocument();
+    unmount();
+    empty({ filtered: false, archived: true, canCreate: false });
+    expect(screen.getByText("Nenhuma tarefa arquivada")).toBeInTheDocument();
+  });
+});
+
+describe("TaskFilters", () => {
+  it("mostra os filtros atuais com os nomes de parâmetro da URL", () => {
+    render(
+      <TaskFilters
+        filters={parseTaskListFilters({
+          q: "disjuntor",
+          resp: "eu",
+          lista: "l1",
+          atrasadas: "1",
+          agrupar: "status",
+          de: "2026-12-01",
+        })}
+        lists={[{ id: "l1", name: "Geral" }]}
+        statuses={[todo]}
+        members={[{ id: "u2", name: "Ana" }]}
+      />,
+    );
+    const form = screen.getByRole("search", { name: "Filtrar tarefas" });
+    expect(within(form).getByLabelText("Buscar")).toHaveValue("disjuntor");
+    expect(within(form).getByLabelText("Responsável")).toHaveValue("eu");
+    expect(within(form).getByLabelText("Lista")).toHaveValue("l1");
+    expect(within(form).getByLabelText("Agrupar por")).toHaveValue("status");
+    expect(within(form).getByLabelText("Vence a partir de")).toHaveValue(
+      "2026-12-01",
+    );
+    expect(within(form).getByLabelText("Atrasadas")).toBeChecked();
+    expect(within(form).getByLabelText("Bloqueadas")).not.toBeChecked();
+    const names = [...form.querySelectorAll("[name]")].map((el) =>
+      el.getAttribute("name"),
+    );
+    expect(names.sort()).toEqual(
+      [
+        "q",
+        "agrupar",
+        "lista",
+        "resp",
+        "status",
+        "prioridade",
+        "de",
+        "ate",
+        "atrasadas",
+        "bloqueadas",
+        "arquivadas",
+      ].sort(),
+    );
+    // Os nomes enviados são os que parseTaskListFilters lê.
+    expect(
+      parseTaskListFilters(
+        Object.fromEntries(new FormData(form as HTMLFormElement)),
+      ),
+    ).toMatchObject({ q: "disjuntor", assignee: "me", groupBy: "status" });
+  });
+});
+
+describe("/projetos/[id]/tarefas", () => {
+  it("h1, criação rápida, botão Nova tarefa e filtros validados", async () => {
+    render(
+      await TasksPage({
+        ...params("p1"),
+        searchParams: search({ q: " disjuntor ", prioridade: "XX" }),
+      }),
+    );
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Tarefas" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Subestação Norte" }),
+    ).toHaveAttribute("href", "/projetos/p1");
+    expect(screen.getByRole("link", { name: "Nova tarefa" })).toHaveAttribute(
+      "href",
+      "/projetos/p1/tarefas/nova",
+    );
+    expect(
+      screen.getByRole("form", { name: "Criação rápida de tarefa" }),
+    ).toBeInTheDocument();
+    expect(listTasks).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "u1" }),
+      "p1",
+      expect.objectContaining({ q: "disjuntor", groupBy: "list" }),
+    );
+    expect(listTasks.mock.calls[0][2]).not.toHaveProperty("priority");
+  });
+
+  it("quem só vê não cria; corte de 200 avisa", async () => {
+    listTasks.mockResolvedValue(
+      listResult({ canCreate: false, truncated: true }),
+    );
+    render(await TasksPage({ ...params("p1"), searchParams: search() }));
+    expect(screen.queryByRole("link", { name: "Nova tarefa" })).toBeNull();
+    expect(
+      screen.queryByRole("form", { name: "Criação rápida de tarefa" }),
+    ).toBeNull();
+    expect(screen.getByRole("note")).toHaveTextContent(
+      "Mostrando as 200 primeiras tarefas",
+    );
+  });
+
+  it("sem acesso é 404; id inválido não consulta", async () => {
+    listTasks.mockRejectedValue(
+      new DomainError("NOT_FOUND", NOT_FOUND_MESSAGE),
+    );
+    await expect(
+      TasksPage({ ...params("p1"), searchParams: search() }),
+    ).rejects.toThrow("NEXT_NOT_FOUND");
+    listTasks.mockClear();
+    await expect(
+      TasksPage({ ...params("x".repeat(65)), searchParams: search() }),
+    ).rejects.toThrow("NEXT_NOT_FOUND");
+    expect(listTasks).not.toHaveBeenCalled();
+  });
+
+  it("título da página leva o nome do projeto; carregamento acessível", async () => {
+    getProjectOverview.mockResolvedValue({ name: "Subestação Norte" });
+    expect(
+      await tasksMetadata({ ...params("p1"), searchParams: search() }),
+    ).toEqual({
+      title: "Tarefas — Subestação Norte",
+    });
+    render(<TasksLoading />);
+    expect(screen.getByLabelText("Carregando tarefas")).toHaveAttribute(
+      "aria-busy",
+      "true",
+    );
+  });
+});
+
+describe("/projetos/[id]/tarefas/nova", () => {
+  const context = {
+    project: { id: "p1", name: "Subestação Norte" },
+    lists: [{ id: "l1", name: "Geral" }],
+    members: [{ id: "u2", name: "Ana", matricula: null }],
+    parent: null,
+    blockedReason: null,
+  };
+
+  it("mostra o formulário completo de tarefa principal", async () => {
+    getTaskFormContext.mockResolvedValue(context);
+    render(await NewTaskPage({ ...params("p1"), searchParams: search() }));
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Nova tarefa" }),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText("Lista")).toBeInTheDocument();
+    expect(getTaskFormContext).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "u1" }),
+      "p1",
+      null,
+    );
+  });
+
+  it("subtarefa: lê ?pai, volta para a principal e explica o último nível", async () => {
+    getTaskFormContext.mockResolvedValue({
+      ...context,
+      lists: [],
+      parent: { number: 12, title: "Trocar disjuntor" },
+    });
+    render(
+      await NewTaskPage({
+        ...params("p1"),
+        searchParams: search({ pai: "12" }),
+      }),
+    );
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Nova subtarefa" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "T-12 · Trocar disjuntor" }),
+    ).toHaveAttribute("href", "/projetos/p1/tarefas/12");
+    expect(screen.queryByLabelText("Lista")).toBeNull();
+    expect(getTaskFormContext.mock.calls[0][2]).toBe(12);
+
+    getTaskFormContext.mockResolvedValue({
+      ...context,
+      parent: { number: 14, title: "Neta" },
+      blockedReason: "lastLevel",
+    });
+    render(
+      await NewTaskPage({
+        ...params("p1"),
+        searchParams: search({ pai: "14" }),
+      }),
+    );
+    expect(
+      screen.getByText("Esta tarefa já está no último nível de subtarefas"),
+    ).toBeInTheDocument();
+  });
+
+  it("sem permissão mostra o aviso; ?pai inválido é 404", async () => {
+    getTaskFormContext.mockResolvedValue({
+      ...context,
+      blockedReason: "forbidden",
+    });
+    render(await NewTaskPage({ ...params("p1"), searchParams: search() }));
+    expect(
+      screen.getByRole("heading", {
+        name: "Você não tem permissão para acessar esta página",
+      }),
+    ).toBeInTheDocument();
+    await expect(
+      NewTaskPage({ ...params("p1"), searchParams: search({ pai: "T-1" }) }),
+    ).rejects.toThrow("NEXT_NOT_FOUND");
+  });
+});
+
+describe("/projetos/[id]/tarefas/[numero]", () => {
+  it("h1 com número e título, selos, dados, subtarefas e linha do tempo", async () => {
+    getTaskDetail.mockResolvedValue(detail());
+    getTaskTimeline.mockResolvedValue([
+      {
+        id: "a1",
+        at: new Date("2026-11-21T12:00:00Z"),
+        actor: "Gina",
+        summary: ["Status: A fazer → Em andamento"],
+      },
+    ]);
+    render(await TaskPage(params("p1", "12")));
+    expect(
+      screen.getByRole("heading", {
+        level: 1,
+        name: "T-12 · Trocar disjuntor",
+      }),
+    ).toBeInTheDocument();
+    expect(screen.getAllByText("Atrasada").length).toBeGreaterThan(0);
+    expect(
+      within(screen.getByRole("banner")).getByText("Correção"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("1,5 h")).toBeInTheDocument();
+    expect(
+      within(screen.getByRole("region", { name: "Descrição" })).getByText(
+        "Painel 3",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Editar dados da tarefa")).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: /Nova subtarefa/ }),
+    ).toHaveAttribute("href", "/projetos/p1/tarefas/nova?pai=12");
+    expect(
+      screen.getByText("Status: A fazer → Em andamento"),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText("Status")).toBeInTheDocument();
+    expect(getTaskDetail).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "u1" }),
+      "p1",
+      12,
+    );
+    expect(getTaskTimeline).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "u1" }),
+      "t1",
+    );
+  });
+
+  it("subtarefa mostra a trilha; somente leitura esconde edição, status e atribuição", async () => {
+    getTaskDetail.mockResolvedValue(
+      detail({
+        list: null,
+        depth: 1,
+        trail: [{ number: 10, title: "Comissionamento" }],
+        can: {
+          update: false,
+          progress: false,
+          createSubtask: false,
+          archive: false,
+          restore: false,
+        },
+        archived: { at: new Date("2026-11-22T12:00:00Z"), by: "Gina" },
+      }),
+    );
+    render(await TaskPage(params("p1", "12")));
+    const trail = screen.getByRole("navigation", { name: "Trilha" });
+    expect(
+      within(trail).getByRole("link", { name: /Comissionamento/ }),
+    ).toHaveAttribute("href", "/projetos/p1/tarefas/10");
+    expect(
+      screen.getByText("Tarefa arquivada — somente leitura"),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Editar dados da tarefa")).toBeNull();
+    expect(screen.queryByLabelText("Status")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Atribuir" })).toBeNull();
+    expect(screen.queryByRole("link", { name: /Nova subtarefa/ })).toBeNull();
+  });
+
+  it("número inválido é 404 sem consultar; sem acesso também é 404", async () => {
+    await expect(TaskPage(params("p1", "T-12"))).rejects.toThrow(
+      "NEXT_NOT_FOUND",
+    );
+    expect(getTaskDetail).not.toHaveBeenCalled();
+    getTaskDetail.mockRejectedValue(
+      new DomainError("NOT_FOUND", NOT_FOUND_MESSAGE),
+    );
+    await expect(TaskPage(params("p1", "12"))).rejects.toThrow(
+      "NEXT_NOT_FOUND",
+    );
+    render(<TaskNotFound />);
+    expect(
+      screen.getByRole("heading", { name: "Tarefa não encontrada" }),
+    ).toBeInTheDocument();
+  });
+
+  it("título: número, tarefa e projeto; sem acesso ou número inválido, genérico", async () => {
+    getTaskAccess.mockResolvedValue({
+      task: { number: 12, title: "Trocar disjuntor" },
+      project: { name: "Subestação Norte" },
+    });
+    expect(await taskMetadata(params("p1", "12"))).toEqual({
+      title: "T-12 · Trocar disjuntor — Subestação Norte",
+    });
+    expect(getTaskAccess).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "u1" }),
+      "p1",
+      12,
+    );
+    getTaskAccess.mockRejectedValue(
+      new DomainError("NOT_FOUND", NOT_FOUND_MESSAGE),
+    );
+    expect(await taskMetadata(params("p1", "12"))).toEqual({
+      title: "Tarefa não encontrada",
+    });
+    getTaskAccess.mockClear();
+    expect(await taskMetadata(params("p1", "abc"))).toEqual({
+      title: "Tarefa não encontrada",
+    });
+    expect(getTaskAccess).not.toHaveBeenCalled();
+  });
+});

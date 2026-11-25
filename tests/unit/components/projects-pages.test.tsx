@@ -16,6 +16,7 @@ const listActiveSpacesWithFolders = vi.fn();
 const listManagerCandidates = vi.fn();
 const listProjectShares = vi.fn();
 const listWorkflow = vi.fn();
+const projectTaskSummary = vi.fn();
 vi.mock("@/server/auth/session", () => ({ requireUser: () => requireUser() }));
 vi.mock("@/server/projects/queries", () => ({
   PROJECT_LIST_LIMIT: 200,
@@ -34,6 +35,9 @@ vi.mock("@/server/projects/share-actions", () => ({
 vi.mock("@/server/spaces/queries", () => ({
   listActiveSpacesWithFolders: (...args: unknown[]) =>
     listActiveSpacesWithFolders(...args),
+}));
+vi.mock("@/server/tasks/queries", () => ({
+  projectTaskSummary: (...args: unknown[]) => projectTaskSummary(...args),
 }));
 vi.mock("@/server/tasks/workflow", () => ({
   listWorkflow: (...args: unknown[]) => listWorkflow(...args),
@@ -138,8 +142,15 @@ beforeEach(() => {
     listManagerCandidates,
     listProjectShares,
     listWorkflow,
+    projectTaskSummary,
   ])
     fn.mockReset();
+  projectTaskSummary.mockResolvedValue({
+    total: 3,
+    byCategory: { NOT_STARTED: 1, IN_PROGRESS: 1, DONE: 0, CANCELED: 1 },
+    overdue: 2,
+    blocked: 0,
+  });
   notFound.mockClear();
   requireUser.mockResolvedValue(actor);
   listProjects.mockResolvedValue({ rows: [], truncated: false, spaces: [] });
@@ -302,6 +313,30 @@ describe("/projetos/[id]", () => {
       "/projetos",
     );
     expect(getProjectOverview).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "u1" }),
+      "p1",
+    );
+  });
+
+  it("AC-06: mostra o cartão Tarefas com as contagens e os links para a lista", async () => {
+    getProjectOverview.mockResolvedValue(overview(viewOnly));
+    render(await ProjectPage(params("p1")));
+    const card = screen.getByRole("region", { name: /Tarefas/ });
+    expect(within(card).getByText("3 ativas")).toBeInTheDocument();
+    const stat = (label: string) =>
+      within(card).getByText(label).nextElementSibling?.textContent;
+    expect(stat("Não iniciado")).toBe("1");
+    expect(stat("Em execução")).toBe("1");
+    expect(stat("Cancelado")).toBe("1");
+    expect(stat("Atrasadas")).toBe("2");
+    expect(
+      within(card).getByRole("link", { name: /Ver tarefas/ }),
+    ).toHaveAttribute("href", "/projetos/p1/tarefas");
+    expect(screen.getByRole("link", { name: /^Tarefas$/ })).toHaveAttribute(
+      "href",
+      "/projetos/p1/tarefas",
+    );
+    expect(projectTaskSummary).toHaveBeenCalledWith(
       expect.objectContaining({ id: "u1" }),
       "p1",
     );

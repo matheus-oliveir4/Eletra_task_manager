@@ -23,6 +23,7 @@ import {
 } from "@/server/tasks/actions";
 import {
   getTaskDetail,
+  getTaskFormContext,
   listProjectMembers,
   listTasks,
   projectTaskSummary,
@@ -1293,5 +1294,78 @@ describe("getTaskTimeline", () => {
     await expect(
       getTaskTimeline(asActor(w.outsider), task.id),
     ).rejects.toMatchObject({ code: "NOT_FOUND" });
+  });
+});
+
+describe("getTaskFormContext", () => {
+  it("principal: listas ativas e pessoas; quem só vê é recusado; projeto arquivado avisa", async () => {
+    const w = await world();
+    const context = await getTaskFormContext(
+      asActor(w.editor),
+      w.project.id,
+      null,
+    );
+    expect(context).toMatchObject({
+      project: { id: w.project.id, name: "Subestação Norte" },
+      lists: [{ id: w.list.id, name: "Geral" }],
+      parent: null,
+      blockedReason: null,
+    });
+    expect(context.members.map((m) => m.name)).toContain("Caio Convidado");
+    expect(
+      (await getTaskFormContext(asActor(w.viewer), w.project.id, null))
+        .blockedReason,
+    ).toBe("forbidden");
+    expect(
+      (await getTaskFormContext(asActor(w.manager), w.archived.id, null))
+        .blockedReason,
+    ).toBe("archived");
+    await expect(
+      getTaskFormContext(asActor(w.outsider), w.project.id, null),
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
+  });
+
+  it("subtarefa: principal sem listas; último nível, principal arquivada e de outro projeto", async () => {
+    const w = await world();
+    const root = await createTask({
+      projectId: w.project.id,
+      createdById: w.manager.id,
+      title: "Principal",
+    });
+    const child = await createTask({
+      projectId: w.project.id,
+      createdById: w.manager.id,
+      parentId: root.id,
+    });
+    const grandchild = await createTask({
+      projectId: w.project.id,
+      createdById: w.manager.id,
+      parentId: child.id,
+    });
+    const archived = await createTask({
+      projectId: w.project.id,
+      createdById: w.manager.id,
+      archived: true,
+    });
+    const context = (number: number) =>
+      getTaskFormContext(asActor(w.editor), w.project.id, number);
+    expect(await context(root.number)).toMatchObject({
+      lists: [],
+      parent: { number: root.number, title: "Principal" },
+      blockedReason: null,
+    });
+    expect((await context(grandchild.number)).blockedReason).toBe("lastLevel");
+    expect((await context(archived.number)).blockedReason).toBe("archived");
+    expect(
+      (await getTaskFormContext(asActor(w.guest), w.project.id, root.number))
+        .blockedReason,
+    ).toBe("forbidden");
+    const foreign = await createTask({
+      projectId: w.other.id,
+      createdById: w.manager.id,
+    });
+    await expect(context(foreign.number)).rejects.toMatchObject({
+      code: "NOT_FOUND",
+    });
   });
 });

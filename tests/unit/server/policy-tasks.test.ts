@@ -116,7 +116,17 @@ describe("política de tarefas (D3)", () => {
 
   it("usuário inativo não faz nada", () => {
     const disabled: Actor = { ...member, status: "DISABLED" };
-    expect(can(disabled, "task.view", target("ADMIN"))).toBe(false);
+    for (const action of [
+      ...EDIT_ACTIONS,
+      "task.view",
+      "task.progress",
+    ] as TaskAction[])
+      expect(can(disabled, action, target("ADMIN", { involved: true }))).toBe(
+        false,
+      );
+    expect(
+      can(disabled, "task.restore", target("ADMIN", { taskArchived: true })),
+    ).toBe(false);
   });
 
   it.each(PERMISSION_LEVELS)(

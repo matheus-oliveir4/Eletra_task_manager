@@ -23,9 +23,32 @@ const DIRECT = [
   new RegExp(`\\b(FROM|JOIN|UPDATE|INTO)\\s+"(${TABLES})"`, "i"),
 ];
 
+const TASK_MODELS = [
+  "Task",
+  "TaskStatus",
+  "TaskList",
+  "TaskCollaborator",
+  "ChecklistItem",
+];
+
+/**
+ * Nomes das relações-lista que levam aos modelos de tarefa, lidos do schema: uma relação nova entra na
+ * varredura sem precisar lembrar de atualizar este teste.
+ */
+const RELATIONS = [
+  ...new Set(
+    [
+      ...readFileSync("prisma/schema.prisma", "utf8").matchAll(
+        /^\s+(\w+)\s+(\w+)\[\]/gm,
+      ),
+    ]
+      .filter((match) => TASK_MODELS.includes(match[2]))
+      .map((match) => match[1]),
+  ),
+];
+
 /** Leitura de tarefas por relação a partir de outro modelo. */
-const NESTED =
-  /\b(tasks|subtasks|assignedTasks|createdTasks|blockedTasks|blockedOwnerTasks|archivedTasks|taskStatuses|taskLists|checklistItems|taskCollaborations)\s*:/;
+const NESTED = new RegExp(`\\b(${RELATIONS.join("|")})\\s*:`);
 
 const toPosix = (path: string) =>
   relative(process.cwd(), path).split(sep).join("/");
@@ -54,6 +77,17 @@ describe("escopo de leitura de tarefas (R5)", () => {
     expect(touchesDirectly("await db.project.findMany()")).toBe(false);
     expect(touchesDirectly("<p>{row.task.title}</p>")).toBe(false);
     expect(NESTED.test("include: { subtasks: true }")).toBe(true);
+    for (const relation of [
+      "tasks",
+      "assignedTasks",
+      "taskCollaborators",
+      "addedTaskCollaborators",
+      "createdChecklistItems",
+      "createdTaskLists",
+      "archivedTaskLists",
+      "taskStatuses",
+    ])
+      expect(NESTED.test(`include: { ${relation}: true }`)).toBe(true);
     expect(NESTED.test("const tasks = rows")).toBe(false);
   });
 

@@ -2,6 +2,8 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { db } from "@/server/db";
+import { nameKey } from "@/lib/projects";
+import { DEFAULT_STATUSES, MAX_ESTIMATE_MINUTES } from "@/lib/tasks";
 import {
   createOrganization,
   createProject,
@@ -78,14 +80,30 @@ describe("restrições do schema de tarefas", () => {
     });
   });
 
-  it("recusa profundidade fora de 0 a 2", async () => {
+  it("recusa profundidade fora de 0 a 2 (task_depth)", async () => {
     const b = await base();
+    const root = await db.task.create({ data: taskData(b, 1) });
     await expect(
-      db.task.create({ data: { ...taskData(b, 2), depth: 3 } }),
-    ).rejects.toThrow();
+      db.task.create({
+        data: { ...taskData(b, 2), listId: null, parentId: root.id, depth: 3 },
+      }),
+    ).rejects.toThrow(/task_depth/);
   });
 
-  it("recusa vencimento anterior ao início", async () => {
+  it("principal tem profundidade 0 e subtarefa não (task_parent_depth)", async () => {
+    const b = await base();
+    const root = await db.task.create({ data: taskData(b, 12) });
+    await expect(
+      db.task.create({ data: { ...taskData(b, 13), depth: 1 } }),
+    ).rejects.toThrow(/task_parent_depth/);
+    await expect(
+      db.task.create({
+        data: { ...taskData(b, 14), listId: null, parentId: root.id, depth: 0 },
+      }),
+    ).rejects.toThrow(/task_parent_depth/);
+  });
+
+  it("recusa vencimento anterior ao início (task_due_after_start)", async () => {
     const b = await base();
     await expect(
       db.task.create({
@@ -95,7 +113,7 @@ describe("restrições do schema de tarefas", () => {
           dueDate: new Date("2026-12-01"),
         },
       }),
-    ).rejects.toThrow();
+    ).rejects.toThrow(/task_due_after_start/);
   });
 
   it("lista só na tarefa principal (task_list_root)", async () => {
@@ -105,10 +123,10 @@ describe("restrições do schema de tarefas", () => {
       db.task.create({
         data: { ...taskData(b, 5), parentId: root.id, depth: 1 },
       }),
-    ).rejects.toThrow();
+    ).rejects.toThrow(/task_list_root/);
     await expect(
       db.task.create({ data: { ...taskData(b, 6), listId: null } }),
-    ).rejects.toThrow();
+    ).rejects.toThrow(/task_list_root/);
     await expect(
       db.task.create({
         data: { ...taskData(b, 8), listId: null, parentId: root.id, depth: 1 },
@@ -122,17 +140,40 @@ describe("restrições do schema de tarefas", () => {
       db.task.create({
         data: { ...taskData(b, 9), blockedReason: "Falta peça" },
       }),
-    ).rejects.toThrow();
+    ).rejects.toThrow(/task_block_fields/);
+    await expect(
+      db.task.create({
+        data: { ...taskData(b, 15), blockedOwnerId: b.user.id },
+      }),
+    ).rejects.toThrow(/task_block_fields/);
     await expect(
       db.task.create({
         data: {
           ...taskData(b, 10),
           blockedReason: "Falta peça",
+          blockedOwnerId: b.user.id,
           blockedAt: new Date(),
           blockedById: b.user.id,
         },
       }),
     ).resolves.toMatchObject({ blockedReason: "Falta peça" });
+  });
+
+  it("estimativa entre 0 e 99 999 horas (task_estimate)", async () => {
+    const b = await base();
+    await expect(
+      db.task.create({ data: { ...taskData(b, 16), estimateMinutes: -1 } }),
+    ).rejects.toThrow(/task_estimate/);
+    await expect(
+      db.task.create({
+        data: { ...taskData(b, 17), estimateMinutes: MAX_ESTIMATE_MINUTES + 1 },
+      }),
+    ).rejects.toThrow(/task_estimate/);
+    await expect(
+      db.task.create({
+        data: { ...taskData(b, 18), estimateMinutes: MAX_ESTIMATE_MINUTES },
+      }),
+    ).resolves.toMatchObject({ estimateMinutes: MAX_ESTIMATE_MINUTES });
   });
 
   it("colaborador é único por tarefa e status/lista têm nome único por projeto", async () => {
@@ -193,13 +234,16 @@ describe("restrições do schema de tarefas", () => {
       where: { projectId: bare.id },
       orderBy: { position: "asc" },
     });
-    expect(statuses.map((s) => [s.name, s.category, s.color])).toEqual([
-      ["A fazer", "NOT_STARTED", "NEUTRAL"],
-      ["Em andamento", "IN_PROGRESS", "INFO"],
-      ["Em revisão", "IN_PROGRESS", "WARNING"],
-      ["Concluído", "DONE", "SUCCESS"],
-      ["Cancelado", "CANCELED", "NEUTRAL"],
-    ]);
+    expect(
+      statuses.map((s) => [s.name, s.nameKey, s.category, s.color]),
+    ).toEqual(
+      DEFAULT_STATUSES.map((d) => [
+        d.name,
+        nameKey(d.name),
+        d.category,
+        d.color,
+      ]),
+    );
     const lists = await db.taskList.findMany({ where: { projectId: bare.id } });
     expect(lists.map((l) => [l.name, l.createdById])).toEqual([
       ["Geral", user.id],

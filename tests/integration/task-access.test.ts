@@ -206,11 +206,101 @@ describe("escopo de tarefas (R5)", () => {
     );
   });
 
-  it("projectMembersWhere concorda com visibleProjectsWhere para todos os usuários (D4)", async () => {
+  it("projectMembersWhere concorda com visibleProjectsWhere em todos os caminhos (D4)", async () => {
     const s = await setup();
-    const users = await db.user.findMany({
-      where: { organizationId: s.org.id },
+    const org = s.org.id;
+    // Caminhos negativos e limites, além dos do setup.
+    const master = await createUser({ organizationId: org, role: "MASTER" });
+    const revoked = await createUser({ organizationId: org, role: "MEMBER" });
+    await shareWith({
+      organizationId: org,
+      projectId: s.project.id,
+      createdById: s.manager.id,
+      userId: revoked.id,
+      level: "EDIT",
+      revoked: true,
     });
+    const offTeamMate = await createUser({
+      organizationId: org,
+      role: "MEMBER",
+    });
+    const offTeam = await createTeam({
+      organizationId: org,
+      createdById: s.admin.id,
+      disabled: true,
+    });
+    await addMember({
+      organizationId: org,
+      teamId: offTeam.id,
+      userId: offTeamMate.id,
+      addedById: s.admin.id,
+    });
+    await shareWith({
+      organizationId: org,
+      projectId: s.project.id,
+      createdById: s.manager.id,
+      teamId: offTeam.id,
+      level: "ADMIN",
+    });
+    // Equipe de outra organização com integrante desta (dado incoerente): não dá acesso.
+    const otherOrg = await createOrganization("Outra");
+    const otherAdmin = await createUser({
+      organizationId: otherOrg.id,
+      role: "ADMIN",
+    });
+    const foreignTeam = await createTeam({
+      organizationId: otherOrg.id,
+      createdById: otherAdmin.id,
+    });
+    const foreignMate = await createUser({
+      organizationId: org,
+      role: "MEMBER",
+    });
+    await addMember({
+      organizationId: otherOrg.id,
+      teamId: foreignTeam.id,
+      userId: foreignMate.id,
+      addedById: otherAdmin.id,
+    });
+    await shareWith({
+      organizationId: org,
+      projectId: s.project.id,
+      createdById: s.manager.id,
+      teamId: foreignTeam.id,
+      level: "VIEW",
+    });
+    // Convidado gestor de outro projeto.
+    const guestManaged = await createProject({
+      organizationId: org,
+      spaceId: s.project.spaceId,
+      managerId: s.guest.id,
+    });
+
+    const users = await db.user.findMany({ where: { organizationId: org } });
+    for (const project of [s.project, s.other, guestManaged]) {
+      const members = new Set(
+        (
+          await db.user.findMany({
+            where: projectMembersWhere(project),
+            select: { id: true },
+          })
+        ).map((u) => u.id),
+      );
+      for (const user of users) {
+        const sees =
+          (await db.project.count({
+            where: {
+              AND: [{ id: project.id }, visibleProjectsWhere(actorOf(user))],
+            },
+          })) === 1;
+        expect({
+          project: project.name,
+          user: user.name,
+          member: members.has(user.id),
+        }).toEqual({ project: project.name, user: user.name, member: sees });
+      }
+    }
+
     const members = new Set(
       (
         await db.user.findMany({
@@ -219,20 +309,18 @@ describe("escopo de tarefas (R5)", () => {
         })
       ).map((u) => u.id),
     );
-    for (const user of users) {
-      const sees =
-        (await db.project.count({
-          where: {
-            AND: [{ id: s.project.id }, visibleProjectsWhere(actorOf(user))],
-          },
-        })) === 1;
-      expect({ user: user.name, member: members.has(user.id) }).toEqual({
-        user: user.name,
-        member: sees,
-      });
-    }
-    expect(members.has(s.teamGuest.id)).toBe(false);
-    expect(members.has(s.disabled.id)).toBe(false);
     expect(members.has(s.teamMate.id)).toBe(true);
+    expect(members.has(master.id)).toBe(true);
+    expect(members.has(s.admin.id)).toBe(true);
+    expect(members.has(s.guest.id)).toBe(true);
+    for (const excluded of [
+      s.teamGuest,
+      s.disabled,
+      s.outsider,
+      revoked,
+      offTeamMate,
+      foreignMate,
+    ])
+      expect(members.has(excluded.id)).toBe(false);
   });
 });

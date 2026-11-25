@@ -267,6 +267,18 @@ exemplo, 03a: tarefas, subtarefas, checklists e status; 03b: dependências, camp
   em `96073b4` (test) e `8baf2bf` (fix): travas `lockProjectRow` (`project-access.ts`), `lockTask`
   (`task-access.ts`) e `lockActiveList` (`mutations.ts`), checagem de D9 depois da escrita, limite de 100
   status, listas e itens. Re-revisão aprovada. Suíte: 1266 testes. Próximo passo: Etapa 7.
+- 2026-11-25: Etapa 7 da 03a concluída. Validação `blockSchema`, `unblockSchema`, `archiveTaskSchema`;
+  serviços `blockTask`, `unblockTask`, `archiveTask` (cascata com o mesmo instante, auditoria em cada
+  descendente) e `restoreTask` (só os do mesmo instante; recusa subtarefa com principal arquivada e
+  principal em lista arquivada) em `mutations.ts`; todas as mutações de tarefa travam projeto e tarefa
+  (`lockTask`, com `allowArchived` para restaurar) e `createTask` trava o projeto (`FOR SHARE`), o que
+  fecha as pendências 1 e 2 da revisão anterior; `getTaskDetail` traz `block`; frases de bloqueio e
+  arquivamento na linha do tempo; telas `BlockNotice` e `BlockButton` (`block-panel.tsx`) e
+  `ArchiveTaskButton`/`RestoreTaskButton` (`archive-task-controls.tsx`, com o `ConfirmAction` de projetos,
+  agora exportado). Testes em `task-archive-actions.test.ts` (bloqueio também, num só arquivo) e
+  `tasks-block-archive.test.tsx`. Commits `861432a` a `f54b9a7`. Suíte: 1293 testes, verificação completa
+  verde. Revisão própria do diff. Próximo passo: revisão do servidor da Etapa 7 (perguntar à pessoa) e
+  Etapa 8 (E2E, conferência visual e revisão agrupada das telas das Etapas 4 a 7).
 
 ## Lições e pendências
 
@@ -324,3 +336,5 @@ exemplo, 03a: tarefas, subtarefas, checklists e status; 03b: dependências, camp
   perguntada em 2026-11-25); (6) `projectTaskSummary` carrega as tarefas para contar (`groupBy` quando houver
   volume); (7) `task-access.ts` importa mensagens de `tasks/shared` (mover para `server/errors`); (8) o
   teste de corrida lista × tarefa não garante o cruzamento das transações.
+- Decisão da Etapa 7 (pelo agente, reversível): restaurar a tarefa principal cuja lista está arquivada é
+  recusado ("Restaure a lista antes"), para manter D9 (nenhuma tarefa ativa em lista arquivada).

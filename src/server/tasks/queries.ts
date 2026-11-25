@@ -51,10 +51,10 @@ export type TaskRow = {
 
 export type TaskGroup = { key: string; label: string; rows: TaskRow[] };
 
+/** Pessoa com acesso ao projeto, para os seletores; sem matrícula, para expor o mínimo. */
 export type ProjectMember = {
   id: string;
   name: string;
-  matricula: string | null;
 };
 
 export type TaskListResult = {
@@ -217,13 +217,9 @@ async function membersOf(project: {
   const users = await db.user.findMany({
     where: projectMembersWhere(project),
     orderBy: [{ name: "asc" }, { id: "asc" }],
-    select: { id: true, name: true, displayUsername: true },
+    select: { id: true, name: true },
   });
-  return users.map((user) => ({
-    id: user.id,
-    name: user.name,
-    matricula: user.displayUsername,
-  }));
+  return users;
 }
 
 /** Tarefas principais visíveis do projeto, com busca, filtros e subtarefas (R8, AC-06). */
@@ -379,6 +375,7 @@ export type TaskDetail = {
   statuses: TaskStatusRef[];
   /** Listas ativas, mais a atual se estiver arquivada. */
   lists: Ref[];
+  /** Vazia para quem não atribui nem mexe no andamento. */
   members: ProjectMember[];
   can: {
     update: boolean;
@@ -564,7 +561,11 @@ export async function getTaskDetail(
     permission,
     statuses,
     lists,
-    members,
+    // Só quem atribui (Editar) ou indica quem resolve o bloqueio (andamento) recebe a lista de pessoas.
+    members:
+      can(actor, "task.update", target) || can(actor, "task.progress", target)
+        ? members
+        : [],
     can: {
       update: can(actor, "task.update", target),
       progress: can(actor, "task.progress", target),

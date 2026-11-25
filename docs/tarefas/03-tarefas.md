@@ -225,9 +225,24 @@ exemplo, 03a: tarefas, subtarefas, checklists e status; 03b: dependências, camp
   existentes). Commits `75a1b40` a `7c5a88c`. Suíte: 1066 testes, verificação completa verde. Revisão
   própria do diff, sem pendências. Atenção: a partir deste push, `createProject` grava status e listas, então
   criar projeto no Preview falha até a migration ser aplicada em `eletra_hml` (Etapa 9); não peça
-  validação no Preview antes disso. Próximo passo: revisão única das Etapas 2 e 3 (se a pessoa aprovar) e
+  validação no Preview antes disso.
+- 2026-11-24: revisão única das Etapas 2 e 3 (aprovada pela pessoa): código de produção aprovado; lacunas
+  de teste corrigidas em `c225271` e `422aefb`; re-revisão aprovada. Suíte: 1068 testes. Próximo passo:
   Etapa 4 (status e listas).
 
 ## Lições e pendências
 
 (as lições gerais das Tarefas 01 e 02 continuam valendo; leia as de `docs/tarefas/02-projetos-e-acesso.md`)
+
+- Revisão das Etapas 2 e 3 (2026-11-24, um subagente revisor): código de produção aprovado sem mudança; três
+  lacunas importantes nos testes corrigidas em `c225271` (CHECKs conferidos pelo nome, varredura com as
+  relações lidas do schema, equivalência de `projectMembersWhere` com os caminhos negativos).
+- Lição: teste de CHECK confere o nome da restrição (`rejects.toThrow(/nome/)`); sem isso, um caso que viola
+  duas restrições passa pelo motivo errado. Varredura de relações lê os nomes do `schema.prisma`, para uma
+  relação nova não escapar.
+- Rotas com número de tarefa passam por `parseTaskNumber` antes de `getTaskAccess` (número inválido →
+  `notFound()`); `getTaskAccess` não valida o número.
+- Pendência (Etapa 5): a estimativa é guardada em minutos; "1,01" h vira 61 min e volta como "1,02". Decidir
+  na validação: aceitar com arredondamento ao minuto (e mostrar o valor gravado) ou só múltiplos de 0,05 h.
+- Pendência conhecida (igual à varredura de projetos): SQL bruto sem aspas ou com esquema (`FROM task`,
+  `"public"."task"`) e `db.task?.findMany` não são detectados pela varredura.

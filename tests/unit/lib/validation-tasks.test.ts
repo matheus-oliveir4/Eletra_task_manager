@@ -3,11 +3,17 @@ import { z } from "zod";
 import {
   ESTIMATE_MESSAGE,
   assignSchema,
+  checklistItemSchema,
   collaboratorSchema,
+  convertItemSchema,
   createTaskSchema,
   parseTaskListFilters,
   quickCreateSchema,
+  removeChecklistItemSchema,
+  reorderChecklistSchema,
   statusChangeSchema,
+  toggleChecklistItemSchema,
+  updateChecklistItemSchema,
   taskFieldsSchema,
   updateTaskSchema,
 } from "@/lib/validation/tasks";
@@ -288,6 +294,108 @@ describe("assignSchema, collaboratorSchema e statusChangeSchema", () => {
     expect(
       statusChangeSchema.safeParse({ taskId: "t1", statusId: "s1" }).success,
     ).toBe(false);
+  });
+});
+
+describe("validação da checklist", () => {
+  it("apara o texto do item e exige de 1 a 500 caracteres", () => {
+    expect(
+      checklistItemSchema.parse({ taskId: "t1", text: "  Medir isolação  " }),
+    ).toEqual({ taskId: "t1", text: "Medir isolação" });
+    expect(
+      errorsOf(checklistItemSchema.safeParse({ taskId: "t1", text: "   " }))
+        .text,
+    ).toEqual(["Informe o texto do item."]);
+    expect(
+      checklistItemSchema.safeParse({ taskId: "t1", text: "a".repeat(500) })
+        .success,
+    ).toBe(true);
+    expect(
+      errorsOf(
+        checklistItemSchema.safeParse({ taskId: "t1", text: "a".repeat(501) }),
+      ).text,
+    ).toEqual(["O item deve ter no máximo 500 caracteres."]);
+    expect(checklistItemSchema.safeParse({ text: "Ok" }).success).toBe(false);
+  });
+
+  it("editar exige item, versão e o mesmo texto válido", () => {
+    expect(
+      updateChecklistItemSchema.parse({
+        itemId: "i1",
+        version: "3",
+        text: " Novo ",
+      }),
+    ).toEqual({ itemId: "i1", version: 3, text: "Novo" });
+    expect(
+      updateChecklistItemSchema.safeParse({ itemId: "i1", text: "Novo" })
+        .success,
+    ).toBe(false);
+    expect(
+      errorsOf(
+        updateChecklistItemSchema.safeParse({
+          itemId: "i1",
+          version: "1",
+          text: "",
+        }),
+      ).text,
+    ).toEqual(["Informe o texto do item."]);
+  });
+
+  it("marcar recebe o novo estado como texto do formulário", () => {
+    expect(
+      toggleChecklistItemSchema.parse({
+        itemId: "i1",
+        version: "2",
+        done: "true",
+      }),
+    ).toEqual({ itemId: "i1", version: 2, done: true });
+    expect(
+      toggleChecklistItemSchema.parse({
+        itemId: "i1",
+        version: "2",
+        done: "false",
+      }).done,
+    ).toBe(false);
+    expect(
+      toggleChecklistItemSchema.safeParse({
+        itemId: "i1",
+        version: "2",
+        done: "sim",
+      }).success,
+    ).toBe(false);
+    expect(
+      toggleChecklistItemSchema.safeParse({ itemId: "i1", version: "2" })
+        .success,
+    ).toBe(false);
+  });
+
+  it("remover e transformar exigem item e versão", () => {
+    for (const schema of [removeChecklistItemSchema, convertItemSchema]) {
+      expect(schema.parse({ itemId: "i1", version: "4" })).toEqual({
+        itemId: "i1",
+        version: 4,
+      });
+      expect(schema.safeParse({ itemId: "i1" }).success).toBe(false);
+      expect(schema.safeParse({ version: "1" }).success).toBe(false);
+    }
+  });
+
+  it("reordenar exige os mesmos itens da ordem esperada (D10)", () => {
+    expect(
+      reorderChecklistSchema.parse({
+        taskId: "t1",
+        expected: "a,b",
+        order: "b, a",
+      }),
+    ).toEqual({ taskId: "t1", expected: ["a", "b"], order: ["b", "a"] });
+    for (const order of ["a,c", "a,a", "a", ""])
+      expect(
+        reorderChecklistSchema.safeParse({
+          taskId: "t1",
+          expected: "a,b",
+          order,
+        }).success,
+      ).toBe(false);
   });
 });
 

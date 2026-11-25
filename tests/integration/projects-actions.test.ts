@@ -924,6 +924,7 @@ describe("getProjectOverview", () => {
       canShare: false,
       canArchive: false,
       canRestore: false,
+      canConfigureTasks: false,
     });
 
     const asManager = await getProjectOverview(asActor(w.admin), project.id);
@@ -931,6 +932,7 @@ describe("getProjectOverview", () => {
       canUpdate: true,
       canChangeManager: true,
       canArchive: true,
+      canConfigureTasks: true,
     });
   });
 
@@ -953,6 +955,7 @@ describe("getProjectOverview", () => {
       canChangeManager: false,
       canArchive: false,
       canRestore: true,
+      canConfigureTasks: false,
     });
   });
 

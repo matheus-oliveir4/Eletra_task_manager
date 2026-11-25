@@ -15,6 +15,7 @@ const getProjectOverview = vi.fn();
 const listActiveSpacesWithFolders = vi.fn();
 const listManagerCandidates = vi.fn();
 const listProjectShares = vi.fn();
+const listWorkflow = vi.fn();
 vi.mock("@/server/auth/session", () => ({ requireUser: () => requireUser() }));
 vi.mock("@/server/projects/queries", () => ({
   PROJECT_LIST_LIMIT: 200,
@@ -33,6 +34,20 @@ vi.mock("@/server/projects/share-actions", () => ({
 vi.mock("@/server/spaces/queries", () => ({
   listActiveSpacesWithFolders: (...args: unknown[]) =>
     listActiveSpacesWithFolders(...args),
+}));
+vi.mock("@/server/tasks/workflow", () => ({
+  listWorkflow: (...args: unknown[]) => listWorkflow(...args),
+}));
+vi.mock("@/server/tasks/workflow-actions", () => ({
+  createStatusAction: vi.fn(),
+  updateStatusAction: vi.fn(),
+  removeStatusAction: vi.fn(),
+  reorderStatusesAction: vi.fn(),
+  createListAction: vi.fn(),
+  updateListAction: vi.fn(),
+  archiveListAction: vi.fn(),
+  restoreListAction: vi.fn(),
+  reorderListsAction: vi.fn(),
 }));
 vi.mock("@/server/projects/actions", () => ({
   createProjectAction: vi.fn(),
@@ -104,6 +119,7 @@ function overview(extra: Partial<ProjectOverview> = {}): ProjectOverview {
     canRevoke: false,
     canArchive: false,
     canRestore: false,
+    canConfigureTasks: false,
     ...extra,
   };
 }
@@ -121,6 +137,7 @@ beforeEach(() => {
     listActiveSpacesWithFolders,
     listManagerCandidates,
     listProjectShares,
+    listWorkflow,
   ])
     fn.mockReset();
   notFound.mockClear();
@@ -390,6 +407,71 @@ describe("/projetos/[id]", () => {
 });
 
 describe("/projetos/[id]/configuracoes", () => {
+  const workflow = {
+    statuses: [
+      {
+        id: "st1",
+        name: "A fazer",
+        color: "NEUTRAL",
+        category: "NOT_STARTED",
+        position: 0,
+        version: 1,
+        taskCount: 2,
+      },
+    ],
+    lists: [
+      {
+        id: "l1",
+        name: "Geral",
+        position: 0,
+        version: 1,
+        archived: false,
+        activeTaskCount: 2,
+      },
+    ],
+  };
+
+  it("quem administra vê as seções Status e Listas, editáveis", async () => {
+    getProjectOverview.mockResolvedValue(
+      overview({
+        permission: { level: "ADMIN", finance: true },
+        canConfigureTasks: true,
+      }),
+    );
+    listWorkflow.mockResolvedValue(workflow);
+    render(await ProjectSettingsPage(params("p1")));
+    expect(listWorkflow).toHaveBeenCalledWith(actor, "p1");
+    expect(
+      screen.getByRole("heading", { level: 2, name: "Status das tarefas" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { level: 2, name: "Listas" }),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText("Novo status")).toBeInTheDocument();
+    expect(screen.getByLabelText("Nova lista")).toBeInTheDocument();
+  });
+
+  it("Editar não vê Status e Listas; arquivado com Administrar vê só leitura", async () => {
+    getProjectOverview.mockResolvedValue(overview());
+    const { unmount } = render(await ProjectSettingsPage(params("p1")));
+    expect(screen.queryByText("Status das tarefas")).toBeNull();
+    expect(listWorkflow).not.toHaveBeenCalled();
+    unmount();
+    getProjectOverview.mockResolvedValue(
+      overview({
+        permission: { level: "ADMIN", finance: true },
+        archived: { at: new Date("2026-02-10T13:00:00Z"), by: "Ada Adm" },
+        canUpdate: false,
+        canRestore: true,
+      }),
+    );
+    listWorkflow.mockResolvedValue(workflow);
+    render(await ProjectSettingsPage(params("p1")));
+    expect(screen.getByText("Status das tarefas")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Novo status")).toBeNull();
+    expect(screen.queryByRole("button", { name: /Editar A fazer/ })).toBeNull();
+  });
+
   it("quem edita vê o formulário preenchido", async () => {
     getProjectOverview.mockResolvedValue(overview());
     render(await ProjectSettingsPage(params("p1")));

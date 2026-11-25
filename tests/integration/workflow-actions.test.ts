@@ -150,6 +150,37 @@ describe("listWorkflow", () => {
       code: "NOT_FOUND",
     });
   });
+
+  it("conta as tarefas de cada status (todas) e as principais ativas de cada lista", async () => {
+    const w = await world();
+    const root = await createTask({
+      projectId: w.project.id,
+      createdById: w.manager.id,
+    });
+    await createTask({
+      projectId: w.project.id,
+      createdById: w.manager.id,
+      parentId: root.id,
+    });
+    await createTask({
+      projectId: w.project.id,
+      createdById: w.manager.id,
+      archived: true,
+    });
+    const workflow = await listWorkflow(asActor(w.manager), w.project.id);
+    expect(workflow.statuses[0]).toMatchObject({
+      name: "A fazer",
+      taskCount: 3,
+      version: 1,
+    });
+    expect(workflow.statuses[1].taskCount).toBe(0);
+    expect(workflow.lists[0]).toMatchObject({
+      name: "Geral",
+      activeTaskCount: 1,
+      archived: false,
+      version: 1,
+    });
+  });
 });
 
 describe("createStatusAction", () => {

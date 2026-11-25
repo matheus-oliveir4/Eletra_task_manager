@@ -1,0 +1,124 @@
+import { describe, expect, it } from "vitest";
+import { describeTaskChange, peopleIn } from "@/lib/task-timeline";
+
+const people = { u1: "Ana", u2: "Bruno" };
+
+describe("describeTaskChange", () => {
+  it("criação de tarefa e de subtarefa", () => {
+    expect(describeTaskChange("task.create", null, { parentId: null })).toEqual(
+      ["Tarefa criada"],
+    );
+    expect(describeTaskChange("task.create", null, { parentId: "t1" })).toEqual(
+      ["Subtarefa criada"],
+    );
+  });
+
+  it("edição: uma frase por campo, na ordem da tela; descrição e critérios só como alterados", () => {
+    expect(
+      describeTaskChange(
+        "task.update",
+        {
+          title: "A",
+          acceptanceCriteria: null,
+          priority: "LOW",
+          dueDate: null,
+          estimateMinutes: 90,
+          description: "x",
+          type: "ACTIVITY",
+          listName: "Geral",
+          startDate: "2026-12-01",
+        },
+        {
+          title: "B",
+          acceptanceCriteria: "novo",
+          priority: "CRITICAL",
+          dueDate: "2026-12-31",
+          estimateMinutes: null,
+          description: "y",
+          type: "FIX",
+          listName: "Campo",
+          startDate: null,
+        },
+      ),
+    ).toEqual([
+      "Título: A → B",
+      "Descrição alterada",
+      "Tipo: Atividade → Correção",
+      "Prioridade: Baixa → Crítica",
+      "Lista: Geral → Campo",
+      "Início: 01/12/2026 → —",
+      "Vencimento: — → 31/12/2026",
+      "Estimativa: 1,5 h → —",
+      "Critérios de aceite alterados",
+    ]);
+  });
+
+  it("edição sem campos conhecidos vira 'Tarefa alterada'", () => {
+    expect(describeTaskChange("task.update", {}, { listId: "l2" })).toEqual([
+      "Tarefa alterada",
+    ]);
+  });
+
+  it("responsável, com nomes resolvidos e pessoa ausente", () => {
+    expect(
+      describeTaskChange(
+        "task.assign",
+        { assigneeId: "u1" },
+        { assigneeId: "u2" },
+        people,
+      ),
+    ).toEqual(["Responsável: Ana → Bruno"]);
+    expect(
+      describeTaskChange(
+        "task.assign",
+        { assigneeId: null },
+        { assigneeId: "u9" },
+        people,
+      ),
+    ).toEqual(["Responsável: ninguém → Pessoa removida"]);
+  });
+
+  it("colaboradores adicionados e removidos", () => {
+    expect(
+      describeTaskChange(
+        "task.collaborators",
+        { collaboratorIds: ["u1"] },
+        { collaboratorIds: ["u2"] },
+        people,
+      ),
+    ).toEqual(["Colaborador adicionado: Bruno", "Colaborador removido: Ana"]);
+  });
+
+  it("status e conversão de item", () => {
+    expect(
+      describeTaskChange(
+        "task.status",
+        { statusName: "A fazer" },
+        { statusName: "Em andamento" },
+      ),
+    ).toEqual(["Status: A fazer → Em andamento"]);
+    expect(
+      describeTaskChange("task.checklist.convert", null, {
+        subtaskNumber: 1043,
+      }),
+    ).toEqual(["Item da checklist convertido em T-1043"]);
+  });
+
+  it("ação desconhecida não quebra a linha do tempo", () => {
+    expect(describeTaskChange("task.algo", null, null)).toEqual([
+      "Tarefa alterada",
+    ]);
+  });
+});
+
+describe("peopleIn", () => {
+  it("reúne responsável, dono do bloqueio e colaboradores, sem repetir", () => {
+    expect(
+      peopleIn(
+        { assigneeId: "u1", collaboratorIds: ["u2", "u3"] },
+        { assigneeId: "u2", blockedOwnerId: "u4", collaboratorIds: ["u3"] },
+      ).sort(),
+    ).toEqual(["u1", "u2", "u3", "u4"]);
+    expect(peopleIn(null, undefined)).toEqual([]);
+  });
+});

@@ -132,6 +132,7 @@ function detail(extra: Partial<TaskDetail> = {}): TaskDetail {
     estimateMinutes: 90,
     overdue: true,
     blocked: false,
+    block: null,
     archived: null,
     version: 3,
     createdBy: { id: "u1", name: "Gina" },

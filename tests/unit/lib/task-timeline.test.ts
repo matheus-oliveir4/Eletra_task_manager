@@ -155,6 +155,44 @@ describe("describeTaskChange", () => {
     ).toEqual(["Checklist reordenada"]);
   });
 
+  it("bloqueio com e sem quem resolve; desbloqueio com e sem observação", () => {
+    expect(
+      describeTaskChange(
+        "task.block",
+        null,
+        { blockedReason: "Aguardando peça", blockedOwnerId: "u1" },
+        { u1: "Ana" },
+      ),
+    ).toEqual(["Bloqueada: Aguardando peça", "Quem resolve: Ana"]);
+    expect(
+      describeTaskChange("task.block", null, {
+        blockedReason: "Chuva",
+        blockedOwnerId: null,
+      }),
+    ).toEqual(["Bloqueada: Chuva"]);
+    expect(
+      describeTaskChange("task.unblock", null, { note: "Peça chegou" }),
+    ).toEqual(["Desbloqueada", "Observação: Peça chegou"]);
+    expect(describeTaskChange("task.unblock", null, { note: null })).toEqual([
+      "Desbloqueada",
+    ]);
+  });
+
+  it("arquivar e restaurar, direto ou junto com a principal", () => {
+    expect(
+      describeTaskChange("task.archive", null, { archived: true, subtasks: 2 }),
+    ).toEqual(["Tarefa arquivada"]);
+    expect(
+      describeTaskChange("task.archive", null, { withTaskNumber: 1042 }),
+    ).toEqual(["Arquivada junto com T-1042"]);
+    expect(describeTaskChange("task.restore", null, {})).toEqual([
+      "Tarefa restaurada",
+    ]);
+    expect(
+      describeTaskChange("task.restore", null, { withTaskNumber: 7 }),
+    ).toEqual(["Restaurada junto com T-7"]);
+  });
+
   it("ação desconhecida não quebra a linha do tempo", () => {
     expect(describeTaskChange("task.algo", null, null)).toEqual([
       "Tarefa alterada",

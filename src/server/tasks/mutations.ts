@@ -192,13 +192,10 @@ export async function createTask(
     const locked = await lockProjectRow(tx, project.id, "share");
     if (!locked) throw notFound();
     if (locked.archivedAt) throw invalidState(PROJECT_ARCHIVED_MESSAGE);
-    // Conferidos de novo na transação: a principal ou a lista podem ter sido arquivadas agora.
-    if (parent) {
-      const active = await tx.task.count({
-        where: { id: parent.id, archivedAt: null },
-      });
-      if (active === 0) throw invalidState(PARENT_ARCHIVED_MESSAGE);
-    }
+    // Conferidos de novo na transação, com a principal travada (FOR SHARE): arquivar a principal espera
+    // esta criação e, em seguida, arquiva também a subtarefa nova (D15).
+    if (parent && (await lockParent(tx, parent.id)).archivedAt)
+      throw invalidState(PARENT_ARCHIVED_MESSAGE);
     if (list) await lockActiveList(tx, list.id);
     return insertTask(tx, actor, {
       project,
@@ -650,6 +647,29 @@ export async function unblockTask(
   return refOf(task);
 }
 
+/** Trava a principal (FOR SHARE) para conferir que continua ativa até o fim da transação. */
+async function lockParent(tx: Prisma.TransactionClient, parentId: string) {
+  const [parent] = await tx.$queryRaw<
+    { number: number; archivedAt: Date | null }[]
+  >`SELECT "number", "archivedAt" FROM "task" WHERE "id" = ${parentId} FOR SHARE`;
+  if (!parent) throw notFound();
+  return parent;
+}
+
+/**
+ * Trava os descendentes em ordem (nível e id) antes da cascata. Quem cria ou restaura sob eles termina
+ * antes, e o UPDATE seguinte, com um instantâneo novo, já vê o resultado; a ordem fixa evita deadlock
+ * entre dois arquivamentos da mesma árvore.
+ */
+async function lockDescendants(tx: Prisma.TransactionClient, taskId: string) {
+  await tx.$queryRaw`
+    SELECT "id" FROM "task"
+    WHERE "parentId" = ${taskId}
+       OR "parentId" IN (SELECT "id" FROM "task" WHERE "parentId" = ${taskId})
+    ORDER BY "depth", "id"
+    FOR NO KEY UPDATE`;
+}
+
 /** Descendentes da tarefa (subtarefas e sub-subtarefas, D1). */
 const descendantsOf = (taskId: string): Prisma.TaskWhereInput => ({
   OR: [{ parentId: taskId }, { parent: { parentId: taskId } }],
@@ -671,6 +691,7 @@ export async function archiveTask(
   );
   await db.$transaction(async (tx) => {
     await lockTask(tx, task.id);
+    await lockDescendants(tx, task.id);
     const data = {
       archivedAt: new Date(),
       archivedById: actor.id,
@@ -709,17 +730,18 @@ export async function restoreTask(
   const archivedAt = task.archivedAt;
 
   await db.$transaction(async (tx) => {
-    await lockTask(tx, task.id, { allowArchived: true });
+    // Ordem das travas igual à do arquivamento: projeto → principal → tarefa → descendentes. Com a
+    // principal travada, arquivá-la espera esta restauração e leva a subtarefa restaurada junto.
+    await lockProjectRow(tx, project.id, "share");
     if (task.parentId) {
-      const parent = await tx.task.findUniqueOrThrow({
-        where: { id: task.parentId },
-        select: { number: true, archivedAt: true },
-      });
+      const parent = await lockParent(tx, task.parentId);
       if (parent.archivedAt)
         throw invalidState(
           `Restaure antes a tarefa principal ${formatTaskNumber(parent.number)}.`,
         );
     }
+    await lockTask(tx, task.id, { allowArchived: true });
+    await lockDescendants(tx, task.id);
     // D9: nenhuma tarefa ativa em lista arquivada.
     if (task.listId && !(await lockListIfActive(tx, task.listId)))
       throw invalidState(LIST_ARCHIVED_ON_RESTORE);

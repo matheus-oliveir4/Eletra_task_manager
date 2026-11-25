@@ -73,8 +73,9 @@ export type TaskAccess = Awaited<ReturnType<typeof getTaskAccessById>>;
 
 /**
  * Trava a tarefa (FOR NO KEY UPDATE) até o fim da transação e confere de novo que ela e o projeto estão
- * ativos (a tarefa pode estar arquivada com `allowArchived`, para restaurar). O projeto é travado antes (FOR SHARE), na mesma ordem das mutações de configuração, para não
- * haver deadlock; o arquivamento do projeto espera a escrita terminar.
+ * ativos (a tarefa pode estar arquivada com `allowArchived`, para restaurar). O projeto é travado antes
+ * (FOR SHARE), na mesma ordem das mutações de configuração, para não haver deadlock; o arquivamento do
+ * projeto espera a escrita terminar.
  */
 export async function lockTask(
   tx: Prisma.TransactionClient,

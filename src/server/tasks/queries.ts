@@ -321,8 +321,8 @@ export async function listTasks(
   };
 }
 
+/** Expor o mínimo (decisão da pessoa): só id e nome, sem matrícula, para todos que veem a tarefa. */
 export type TaskPerson = Ref & {
-  matricula: string | null;
   /** D4: quem perdeu o acesso continua na tarefa, marcado como sem acesso. */
   hasAccess: boolean;
 };
@@ -353,7 +353,7 @@ export type TaskDetail = {
   /** D11: motivo, quem resolve, quando e por quem foi aberto. */
   block: {
     reason: string;
-    owner: TaskPerson | null;
+    owner: Ref | null;
     at: Date;
     by: string | null;
   } | null;
@@ -408,15 +408,15 @@ export async function getTaskDetail(
     include: {
       status: statusSelect,
       list: { select: { id: true, name: true, archivedAt: true } },
-      assignee: { select: { id: true, name: true, displayUsername: true } },
+      assignee: { select: { id: true, name: true } },
       createdBy: { select: { id: true, name: true } },
       archivedBy: { select: { name: true } },
       blockedBy: { select: { name: true } },
-      blockedOwner: { select: { id: true, name: true, displayUsername: true } },
+      blockedOwner: { select: { id: true, name: true } },
       collaborators: {
         orderBy: { createdAt: "asc" },
         select: {
-          user: { select: { id: true, name: true, displayUsername: true } },
+          user: { select: { id: true, name: true } },
         },
       },
       parent: {
@@ -471,14 +471,9 @@ export async function getTaskDetail(
   ]);
 
   const memberIds = new Set(members.map((member) => member.id));
-  const person = (user: {
-    id: string;
-    name: string;
-    displayUsername: string | null;
-  }): TaskPerson => ({
+  const person = (user: Ref): TaskPerson => ({
     id: user.id,
     name: user.name,
-    matricula: user.displayUsername,
     hasAccess: memberIds.has(user.id),
   });
 
@@ -535,7 +530,9 @@ export async function getTaskDetail(
       task.blockedAt && task.blockedReason
         ? {
             reason: task.blockedReason,
-            owner: task.blockedOwner ? person(task.blockedOwner) : null,
+            owner: task.blockedOwner
+              ? { id: task.blockedOwner.id, name: task.blockedOwner.name }
+              : null,
             at: task.blockedAt,
             by: task.blockedBy?.name ?? null,
           }

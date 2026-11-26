@@ -118,11 +118,6 @@ function PersonName({ person }: { person: TaskPerson }) {
   return (
     <span className="inline-flex flex-wrap items-center gap-2">
       <span className="font-medium">{person.name}</span>
-      {person.matricula ? (
-        <span className="text-muted-foreground font-mono text-xs">
-          {person.matricula}
-        </span>
-      ) : null}
       {person.hasAccess ? null : (
         <Badge variant="outline" className="text-muted-foreground">
           Sem acesso ao projeto

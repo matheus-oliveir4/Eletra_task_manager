@@ -266,7 +266,6 @@ describe("controles do detalhe", () => {
   const person = (id: string, name: string, hasAccess = true): TaskPerson => ({
     id,
     name,
-    matricula: null,
     hasAccess,
   });
 

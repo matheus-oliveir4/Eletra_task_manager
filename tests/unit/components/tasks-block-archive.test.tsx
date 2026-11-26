@@ -38,7 +38,7 @@ const members = [
 ];
 const block = {
   reason: "Aguardando peça",
-  owner: { id: "u2", name: "Ana", matricula: "AB1", hasAccess: true },
+  owner: { id: "u2", name: "Ana" },
   at: new Date("2026-11-20T15:30:00Z"),
   by: "Caio",
 };

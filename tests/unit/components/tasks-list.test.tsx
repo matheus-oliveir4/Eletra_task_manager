@@ -142,7 +142,7 @@ function detail(extra: Partial<TaskDetail> = {}): TaskDetail {
     createdBy: { id: "u1", name: "Gina" },
     createdAt: new Date("2026-11-20T12:00:00Z"),
     updatedAt: new Date("2026-11-21T12:00:00Z"),
-    assignee: { id: "u2", name: "Ana", matricula: "AB1", hasAccess: true },
+    assignee: { id: "u2", name: "Ana", hasAccess: true },
     collaborators: [],
     trail: [],
     subtasks: [],

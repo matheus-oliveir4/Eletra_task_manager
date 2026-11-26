@@ -200,6 +200,73 @@ describe("StatusSettings", () => {
     );
   });
 
+  it("depois do conflito, a versão atual carregada chega ao diálogo e o novo envio a usa", async () => {
+    actions.updateStatusAction
+      .mockResolvedValueOnce({
+        status: "error",
+        message:
+          "Este registro foi alterado por outra pessoa enquanto você editava.",
+        conflict: { by: "Gina Gestora", at: "2026-11-24T15:00:00.000Z" },
+      })
+      .mockResolvedValueOnce({ status: "success", message: "Status salvo." });
+    const { rerender } = render(
+      <StatusSettings projectId="p1" statuses={statuses} timeZone={timeZone} />,
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: "Editar Em revisão" }),
+    );
+    const dialog = await screen.findByRole("dialog");
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Salvar" }),
+    );
+    await within(dialog).findByRole("button", {
+      name: "Carregar a versão atual",
+    });
+    // router.refresh() traz a versão gravada pela outra pessoa.
+    rerender(
+      <StatusSettings
+        projectId="p1"
+        statuses={statuses.map((item) =>
+          item.id === "s3"
+            ? { ...item, name: "Revisão final", version: 5 }
+            : item,
+        )}
+        timeZone={timeZone}
+      />,
+    );
+    const current = await screen.findByRole("dialog");
+    expect(within(current).getByLabelText("Nome")).toHaveValue("Revisão final");
+    await userEvent.click(
+      within(current).getByRole("button", { name: "Salvar" }),
+    );
+    const resent: FormData = actions.updateStatusAction.mock.calls[1][1];
+    expect(updateStatusSchema.parse(Object.fromEntries(resent))).toMatchObject({
+      statusId: "s3",
+      version: 5,
+      name: "Revisão final",
+    });
+  });
+
+  it("o diálogo fecha se o status sumir depois de recarregar", async () => {
+    const { rerender } = render(
+      <StatusSettings projectId="p1" statuses={statuses} timeZone={timeZone} />,
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: "Editar Em revisão" }),
+    );
+    await screen.findByRole("dialog");
+    rerender(
+      <StatusSettings
+        projectId="p1"
+        statuses={statuses.filter((item) => item.id !== "s3")}
+        timeZone={timeZone}
+      />,
+    );
+    await vi.waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
+  });
+
   it("contrato: remover sugere destino da mesma categoria e explica a mudança (D7)", async () => {
     actions.removeStatusAction.mockResolvedValue({
       status: "success",
@@ -319,6 +386,50 @@ describe("ListSettings", () => {
       projectId: "p1",
       listId: "l1",
       version: 2,
+      name: "Principal",
+    });
+  });
+
+  it("renomear depois do conflito usa a versão atual carregada", async () => {
+    actions.updateListAction
+      .mockResolvedValueOnce({
+        status: "error",
+        message:
+          "Este registro foi alterado por outra pessoa enquanto você editava.",
+        conflict: { by: "Gina Gestora", at: "2026-11-24T15:00:00.000Z" },
+      })
+      .mockResolvedValueOnce({ status: "success", message: "Lista salva." });
+    const { rerender } = render(
+      <ListSettings projectId="p1" lists={lists} timeZone={timeZone} />,
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: "Renomear Geral" }),
+    );
+    const dialog = await screen.findByRole("dialog");
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Salvar" }),
+    );
+    await within(dialog).findByRole("button", {
+      name: "Carregar a versão atual",
+    });
+    rerender(
+      <ListSettings
+        projectId="p1"
+        lists={lists.map((item) =>
+          item.id === "l1" ? { ...item, name: "Principal", version: 3 } : item,
+        )}
+        timeZone={timeZone}
+      />,
+    );
+    const current = await screen.findByRole("dialog");
+    expect(within(current).getByLabelText("Nome")).toHaveValue("Principal");
+    await userEvent.click(
+      within(current).getByRole("button", { name: "Salvar" }),
+    );
+    const resent: FormData = actions.updateListAction.mock.calls[1][1];
+    expect(updateListSchema.parse(Object.fromEntries(resent))).toMatchObject({
+      listId: "l1",
+      version: 3,
       name: "Principal",
     });
   });

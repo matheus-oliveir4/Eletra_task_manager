@@ -74,5 +74,7 @@ describe("ReorderButtons (D10, teclado)", () => {
     expect(action).toHaveBeenCalledTimes(1);
     expect(down).toHaveFocus();
     expect(down).toHaveAttribute("aria-disabled", "true");
+    // O Button só estiliza disabled:; aria-disabled precisa do próprio sinal visual.
+    expect(down).toHaveClass("aria-disabled:opacity-50");
   });
 });

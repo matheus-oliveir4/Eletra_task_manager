@@ -176,7 +176,53 @@ export default async function TaskPage({ params }: Params) {
       ) : null}
 
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
-        <div className="grid min-w-0 content-start gap-8">
+        {/* No celular, status e pessoas vêm antes do conteúdo; no desktop, na coluna lateral. */}
+        <aside
+          aria-label="Andamento e pessoas"
+          className="grid content-start gap-6 lg:sticky lg:top-6 lg:col-start-2 lg:row-start-1 lg:self-start"
+        >
+          {task.can.progress ? (
+            <TaskStatusSelect
+              taskId={task.id}
+              version={task.version}
+              statusId={task.status.id}
+              statuses={task.statuses}
+              timeZone={timeZone}
+            />
+          ) : null}
+          <AssigneePicker
+            taskId={task.id}
+            version={task.version}
+            assignee={task.assignee}
+            members={task.members}
+            canEdit={task.can.update}
+            timeZone={timeZone}
+          />
+          <Collaborators
+            taskId={task.id}
+            collaborators={task.collaborators}
+            assigneeId={task.assignee?.id ?? null}
+            members={task.members}
+            canEdit={task.can.update}
+            timeZone={timeZone}
+          />
+          {task.can.progress && !task.block ? (
+            <BlockButton
+              taskId={task.id}
+              version={task.version}
+              members={task.members}
+              timeZone={timeZone}
+            />
+          ) : null}
+          {task.can.archive ? (
+            <ArchiveTaskButton
+              taskId={task.id}
+              version={task.version}
+              subtasks={task.progress.total}
+            />
+          ) : null}
+        </aside>
+        <div className="grid min-w-0 content-start gap-8 lg:col-start-1 lg:row-start-1">
           <section aria-labelledby="tarefa-dados" className="grid gap-4">
             <h2 id="tarefa-dados" className="sr-only">
               Dados da tarefa
@@ -281,52 +327,6 @@ export default async function TaskPage({ params }: Params) {
             <TaskTimeline entries={timeline} timeZone={timeZone} />
           </section>
         </div>
-
-        <aside
-          aria-label="Andamento e pessoas"
-          className="grid content-start gap-6 lg:sticky lg:top-6 lg:self-start"
-        >
-          {task.can.progress ? (
-            <TaskStatusSelect
-              taskId={task.id}
-              version={task.version}
-              statusId={task.status.id}
-              statuses={task.statuses}
-              timeZone={timeZone}
-            />
-          ) : null}
-          <AssigneePicker
-            taskId={task.id}
-            version={task.version}
-            assignee={task.assignee}
-            members={task.members}
-            canEdit={task.can.update}
-            timeZone={timeZone}
-          />
-          <Collaborators
-            taskId={task.id}
-            collaborators={task.collaborators}
-            assigneeId={task.assignee?.id ?? null}
-            members={task.members}
-            canEdit={task.can.update}
-            timeZone={timeZone}
-          />
-          {task.can.progress && !task.block ? (
-            <BlockButton
-              taskId={task.id}
-              version={task.version}
-              members={task.members}
-              timeZone={timeZone}
-            />
-          ) : null}
-          {task.can.archive ? (
-            <ArchiveTaskButton
-              taskId={task.id}
-              version={task.version}
-              subtasks={task.progress.total}
-            />
-          ) : null}
-        </aside>
       </div>
     </div>
   );

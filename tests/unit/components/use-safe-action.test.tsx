@@ -55,11 +55,7 @@ describe("useSafeAction", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     render(
       <Boundary>
-        <Harness
-          action={async () => {
-            redirect("/login");
-          }}
-        />
+        <Harness action={async (): Promise<FormState> => redirect("/login")} />
       </Boundary>,
     );
     await act(async () => screen.getByRole("button").click());

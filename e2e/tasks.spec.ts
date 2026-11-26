@@ -29,6 +29,9 @@ function summaryStat(page: Page, label: string) {
 test("AC-03 e AC-06: subtarefas com responsáveis próprios e andamento consolidado visto por outro integrante", async ({
   browser,
 }, testInfo) => {
+  // Fluxo longo (três pessoas, três tarefas pela tela, trocas de sessão): no servidor de
+  // desenvolvimento leva ~26 s sozinho e passava dos 30 s padrão na suíte inteira.
+  test.slow();
   const retry = testInfo.retry;
   const owner = person("E2E4101", retry, "Ana Gestora AC03");
   const bia = person("E2E4102", retry, "Bia Campo AC03");

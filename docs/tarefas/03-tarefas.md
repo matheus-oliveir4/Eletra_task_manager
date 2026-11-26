@@ -288,6 +288,21 @@ exemplo, 03a: tarefas, subtarefas, checklists e status; 03b: dependências, camp
   a quem pode usá-la; a lista de tarefas mantém id e nome para o filtro. Commits `2896b32` a `HEAD`. Suíte:
   1299 testes. Próximo passo: Etapa 8 (E2E, conferência visual e revisão agrupada das telas das Etapas 4
   a 7), numa sessão nova.
+- 2026-11-25: Etapa 8 da 03a (E2E e conferência visual) concluída, falta a revisão agrupada das telas.
+  `e2e/tasks.spec.ts` cobre AC-03 e AC-06 (subtarefas com responsáveis e prazos próprios, conclusão por
+  outro integrante vista no detalhe, na lista e no cartão da visão geral), AC-20 (duas páginas, conflito com
+  autor e horário), o convidado responsável (muda o status e não edita os dados) e o 404 de tarefa sem acesso.
+  Helpers novos em `e2e/helpers.ts`: `person`, `shareWithPerson` (com nível; saiu de `projects.spec.ts`),
+  `createTaskViaUi`, `openTask` e `seedTaskDetailViaUi` (subtarefa, checklist e bloqueio). Lista, Nova
+  tarefa e detalhe entraram no axe (dois temas) e na checagem de celular. Achados corrigidos com teste
+  antes: (1) o aviso de conflito dizia "Esta tarefa foi alterado" (`ConflictAlert` recebe a frase inteira);
+  (2) o axe acusou contraste dos selos de status `success` e `info` no tema claro (tokens `0.52 → 0.49`,
+  registrado em `docs/design/README.md`); (3) no celular, status e pessoas ficavam no fim do detalhe, depois
+  da linha do tempo (o `<aside>` veio antes do conteúdo no DOM; no desktop segue na coluna lateral).
+  Capturas conferidas: lista (desktop claro, celular escuro), detalhe (desktop escuro, celular claro),
+  configurações (desktop claro). Commits `90a53e7` a `27d9d2c`. Suíte: 1303 testes, 61 E2E, verificação
+  completa verde. Próximo passo: revisão agrupada das telas das Etapas 4 a 7 (perguntar à pessoa) e, depois,
+  Etapa 9 (homologação).
 
 ## Lições e pendências
 
@@ -351,3 +366,11 @@ exemplo, 03a: tarefas, subtarefas, checklists e status; 03b: dependências, camp
 - Lição (revisão da Etapa 7): quem insere ou restaura sob uma linha-mãe trava a mãe com `FOR SHARE`; a
   cascata trava os descendentes num comando próprio, ordenado, antes do UPDATE (em READ COMMITTED, o
   UPDATE seguinte usa instantâneo novo e enxerga o que foi gravado enquanto a trava esperava).
+- Pendência (Etapa 8): o token `primary` tem o mesmo valor que `info` tinha (`0.52 0.13 238`); num status com
+  a cor Primária, o texto do selo fica em 4,50:1 sobre o fundo, no limite do AA. Não foi ajustado por ser a
+  cor da marca usada em botões e links; decidir com a pessoa (baixar o L do token ou usar texto `foreground`
+  no selo Primária).
+- Lição: no E2E, `getByRole("alert")` também encontra o anunciador de rota do Next
+  (`#__next-route-announcer__`); filtre pelo texto ou restrinja ao formulário.
+- Lição: o axe só acusa contraste das cores que aparecem na tela; as telas auditadas precisam mostrar as
+  variantes (aqui, os status padrão aparecem nas configurações).

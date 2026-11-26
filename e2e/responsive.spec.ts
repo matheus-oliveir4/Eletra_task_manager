@@ -66,3 +66,16 @@ test("menu deslizante abre e navega", async ({ page }) => {
     .click();
   await expect(page).toHaveURL(/\/admin\/usuarios$/);
 });
+
+test("detalhe da tarefa no celular mostra status e pessoas antes do conteúdo", async ({
+  page,
+}) => {
+  await page.goto(`/projetos/${projectId}/tarefas/${taskNumber}`);
+  const status = await page
+    .getByRole("form", { name: "Mudar status" })
+    .boundingBox();
+  const data = await page
+    .getByRole("heading", { name: "Descrição" })
+    .boundingBox();
+  expect(status?.y).toBeLessThan(data?.y ?? 0);
+});

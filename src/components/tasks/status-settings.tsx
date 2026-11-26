@@ -245,9 +245,8 @@ function RemoveStatusForm({
   );
 }
 
-type Dialogs =
-  | { kind: "edit"; status: WorkflowStatus }
-  | { kind: "remove"; status: WorkflowStatus };
+/** Guarda só o id: o status é lido das props a cada render, para a versão recarregada chegar ao diálogo. */
+type Dialogs = { kind: "edit" | "remove"; statusId: string };
 
 /** Seção Status das configurações (D6 a D8, D10). Sem `readOnly`, exige Administrar. */
 export function StatusSettings({
@@ -261,7 +260,14 @@ export function StatusSettings({
   timeZone: string;
   readOnly?: boolean;
 }) {
-  const [dialog, setDialog] = useState<Dialogs | null>(null);
+  const [dialogState, setDialog] = useState<Dialogs | null>(null);
+  const dialogStatus = dialogState
+    ? statuses.find((status) => status.id === dialogState.statusId)
+    : undefined;
+  const dialog =
+    dialogState && dialogStatus
+      ? { kind: dialogState.kind, status: dialogStatus }
+      : null;
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const close = useCallback(() => setDialog(null), []);
   const ids = statuses.map((status) => status.id);
@@ -308,7 +314,10 @@ export function StatusSettings({
                     size="icon"
                     aria-label={`Editar ${status.name}`}
                     onClick={(event) =>
-                      open({ kind: "edit", status }, event.currentTarget)
+                      open(
+                        { kind: "edit", statusId: status.id },
+                        event.currentTarget,
+                      )
                     }
                   >
                     <Pencil className="size-4" aria-hidden />
@@ -319,7 +328,10 @@ export function StatusSettings({
                       size="icon"
                       aria-label={`Remover ${status.name}`}
                       onClick={(event) =>
-                        open({ kind: "remove", status }, event.currentTarget)
+                        open(
+                          { kind: "remove", statusId: status.id },
+                          event.currentTarget,
+                        )
                       }
                     >
                       <Trash2 className="size-4" aria-hidden />

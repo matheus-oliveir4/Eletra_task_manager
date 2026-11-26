@@ -180,7 +180,9 @@ export function ListSettings({
   timeZone: string;
   readOnly?: boolean;
 }) {
-  const [renaming, setRenaming] = useState<WorkflowList | null>(null);
+  // Guarda só o id: a lista é lida das props, para a versão recarregada chegar ao diálogo.
+  const [renamingId, setRenaming] = useState<string | null>(null);
+  const renaming = lists.find((list) => list.id === renamingId) ?? null;
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const close = useCallback(() => setRenaming(null), []);
   const ids = lists.map((list) => list.id);
@@ -218,7 +220,7 @@ export function ListSettings({
                   aria-label={`Renomear ${list.name}`}
                   onClick={(event) => {
                     triggerRef.current = event.currentTarget;
-                    setRenaming(list);
+                    setRenaming(list.id);
                   }}
                 >
                   <Pencil className="size-4" aria-hidden />

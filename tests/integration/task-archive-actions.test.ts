@@ -193,6 +193,11 @@ describe("blockTaskAction", () => {
       by: "Caio Convidado",
     });
     expect(detail.block?.at).toBeInstanceOf(Date);
+    // Expor o mínimo: quem só vê recebe id e nome de quem resolve, sem matrícula.
+    expect(detail.block?.owner).toEqual({
+      id: w.editor.id,
+      name: "Edu Editor",
+    });
     const list = await listTasks(
       viewer,
       w.project.id,

@@ -1234,6 +1234,9 @@ describe("getTaskDetail", () => {
     expect(detail.collaborators).toEqual([
       expect.objectContaining({ name: "Rui Revogado", hasAccess: false }),
     ]);
+    // Expor o mínimo: o detalhe não manda matrícula de ninguém (convidado incluído).
+    expect(detail.assignee).not.toHaveProperty("matricula");
+    expect(detail.collaborators[0]).not.toHaveProperty("matricula");
     expect(detail.can).toMatchObject({ update: false, progress: true });
     expect(detail.list).toMatchObject({ id: w.list.id, name: "Geral" });
 

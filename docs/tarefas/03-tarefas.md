@@ -303,6 +303,22 @@ exemplo, 03a: tarefas, subtarefas, checklists e status; 03b: dependências, camp
   configurações (desktop claro). Commits `90a53e7` a `27d9d2c`. Suíte: 1303 testes, 61 E2E, verificação
   completa verde. Próximo passo: revisão agrupada das telas das Etapas 4 a 7 (perguntar à pessoa) e, depois,
   Etapa 9 (homologação).
+- 2026-11-26: revisão única das telas das Etapas 4 a 7 (um subagente revisor, aprovada pela pessoa) e
+  decisão do contraste do selo Primária. Conformidade aprovada; desvios declarados aceitos. Corrigido, com
+  teste antes: (1) diálogos de editar e remover status e de renomear lista guardavam uma cópia do item, e
+  "Carregar a versão atual" não chegava ao diálogo (agora guardam só o id); (2) reordenar pelo teclado
+  perdia o foco: o botão do item movido recebe o foco de volta (o oposto, na ponta), a posição é anunciada
+  por toast e, durante o envio, os botões usam `aria-disabled` esmaecido em vez de `disabled`;
+  (3) decisão da pessoa, "mostrar só o nome": o detalhe da tarefa não manda a matrícula de responsável,
+  colaboradores e quem resolve o bloqueio (`TaskPerson` sem `matricula`, `block.owner` é `Ref`);
+  (4) `<h2>` oculto no painel lateral do detalhe, carregamento com `role="status"`, região viva do
+  bloqueio sem o formulário, `useSafeAction` com `unstable_rethrow` e linha do tempo em `orNotFound`;
+  (5) decisão da pessoa: o selo de status Primária usa texto `foreground` (exceção registrada em
+  `docs/design/README.md`), o que fecha a pendência do contraste do `primary`. O E2E de AC-03 ganhou
+  `test.slow()` (~26 s sozinho no `next dev`, passava dos 30 s na suíte). Re-revisão aprovada. Commits
+  `be2dca9` a `6a57871`. Suíte: 1315 testes, 61 E2E, verificação completa verde. Etapa 8 concluída.
+  Próximo passo: Etapa 9 da 03a (homologação: backup, `migrate deploy` em `eletra_hml` com aprovação,
+  Preview e validação pela pessoa), numa sessão nova.
 
 ## Lições e pendências
 
@@ -366,11 +382,24 @@ exemplo, 03a: tarefas, subtarefas, checklists e status; 03b: dependências, camp
 - Lição (revisão da Etapa 7): quem insere ou restaura sob uma linha-mãe trava a mãe com `FOR SHARE`; a
   cascata trava os descendentes num comando próprio, ordenado, antes do UPDATE (em READ COMMITTED, o
   UPDATE seguinte usa instantâneo novo e enxerga o que foi gravado enquanto a trava esperava).
-- Pendência (Etapa 8): o token `primary` tem o mesmo valor que `info` tinha (`0.52 0.13 238`); num status com
-  a cor Primária, o texto do selo fica em 4,50:1 sobre o fundo, no limite do AA. Não foi ajustado por ser a
-  cor da marca usada em botões e links; decidir com a pessoa (baixar o L do token ou usar texto `foreground`
-  no selo Primária).
+- Pendência (Etapa 8), resolvida em 2026-11-26: a pessoa escolheu texto `foreground` no selo Primária; o
+  token `primary` não mudou.
 - Lição: no E2E, `getByRole("alert")` também encontra o anunciador de rota do Next
   (`#__next-route-announcer__`); filtre pelo texto ou restrinja ao formulário.
 - Lição: o axe só acusa contraste das cores que aparecem na tela; as telas auditadas precisam mostrar as
   variantes (aqui, os status padrão aparecem nas configurações).
+- Lição (revisão das telas): diálogo que edita um item guarda só o id e lê o item das props a cada render;
+  uma cópia tirada no clique não recebe a versão recarregada depois do conflito (AC-20).
+- Lição: mover um item da lista no DOM tira o foco dele; controles de reordenar devolvem o foco depois da
+  mudança de posição e anunciam a nova posição. Não use `disabled` no botão focado durante o envio (o foco
+  se perde); use `aria-disabled` com sinal visual e ignore o clique repetido.
+- Lição: funções que devolvem handlers (`onClick={start("up")}`) disparam a regra `react-hooks/refs` quando
+  mexem em ref; use handler inline.
+- Lição: no Windows, `npx vitest run <arquivo>` isolado falha com "failed to find the current suite" se a
+  pasta atual estiver com `c:` minúsculo; rode a partir de `cd "C:/eletra/Task_maganer"`.
+- Pendências da revisão das telas (menores, aceitas): (1) as ações de um clique (marcar item, reordenar,
+  arquivar e restaurar tarefa ou lista, transformar item) mostram o conflito só como toast, sem autor e
+  horário; o AC-20 está coberto nos formulários; (2) em `ReorderButtons`, se o servidor responder sucesso
+  sem mudar a posição, um movimento posterior de outra pessoa puxaria o foco e o anúncio (limpar no sucesso
+  conflita com a ordem dos efeitos); (3) ao remover um status, o foco vai para o `body` (o botão que abriu
+  o diálogo some); levar o foco ao título da seção ou ao vizinho.

@@ -21,9 +21,9 @@ Definidos em `src/app/globals.css` (variáveis CSS em `:root` e `.dark`, exposta
 | `destructive` | Erro e ações destrutivas | `0.48 0.21 27` | `0.84 0.15 25` |
 | `border`, `input`, `ring` | Bordas decorativas, borda dos campos, foco | `0.9 0.015 230`, `0.64 0.02 230`, `0.6 0.13 232` | `0.32 0.03 245`, `0.52 0.035 245`, `0.7 0.12 230` |
 | `brand-lime` / `brand-lime-foreground` | Destaque de marca | `0.8 0.17 124` / `0.27 0.06 125` | `0.84 0.17 124` / `0.24 0.05 125` |
-| `success` | Concluído, sucesso | `0.52 0.13 150` | `0.74 0.14 150` |
+| `success` | Concluído, sucesso | `0.49 0.13 150` | `0.74 0.14 150` |
 | `warning` | Atenção | `0.8 0.15 80` | `0.82 0.14 80` |
-| `info` | Informação | `0.52 0.13 238` | `0.76 0.12 228` |
+| `info` | Informação | `0.49 0.13 238` | `0.76 0.12 228` |
 | `sidebar*` | Navegação lateral | `0.97 0.012 230` | `0.2 0.028 245` |
 
 Cada token acima tem o par `-foreground` correspondente no CSS.
@@ -33,6 +33,7 @@ Ajustes de luminosidade (L) para contraste AA ficam permitidos: se o teste de ac
 ### Ajustes de contraste já feitos
 
 - `destructive`: claro `0.55 → 0.48` (e chroma 0.21 mantido); escuro `0.68 0.19 → 0.84 0.15`. Os botões e selos destrutivos usam o texto `destructive` sobre `bg-destructive/10` a `/30`, o que exige mais contraste que o token puro.
+- `success` e `info`: claro `0.52 → 0.49` (chroma e matiz mantidos). O selo de status (`StatusBadge`) usa o texto do token sobre `bg-<token>/10`; com `0.52`, o axe acusou contraste insuficiente nas configurações de status.
 - `input`: claro `0.88 → 0.64`; escuro `0.36 → 0.52` (matiz mantida). A borda de um campo é componente de interface e precisa de 3:1 (WCAG 1.4.11). `border` continua decorativo e não foi alterado.
 
 Razões de contraste calculadas (OKLCH para sRGB com recorte de gama, luminância relativa WCAG, composição do alfa em sRGB):
@@ -45,6 +46,9 @@ Razões de contraste calculadas (OKLCH para sRGB com recorte de gama, luminânci
 | Texto `destructive` em repouso sobre `card` | 5.77 | 5.96 |
 | Texto `destructive` no hover (`/20` claro, `/30` escuro) sobre `background` | 4.60 | 5.12 |
 | Texto `destructive` no hover sobre `card` | 4.73 | 4.66 |
+| Texto `success` sobre `success/10` em `background` / `card` | 4.97 / 5.11 | 7.36 / 6.64 |
+| Texto `info` sobre `info/10` em `background` / `card` | 5.05 / 5.19 | 7.63 / 6.88 |
+| Texto `primary` sobre `primary/10` em `background` / `card` (sem ajuste) | 4.50 / 4.62 | 7.63 / 6.88 |
 | `input` sobre `background` | 3.25 | 3.43 |
 | `input` sobre `card` | 3.35 | 3.15 |
 

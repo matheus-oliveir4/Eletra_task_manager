@@ -87,6 +87,7 @@ export function ReorderButtons({
         value={isFirst ? expected : moved(ids, index, -1).join(",")}
         variant="ghost"
         size="icon"
+        className="aria-disabled:opacity-50"
         disabled={isFirst}
         aria-disabled={pending || undefined}
         onClick={(event) => start(event, "up")}
@@ -101,6 +102,7 @@ export function ReorderButtons({
         value={isLast ? expected : moved(ids, index, 1).join(",")}
         variant="ghost"
         size="icon"
+        className="aria-disabled:opacity-50"
         disabled={isLast}
         aria-disabled={pending || undefined}
         onClick={(event) => start(event, "down")}

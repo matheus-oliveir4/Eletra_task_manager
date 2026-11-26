@@ -215,7 +215,7 @@ describe("TaskForm", () => {
     });
     await vi.waitFor(() =>
       expect(screen.getByRole("alert")).toHaveTextContent(
-        /Esta tarefa foi alterado por Gina Gestora em/,
+        /Esta tarefa foi alterada por Gina Gestora em/,
       ),
     );
     expect(screen.getByLabelText("Título")).toHaveValue("Meu título");

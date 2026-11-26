@@ -4,7 +4,7 @@ import type { StatusColor } from "@/lib/tasks";
 /** D8: cada cor da paleta usa um token do design system; o nome do status aparece sempre. */
 export const STATUS_COLOR_CLASSES: Record<StatusColor, string> = {
   NEUTRAL: "bg-muted text-foreground border-border",
-  PRIMARY: "bg-primary/10 text-primary border-primary/30",
+  PRIMARY: "bg-primary/10 text-foreground border-primary/30",
   INFO: "bg-info/10 text-info border-info/30",
   SUCCESS: "bg-success/10 text-success border-success/30",
   WARNING: "bg-warning/15 text-foreground border-warning/40",

@@ -34,6 +34,7 @@ Ajustes de luminosidade (L) para contraste AA ficam permitidos: se o teste de ac
 
 - `destructive`: claro `0.55 → 0.48` (e chroma 0.21 mantido); escuro `0.68 0.19 → 0.84 0.15`. Os botões e selos destrutivos usam o texto `destructive` sobre `bg-destructive/10` a `/30`, o que exige mais contraste que o token puro.
 - `success` e `info`: claro `0.52 → 0.49` (chroma e matiz mantidos). O selo de status (`StatusBadge`) usa o texto do token sobre `bg-<token>/10`; com `0.52`, o axe acusou contraste insuficiente nas configurações de status.
+- Exceção aprovada pela pessoa (2026-11-26): o selo de status com a cor Primária usa texto `foreground` sobre `bg-primary/10` (borda `primary/30`), em vez de texto `primary`. Com o texto `primary`, o contraste no tema claro ficava em 4,50:1, no limite do AA; baixar o L do `primary` escureceria a cor da marca em botões e links.
 - `input`: claro `0.88 → 0.64`; escuro `0.36 → 0.52` (matiz mantida). A borda de um campo é componente de interface e precisa de 3:1 (WCAG 1.4.11). `border` continua decorativo e não foi alterado.
 
 Razões de contraste calculadas (OKLCH para sRGB com recorte de gama, luminância relativa WCAG, composição do alfa em sRGB):
@@ -48,7 +49,7 @@ Razões de contraste calculadas (OKLCH para sRGB com recorte de gama, luminânci
 | Texto `destructive` no hover sobre `card` | 4.73 | 4.66 |
 | Texto `success` sobre `success/10` em `background` / `card` | 4.97 / 5.11 | 7.36 / 6.64 |
 | Texto `info` sobre `info/10` em `background` / `card` | 5.05 / 5.19 | 7.63 / 6.88 |
-| Texto `primary` sobre `primary/10` em `background` / `card` (sem ajuste) | 4.50 / 4.62 | 7.63 / 6.88 |
+| Texto `primary` sobre `primary/10` em `background` / `card` (não usado no selo; ver exceção acima) | 4.50 / 4.62 | 7.63 / 6.88 |
 | `input` sobre `background` | 3.25 | 3.43 |
 | `input` sobre `card` | 3.35 | 3.15 |
 

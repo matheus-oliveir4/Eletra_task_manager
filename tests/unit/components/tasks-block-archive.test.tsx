@@ -90,6 +90,25 @@ describe("BlockNotice", () => {
     expect(notice.textContent).toContain("Aberto por pessoa removida");
   });
 
+  it("a região viva traz só o aviso; o formulário de desbloquear fica fora dela", () => {
+    render(
+      <BlockNotice
+        taskId="t1"
+        version={3}
+        block={block}
+        canUnblock
+        timeZone={timeZone}
+      />,
+    );
+    const notice = screen.getByRole("status");
+    expect(notice.textContent).toContain("Aguardando peça");
+    expect(within(notice).queryByRole("textbox")).toBeNull();
+    expect(within(notice).queryByRole("button")).toBeNull();
+    expect(screen.getByRole("region", { name: "Bloqueada" })).toContainElement(
+      screen.getByRole("textbox"),
+    );
+  });
+
   it("contrato: desbloquear envia tarefa, versão e observação", async () => {
     actions.unblockTaskAction.mockResolvedValue({
       status: "success",

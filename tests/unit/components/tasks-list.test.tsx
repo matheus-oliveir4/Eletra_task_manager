@@ -383,10 +383,8 @@ describe("/projetos/[id]/tarefas", () => {
       title: "Tarefas — Subestação Norte",
     });
     render(<TasksLoading />);
-    expect(screen.getByLabelText("Carregando tarefas")).toHaveAttribute(
-      "aria-busy",
-      "true",
-    );
+    // Anunciado como status (mesmo padrão de (app)/loading.tsx), sem nome numa div genérica.
+    expect(screen.getByRole("status")).toHaveTextContent("Carregando…");
   });
 });
 
@@ -527,10 +525,13 @@ describe("/projetos/[id]/tarefas/[numero]", () => {
       }),
     );
     const { unmount } = render(await TaskPage(params("p1", "12")));
-    const notice = screen.getByRole("status");
-    expect(notice.textContent).toContain("Aguardando peça");
+    expect(screen.getByRole("status").textContent).toContain("Aguardando peça");
+    // O desbloqueio fica na seção do bloqueio, fora da região viva.
     expect(
-      within(notice).getByRole("button", { name: "Desbloquear" }),
+      within(screen.getByRole("region", { name: "Bloqueada" })).getByRole(
+        "button",
+        { name: "Desbloquear" },
+      ),
     ).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Bloquear" })).toBeNull();
     expect(
@@ -600,6 +601,15 @@ describe("/projetos/[id]/tarefas/[numero]", () => {
     getTaskDetail.mockRejectedValue(
       new DomainError("NOT_FOUND", NOT_FOUND_MESSAGE),
     );
+    await expect(TaskPage(params("p1", "12"))).rejects.toThrow(
+      "NEXT_NOT_FOUND",
+    );
+    getTaskDetail.mockReset();
+    getTaskDetail.mockResolvedValue(detail());
+    getTaskTimeline.mockRejectedValue(
+      new DomainError("NOT_FOUND", NOT_FOUND_MESSAGE),
+    );
+    // A tarefa pode sumir entre o detalhe e a linha do tempo: segue 404, não o error.tsx.
     await expect(TaskPage(params("p1", "12"))).rejects.toThrow(
       "NEXT_NOT_FOUND",
     );

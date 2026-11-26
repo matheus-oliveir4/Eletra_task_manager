@@ -1,5 +1,6 @@
 "use client";
 
+import { unstable_rethrow } from "next/navigation";
 import { useActionState } from "react";
 import { IDLE_STATE, type FormState } from "@/lib/form-state";
 
@@ -15,7 +16,9 @@ export function useSafeAction(
   return useActionState(async (previous: FormState, data: FormData) => {
     try {
       return await action(previous, data);
-    } catch {
+    } catch (error) {
+      // Redirect e 404 do Next (ex.: sessão expirada → /login) seguem adiante.
+      unstable_rethrow(error);
       return FAILED;
     }
   }, IDLE_STATE);

@@ -74,11 +74,11 @@ export function BlockNotice({
 
   return (
     <section
-      role="status"
       aria-labelledby="tarefa-bloqueio"
       className="border-warning/60 bg-warning/10 grid gap-4 rounded-lg border border-l-4 p-4"
     >
-      <div className="grid gap-1.5">
+      {/* Só o aviso fica na região viva; o formulário de desbloquear tem a própria mensagem. */}
+      <div role="status" className="grid gap-1.5">
         <h2
           id="tarefa-bloqueio"
           className="font-display flex items-center gap-2 text-lg font-semibold"

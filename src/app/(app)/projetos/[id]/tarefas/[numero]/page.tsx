@@ -97,7 +97,8 @@ export default async function TaskPage({ params }: Params) {
   const projectId = routeIdOrNotFound(id);
   const number = numberOrNotFound(numero);
   const task = await orNotFound(getTaskDetail(actor, projectId, number));
-  const timeline = await getTaskTimeline(actor, task.id);
+  // A tarefa pode sumir entre as duas leituras: também vira 404.
+  const timeline = await orNotFound(getTaskTimeline(actor, task.id));
   const timeZone = actor.organization.timezone;
   const parent = task.trail.at(-1);
 
@@ -178,9 +179,13 @@ export default async function TaskPage({ params }: Params) {
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
         {/* No celular, status e pessoas vêm antes do conteúdo; no desktop, na coluna lateral. */}
         <aside
-          aria-label="Andamento e pessoas"
+          aria-labelledby="tarefa-andamento"
           className="grid content-start gap-6 lg:sticky lg:top-6 lg:col-start-2 lg:row-start-1 lg:self-start"
         >
+          {/* Vem logo depois do <h1> no DOM: o <h2> evita pular para os <h3> de pessoas. */}
+          <h2 id="tarefa-andamento" className="sr-only">
+            Andamento e pessoas
+          </h2>
           {task.can.progress ? (
             <TaskStatusSelect
               taskId={task.id}

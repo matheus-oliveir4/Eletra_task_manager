@@ -4,6 +4,7 @@ import {
   createProjectViaUi,
   createSpaceViaMaster,
   MASTER_STATE,
+  seedTaskDetailViaUi,
 } from "./helpers";
 
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
@@ -23,17 +24,20 @@ async function seriousViolations(page: Page, theme: "light" | "dark") {
     );
 }
 
-/** Um projeto do master, para auditar a visão geral e as configurações. */
+/** Um projeto do master com uma tarefa completa, para auditar as telas do projeto e de tarefas. */
 let projectId = "";
+let taskNumber = 0;
 test.beforeAll(async ({ browser }) => {
   const space = `Espaço A11y ${Date.now()}`;
   await createSpaceViaMaster(browser, space);
   const context = await browser.newContext({ storageState: MASTER_STATE });
+  const page = await context.newPage();
   projectId = await createProjectViaUi(
-    await context.newPage(),
+    page,
     `Projeto A11y ${Date.now()}`,
     space,
   );
+  taskNumber = await seedTaskDetailViaUi(page, projectId);
   await context.close();
 });
 
@@ -49,6 +53,12 @@ const MASTER_PATHS: [string, () => string][] = [
   [
     "/projetos/[id]/configuracoes",
     () => `/projetos/${projectId}/configuracoes`,
+  ],
+  ["/projetos/[id]/tarefas", () => `/projetos/${projectId}/tarefas`],
+  ["/projetos/[id]/tarefas/nova", () => `/projetos/${projectId}/tarefas/nova`],
+  [
+    "/projetos/[id]/tarefas/[numero]",
+    () => `/projetos/${projectId}/tarefas/${taskNumber}`,
   ],
 ];
 

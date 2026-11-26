@@ -1,0 +1,208 @@
+import { expect, test, type Page } from "@playwright/test";
+import {
+  createProjectViaUi,
+  createSpaceViaMaster,
+  createTaskViaUi,
+  openTask,
+  person,
+  shareWithPerson,
+  signedInUser,
+} from "./helpers";
+
+const tasksUrl = (id: string) => `/projetos/${id}/tarefas`;
+
+async function changeStatus(page: Page, status: string) {
+  const form = page.getByRole("form", { name: "Mudar status" });
+  await form.getByLabel("Status").selectOption({ label: status });
+  await form.getByRole("button", { name: "Mudar status" }).click();
+  await expect(page.getByText("Status atualizado.")).toBeVisible();
+}
+
+/** Valor de uma contagem do cartão Tarefas da visão geral. */
+function summaryStat(page: Page, label: string) {
+  return page
+    .getByRole("region", { name: /^Tarefas/ })
+    .locator("div", { has: page.getByText(label, { exact: true }) })
+    .locator("dd");
+}
+
+test("AC-03 e AC-06: subtarefas com responsáveis próprios e andamento consolidado visto por outro integrante", async ({
+  browser,
+}, testInfo) => {
+  const retry = testInfo.retry;
+  const owner = person("E2E4101", retry, "Ana Gestora AC03");
+  const bia = person("E2E4102", retry, "Bia Campo AC03");
+  const caio = person("E2E4103", retry, "Caio Campo AC03");
+  const space = `Espaço AC03 R${retry}`;
+
+  const a = await signedInUser(browser, owner, "MEMBER");
+  const b = await signedInUser(browser, bia, "MEMBER");
+  const c = await signedInUser(browser, caio, "MEMBER");
+  await createSpaceViaMaster(browser, space);
+  const id = await createProjectViaUi(a.page, `Projeto AC03 R${retry}`, space);
+  await shareWithPerson(a.page, id, bia, "EDIT");
+  await shareWithPerson(a.page, id, caio, "EDIT");
+
+  // AC-03: a gestora divide a tarefa entre duas pessoas, com prazos diferentes.
+  const main = await createTaskViaUi(a.page, id, {
+    title: "Implantar telemetria na subestação",
+  });
+  const first = await createTaskViaUi(a.page, id, {
+    title: "Instalar concentradores",
+    assignee: bia.name,
+    dueDate: "2027-03-10",
+    parentNumber: main,
+  });
+  await createTaskViaUi(a.page, id, {
+    title: "Configurar o servidor de coleta",
+    assignee: caio.name,
+    dueDate: "2027-03-20",
+    parentNumber: main,
+  });
+  await openTask(a.page, id, main);
+  const progress = a.page.getByRole("progressbar", {
+    name: "Andamento das subtarefas",
+  });
+  await expect(progress).toHaveAttribute("aria-valuetext", "0 de 2 concluídas");
+  const subtasks = a.page.getByRole("list", {
+    name: `Subtarefas de T-${main}`,
+  });
+  await expect(subtasks).toContainText(bia.name);
+  await expect(subtasks).toContainText(caio.name);
+  await expect(subtasks).toContainText("10/03/2027");
+  await expect(subtasks).toContainText("20/03/2027");
+
+  // AC-06: Bia conclui a sua subtarefa; a gestora vê ao recarregar.
+  await openTask(b.page, id, first);
+  await changeStatus(b.page, "Concluído");
+
+  await a.page.reload();
+  await expect(progress).toHaveAttribute("aria-valuetext", "1 de 2 concluídas");
+
+  await a.page.goto(tasksUrl(id));
+  await a.page
+    .getByRole("button", { name: `Mostrar 2 subtarefas de T-${main}` })
+    .click();
+  await expect(
+    a.page.getByRole("row", { name: /Instalar concentradores/ }),
+  ).toContainText("Concluído");
+
+  await a.page.goto(`/projetos/${id}`);
+  await expect(summaryStat(a.page, "Concluído")).toHaveText("1");
+  await expect(summaryStat(a.page, "Não iniciado")).toHaveText("2");
+
+  await a.context.close();
+  await b.context.close();
+  await c.context.close();
+});
+
+test("AC-20: a segunda edição simultânea recebe conflito com autor e horário", async ({
+  browser,
+}, testInfo) => {
+  const retry = testInfo.retry;
+  const owner = person("E2E4201", retry, "Ana Gestora AC20");
+  const space = `Espaço AC20 R${retry}`;
+
+  const a = await signedInUser(browser, owner, "MEMBER");
+  await createSpaceViaMaster(browser, space);
+  const id = await createProjectViaUi(a.page, `Projeto AC20 R${retry}`, space);
+  const number = await createTaskViaUi(a.page, id, {
+    title: "Revisar o contrato",
+  });
+
+  const second = await a.context.newPage();
+  for (const page of [a.page, second]) {
+    await openTask(page, id, number);
+    await page.getByText("Editar dados da tarefa").click();
+  }
+
+  await a.page.getByLabel("Título").fill("Revisar o contrato com o jurídico");
+  await a.page.getByRole("button", { name: "Salvar alterações" }).click();
+  await expect(a.page.getByText("Tarefa salva.")).toBeVisible();
+
+  await second.getByLabel("Título").fill("Revisar o contrato até sexta");
+  await second.getByRole("button", { name: "Salvar alterações" }).click();
+  await expect(
+    second.getByRole("alert").filter({ hasText: "Esta tarefa" }),
+  ).toContainText(
+    new RegExp(
+      `Esta tarefa foi alterada por ${owner.name} em \\d{2}/\\d{2}/\\d{4}, \\d{2}:\\d{2}`,
+    ),
+  );
+  await expect(second.getByLabel("Título")).toHaveValue(
+    "Revisar o contrato até sexta",
+  );
+
+  await second.reload();
+  await expect(second.getByRole("heading", { level: 1 })).toContainText(
+    "Revisar o contrato com o jurídico",
+  );
+
+  await a.context.close();
+});
+
+test("convidado responsável muda o status e não edita os dados da tarefa", async ({
+  browser,
+}, testInfo) => {
+  const retry = testInfo.retry;
+  const owner = person("E2E4301", retry, "Ana Gestora Convite");
+  const guest = person("E2E4302", retry, "Gabi Convidada Tarefa");
+  const space = `Espaço Convidado R${retry}`;
+
+  const a = await signedInUser(browser, owner, "MEMBER");
+  const g = await signedInUser(browser, guest, "GUEST");
+  await createSpaceViaMaster(browser, space);
+  const id = await createProjectViaUi(
+    a.page,
+    `Projeto Convidado R${retry}`,
+    space,
+  );
+  await shareWithPerson(a.page, id, guest, "VIEW");
+  const number = await createTaskViaUi(a.page, id, {
+    title: "Validar o relatório de campo",
+    assignee: guest.name,
+  });
+
+  await openTask(g.page, id, number);
+  await expect(g.page.getByText("Editar dados da tarefa")).toHaveCount(0);
+  await expect(g.page.getByLabel("Novo responsável")).toHaveCount(0);
+  await changeStatus(g.page, "Em andamento");
+  await g.page.reload();
+  await expect(
+    g.page.getByRole("main").locator("header").getByText("Em andamento"),
+  ).toBeVisible();
+
+  await g.page.goto(tasksUrl(id));
+  await expect(g.page.getByRole("link", { name: "Nova tarefa" })).toHaveCount(
+    0,
+  );
+
+  await a.context.close();
+  await g.context.close();
+});
+
+test("link direto de tarefa sem acesso ao projeto é 404", async ({
+  browser,
+}, testInfo) => {
+  const retry = testInfo.retry;
+  const owner = person("E2E4401", retry, "Ana Gestora 404");
+  const outsider = person("E2E4402", retry, "Caio Fora 404");
+  const space = `Espaço Tarefa 404 R${retry}`;
+
+  const a = await signedInUser(browser, owner, "MEMBER");
+  const c = await signedInUser(browser, outsider, "MEMBER");
+  await createSpaceViaMaster(browser, space);
+  const id = await createProjectViaUi(a.page, `Projeto 404 R${retry}`, space);
+  const number = await createTaskViaUi(a.page, id, {
+    title: "Tarefa reservada",
+  });
+
+  await c.page.goto(`${tasksUrl(id)}/${number}`);
+  await expect(
+    c.page.getByRole("heading", { level: 1, name: "Tarefa não encontrada" }),
+  ).toBeVisible();
+  await expect(c.page.getByText("Tarefa reservada")).toHaveCount(0);
+
+  await a.context.close();
+  await c.context.close();
+});

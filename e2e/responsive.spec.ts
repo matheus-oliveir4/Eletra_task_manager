@@ -3,21 +3,25 @@ import {
   createProjectViaUi,
   createSpaceViaMaster,
   MASTER_STATE,
+  seedTaskDetailViaUi,
 } from "./helpers";
 
 test.use({ storageState: MASTER_STATE });
 
-/** Um projeto do master, para conferir a visão geral e as configurações no celular. */
+/** Um projeto do master com uma tarefa completa, para conferir as telas no celular. */
 let projectId = "";
+let taskNumber = 0;
 test.beforeAll(async ({ browser }) => {
   const space = `Espaço Celular ${Date.now()}`;
   await createSpaceViaMaster(browser, space);
   const context = await browser.newContext({ storageState: MASTER_STATE });
+  const page = await context.newPage();
   projectId = await createProjectViaUi(
-    await context.newPage(),
+    page,
     `Projeto Celular ${Date.now()}`,
     space,
   );
+  taskNumber = await seedTaskDetailViaUi(page, projectId);
   await context.close();
 });
 
@@ -33,6 +37,12 @@ const PATHS: [string, () => string][] = [
   [
     "/projetos/[id]/configuracoes",
     () => `/projetos/${projectId}/configuracoes`,
+  ],
+  ["/projetos/[id]/tarefas", () => `/projetos/${projectId}/tarefas`],
+  ["/projetos/[id]/tarefas/nova", () => `/projetos/${projectId}/tarefas/nova`],
+  [
+    "/projetos/[id]/tarefas/[numero]",
+    () => `/projetos/${projectId}/tarefas/${taskNumber}`,
   ],
 ];
 

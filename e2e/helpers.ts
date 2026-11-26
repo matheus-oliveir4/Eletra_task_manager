@@ -1,4 +1,5 @@
 import { expect, type Browser, type Page } from "@playwright/test";
+import { matriculaForRetry } from "./identity";
 
 export const MASTER = {
   matricula: "E2E0001",
@@ -157,4 +158,112 @@ export async function createProjectViaUi(
   await expect(page).toHaveURL(/\/projetos\/[^/]+$/);
   await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
   return new URL(page.url()).pathname.split("/").at(-1) ?? "";
+}
+
+/** Pessoa de teste com matrícula própria por tentativa (a anterior já existe no banco). */
+export function person(base: string, retry: number, name: string): TestUser {
+  return {
+    matricula: matriculaForRetry(base, retry),
+    name,
+    password: `senha-${base.toLowerCase()}-e2e`,
+  };
+}
+
+/** Compartilha o projeto com a pessoa pelo painel das configurações. */
+export async function shareWithPerson(
+  page: Page,
+  projectId: string,
+  user: TestUser,
+  level: "VIEW" | "COMMENT" | "EDIT" | "ADMIN" = "VIEW",
+) {
+  await page.goto(`/projetos/${projectId}/configuracoes`);
+  const target = page.locator("#compartilhar-alvo");
+  const value = await target
+    .locator("option", { hasText: user.name })
+    .getAttribute("value");
+  await target.selectOption(value ?? "");
+  await page.locator("#compartilhar-nivel").selectOption(level);
+  await page.getByRole("button", { name: "Compartilhar" }).click();
+  await expect(
+    page
+      .getByRole("list", { name: "Com acesso" })
+      .getByText(user.name, { exact: true }),
+  ).toBeVisible();
+}
+
+export type NewTask = {
+  title: string;
+  /** Nome da pessoa responsável, como aparece no seletor. */
+  assignee?: string;
+  /** AAAA-MM-DD. */
+  dueDate?: string;
+  /** Número da principal, para criar subtarefa. */
+  parentNumber?: number;
+};
+
+/** Cria a tarefa pela página Nova tarefa e devolve o número (da URL do detalhe). */
+export async function createTaskViaUi(
+  page: Page,
+  projectId: string,
+  task: NewTask,
+) {
+  const query = task.parentNumber ? `?pai=${task.parentNumber}` : "";
+  await page.goto(`/projetos/${projectId}/tarefas/nova${query}`);
+  await page.getByLabel("Título").fill(task.title);
+  if (task.assignee)
+    await page
+      .getByLabel("Responsável (opcional)")
+      .selectOption({ label: task.assignee });
+  if (task.dueDate)
+    await page.getByLabel("Vencimento (opcional)").fill(task.dueDate);
+  await page
+    .getByRole("button", {
+      name: task.parentNumber ? "Criar subtarefa" : "Criar tarefa",
+    })
+    .click();
+  await expect(page).toHaveURL(/\/tarefas\/\d+$/);
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(
+    task.title,
+  );
+  return Number(new URL(page.url()).pathname.split("/").at(-1));
+}
+
+export async function openTask(page: Page, projectId: string, number: number) {
+  await page.goto(`/projetos/${projectId}/tarefas/${number}`);
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(
+    `T-${number}`,
+  );
+}
+
+/**
+ * Tarefa com subtarefa, item de checklist e bloqueio, para auditar o detalhe completo
+ * (axe e celular). Devolve o número da principal.
+ */
+export async function seedTaskDetailViaUi(page: Page, projectId: string) {
+  const number = await createTaskViaUi(page, projectId, {
+    title: "Instalar medidores do lote piloto",
+    dueDate: "2026-01-15",
+  });
+  await createTaskViaUi(page, projectId, {
+    title: "Conferir lacres",
+    parentNumber: number,
+  });
+  await openTask(page, projectId, number);
+  const checklist = page.getByRole("form", {
+    name: "Adicionar item à checklist",
+  });
+  await checklist.getByLabel("Novo item").fill("Separar ferramentas");
+  await checklist.getByRole("button", { name: "Adicionar" }).click();
+  await expect(
+    page.getByRole("list", { name: "Itens da checklist" }),
+  ).toContainText("Separar ferramentas");
+  await page.getByRole("button", { name: "Bloquear", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Motivo").fill("Aguardando liberação do cliente");
+  await dialog.getByRole("button", { name: "Bloquear" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(
+    page.getByText("Aguardando liberação do cliente").first(),
+  ).toBeVisible();
+  return number;
 }

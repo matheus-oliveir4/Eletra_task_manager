@@ -3,18 +3,10 @@ import {
   createProjectViaUi,
   createSpaceViaMaster,
   createTeamViaMaster,
+  person,
+  shareWithPerson,
   signedInUser,
-  type TestUser,
 } from "./helpers";
-import { matriculaForRetry } from "./identity";
-
-function person(base: string, retry: number, name: string): TestUser {
-  return {
-    matricula: matriculaForRetry(base, retry),
-    name,
-    password: `senha-${base.toLowerCase()}-e2e`,
-  };
-}
 
 const settingsUrl = (id: string) => `/projetos/${id}/configuracoes`;
 
@@ -29,22 +21,6 @@ async function searchResult(page: Page, name: string) {
   await page.goto(`/projetos?q=${encodeURIComponent(name)}`);
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   return page.getByRole("link", { name, exact: true });
-}
-
-/** Compartilha com a pessoa pelo painel das configurações. */
-async function shareWithPerson(page: Page, id: string, user: TestUser) {
-  await page.goto(settingsUrl(id));
-  const target = page.locator("#compartilhar-alvo");
-  const value = await target
-    .locator("option", { hasText: user.name })
-    .getAttribute("value");
-  await target.selectOption(value ?? "");
-  await page.getByRole("button", { name: "Compartilhar" }).click();
-  await expect(
-    page
-      .getByRole("list", { name: "Com acesso" })
-      .getByText(user.name, { exact: true }),
-  ).toBeVisible();
 }
 
 test("AC-01: projeto compartilhado com equipe em Ver chega ao integrante, sem edição", async ({

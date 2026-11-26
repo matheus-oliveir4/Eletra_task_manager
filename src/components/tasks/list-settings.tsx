@@ -100,7 +100,7 @@ function RenameListForm({
       {failure?.conflict ? (
         <ConflictAlert
           conflict={failure.conflict}
-          subject="Esta lista"
+          subject="Esta lista foi alterada"
           timeZone={timeZone}
         />
       ) : failure && !failure.fieldErrors ? (

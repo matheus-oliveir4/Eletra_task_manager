@@ -14,7 +14,7 @@ export function ConflictAlert({
   timeZone,
 }: {
   conflict: ConflictInfo;
-  /** Ex.: "Este status", "Esta lista". */
+  /** Frase com o gênero certo, ex.: "Este status foi alterado", "Esta lista foi alterada". */
   subject: string;
   timeZone: string;
 }) {
@@ -30,7 +30,7 @@ export function ConflictAlert({
       <CircleAlert aria-hidden />
       <AlertDescription className="grid gap-2">
         <span>
-          {subject} foi alterado por {conflict.by ?? "outra pessoa"}
+          {subject} por {conflict.by ?? "outra pessoa"}
           {conflict.at ? ` em ${formatDateTime(conflict.at, timeZone)}` : ""}. O
           que você digitou foi mantido.
         </span>

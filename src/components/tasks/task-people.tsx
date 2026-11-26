@@ -56,7 +56,7 @@ function ActionForm({
       {failure?.conflict ? (
         <ConflictAlert
           conflict={failure.conflict}
-          subject="Esta tarefa"
+          subject="Esta tarefa foi alterada"
           timeZone={timeZone}
         />
       ) : failure && !failure.fieldErrors ? (

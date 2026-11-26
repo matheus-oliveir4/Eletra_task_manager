@@ -37,7 +37,7 @@ function FormFailure({
     return (
       <ConflictAlert
         conflict={failure.conflict}
-        subject="Esta tarefa"
+        subject="Esta tarefa foi alterada"
         timeZone={timeZone}
       />
     );

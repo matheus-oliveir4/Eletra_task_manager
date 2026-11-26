@@ -162,7 +162,7 @@ function EditStatusForm({
       {failure?.conflict ? (
         <ConflictAlert
           conflict={failure.conflict}
-          subject="Este status"
+          subject="Este status foi alterado"
           timeZone={timeZone}
         />
       ) : failure && !failure.fieldErrors ? (

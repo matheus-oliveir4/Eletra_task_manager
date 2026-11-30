@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { ReactElement } from "react";
+import { type ReactElement, useActionState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { SelectField } from "@/components/forms/select-field";
 import { chooseOption, submittedValue } from "../../support/choose";
@@ -18,6 +18,27 @@ function renderInForm(ui: ReactElement) {
 }
 
 const options = [{ value: "a", label: "Opção A" }];
+
+/** Formulário com action do React 19: a action devolve o valor enviado, como os `values` de uma falha. */
+function ActionForm({ onChange }: { onChange: (event: unknown) => void }) {
+  const [sent, action] = useActionState(
+    async (_previous: string, data: FormData) => String(data.get("priority")),
+    "LOW",
+  );
+  return (
+    <form aria-label="teste" action={action}>
+      <SelectField
+        label="Prioridade"
+        name="priority"
+        defaultValue={sent}
+        options={priorities}
+        onChange={onChange}
+      />
+      <p>Enviado: {sent}</p>
+      <button type="submit">Enviar</button>
+    </form>
+  );
+}
 
 describe("SelectField", () => {
   it("liga dica, erro e aria-describedby externo", () => {
@@ -183,6 +204,22 @@ describe("SelectField", () => {
       "Sem pasta",
     );
     expect(submittedValue(form, "folderId")).toBe("");
+  });
+
+  it("depois de uma action mantém o valor devolvido, sem key, e a limpeza não avisa mudança", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(<ActionForm onChange={onChange} />);
+    await chooseOption(user, "Prioridade", "Alta");
+    await user.click(screen.getByRole("button", { name: "Enviar" }));
+    await screen.findByText("Enviado: HIGH");
+
+    const form = screen.getByRole("form", { name: "teste" }) as HTMLFormElement;
+    expect(
+      screen.getByRole("combobox", { name: "Prioridade" }),
+    ).toHaveTextContent("Alta");
+    expect(submittedValue(form, "priority")).toBe("HIGH");
+    expect(onChange.mock.calls).toEqual([[{ target: { value: "HIGH" } }]]);
   });
 
   it("controlado: mostra o value recebido e só avisa a mudança", async () => {

@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { ReactElement } from "react";
-import { describe, expect, it } from "vitest";
+import { type ReactElement, useActionState } from "react";
+import { describe, expect, it, vi } from "vitest";
 import { PersonField } from "@/components/forms/person-field";
 import { chooseOption, submittedValue } from "../../support/choose";
 
@@ -15,6 +15,27 @@ function renderInForm(ui: ReactElement) {
   const result = render(<form aria-label="teste">{ui}</form>);
   const form = screen.getByRole("form", { name: "teste" }) as HTMLFormElement;
   return { ...result, form };
+}
+
+/** Formulário com action do React 19: a action devolve o valor enviado, como os `values` de uma falha. */
+function ActionForm({ onChange }: { onChange: (event: unknown) => void }) {
+  const [sent, action] = useActionState(
+    async (_previous: string, data: FormData) => String(data.get("assigneeId")),
+    "u1",
+  );
+  return (
+    <form aria-label="teste" action={action}>
+      <PersonField
+        label="Responsável"
+        name="assigneeId"
+        defaultValue={sent}
+        options={people}
+        onChange={onChange}
+      />
+      <p>Enviado: {sent}</p>
+      <button type="submit">Enviar</button>
+    </form>
+  );
 }
 
 describe("PersonField", () => {
@@ -87,6 +108,42 @@ describe("PersonField", () => {
     await user.click(screen.getByLabelText("Equipe"));
     await user.type(await screen.findByPlaceholderText("Buscar equipe"), "x");
     expect(await screen.findByText("Nenhuma equipe encontrada.")).toBeVisible();
+  });
+
+  it("depois de uma action mantém a pessoa devolvida, sem key, e a limpeza não avisa mudança", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(<ActionForm onChange={onChange} />);
+    await chooseOption(user, "Responsável", /Maria/);
+    await user.click(screen.getByRole("button", { name: "Enviar" }));
+    await screen.findByText("Enviado: u2");
+
+    const form = screen.getByRole("form", { name: "teste" }) as HTMLFormElement;
+    expect(
+      screen.getByRole("combobox", { name: "Responsável" }),
+    ).toHaveTextContent("Maria Souza");
+    expect(submittedValue(form, "assigneeId")).toBe("u2");
+    expect(onChange.mock.calls).toEqual([[{ target: { value: "u2" } }]]);
+  });
+
+  it("abre pelas setas com a pessoa atual destacada; Enter mantém a escolha", async () => {
+    const user = userEvent.setup();
+    const { form } = renderInForm(
+      <PersonField
+        label="Responsável"
+        name="assigneeId"
+        defaultValue="u1"
+        options={people}
+      />,
+    );
+    screen.getByRole("combobox", { name: "Responsável" }).focus();
+    await user.keyboard("{ArrowDown}");
+    expect(
+      await screen.findByRole("option", { name: /João Câmara/ }),
+    ).toHaveAttribute("aria-selected", "true");
+    await user.keyboard("{Enter}");
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+    expect(submittedValue(form, "assigneeId")).toBe("u1");
   });
 
   it("volta à opção vazia e envia vazio", async () => {

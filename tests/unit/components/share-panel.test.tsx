@@ -251,6 +251,27 @@ describe("SharePanel — compartilhar", () => {
     );
   });
 
+  it("recusa do servidor mantém o nível e o Financeiro escolhidos", async () => {
+    const user = userEvent.setup();
+    shareProjectAction.mockResolvedValue({
+      status: "error",
+      message: "Não foi possível compartilhar.",
+      values: {
+        targetType: "user",
+        targetId: "u1",
+        level: "EDIT",
+        finance: "on",
+      },
+    });
+    renderPanel();
+    await chooseOption(user, "Nível", "Editar");
+    await user.click(screen.getByRole("checkbox", { name: "Financeiro" }));
+    await user.click(screen.getByRole("button", { name: "Compartilhar" }));
+    await screen.findByText("Não foi possível compartilhar.");
+    expect(screen.getByRole("checkbox", { name: "Financeiro" })).toBeChecked();
+    expect(fieldValue(screen.getByLabelText("Nível"))).toBe("EDIT");
+  });
+
   it("sem candidatos, explica em vez de mostrar o formulário", () => {
     renderPanel({ candidates: { users: [], teams: [] } });
     expect(

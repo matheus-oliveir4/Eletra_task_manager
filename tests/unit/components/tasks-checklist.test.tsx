@@ -223,6 +223,33 @@ describe("Checklist", () => {
     });
   });
 
+  it("marcar e desmarcar o mesmo item envia uma vez cada (a limpeza do formulário não reenvia)", async () => {
+    actions.toggleChecklistItemAction.mockResolvedValue({
+      status: "success",
+      message: "ok",
+    });
+    const withBornes = (done: boolean, version: number): ChecklistEntry[] => [
+      items[0],
+      { ...items[1], done, version },
+    ];
+    const { rerender } = render(<Checklist {...full} />);
+    const box = () => screen.getByRole("checkbox", { name: "Apertar bornes" });
+
+    await userEvent.click(box());
+    await vi.waitFor(() => expect(toast.success).toHaveBeenCalledTimes(1));
+    rerender(<Checklist {...full} items={withBornes(true, 2)} />);
+
+    await userEvent.click(box());
+    await vi.waitFor(() => expect(toast.success).toHaveBeenCalledTimes(2));
+    rerender(<Checklist {...full} items={withBornes(false, 3)} />);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    const sent = actions.toggleChecklistItemAction.mock.calls.map(
+      ([, data]: [unknown, FormData]) => data.get("done"),
+    );
+    expect(sent).toEqual(["true", "false"]);
+  });
+
   it("marcar em conflito avisa e recarrega", async () => {
     actions.toggleChecklistItemAction.mockResolvedValue(CONFLICT);
     render(<Checklist {...full} />);

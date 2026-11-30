@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import {
+  chooseOption,
   createProjectViaUi,
   createSpaceViaMaster,
   createTaskViaUi,
@@ -13,7 +14,7 @@ const tasksUrl = (id: string) => `/projetos/${id}/tarefas`;
 
 async function changeStatus(page: Page, status: string) {
   const form = page.getByRole("form", { name: "Mudar status" });
-  await form.getByLabel("Status").selectOption({ label: status });
+  await chooseOption(page, form.getByLabel("Status"), status);
   await form.getByRole("button", { name: "Mudar status" }).click();
   await expect(page.getByText("Status atualizado.")).toBeVisible();
 }

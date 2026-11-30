@@ -1,4 +1,9 @@
-import { expect, type Browser, type Page } from "@playwright/test";
+import {
+  expect,
+  type Browser,
+  type Locator,
+  type Page,
+} from "@playwright/test";
 import { matriculaForRetry, personOption } from "./identity";
 
 export const MASTER = {
@@ -7,6 +12,37 @@ export const MASTER = {
   password: "senha-master-e2e-1",
 };
 export const MASTER_STATE = "e2e/.auth/master.json";
+
+const ROLE_LABELS: Record<string, string> = {
+  ADMIN: "Administrador",
+  MEMBER: "Integrante",
+  GUEST: "Convidado",
+};
+
+const LEVEL_LABELS = {
+  VIEW: "Ver",
+  COMMENT: "Comentar",
+  EDIT: "Editar",
+  ADMIN: "Administrar",
+} as const;
+
+/**
+ * Abre um campo de seleção do design system (SelectField ou PersonField) e escolhe a opção pelo nome:
+ * texto exato ou RegExp. A lista abre num portal, por isso a opção é procurada na página.
+ */
+export async function chooseOption(
+  page: Page,
+  field: Locator,
+  option: string | RegExp,
+) {
+  await field.click();
+  await page
+    .getByRole("option", {
+      name: option,
+      exact: typeof option === "string" ? true : undefined,
+    })
+    .click();
+}
 
 export type TestUser = {
   matricula: string;
@@ -51,7 +87,7 @@ export async function createViaMaster(
     const dialog = page.getByRole("dialog");
     await dialog.getByLabel("Matrícula").fill(user.matricula);
     await dialog.getByLabel("Nome", { exact: true }).fill(user.name);
-    await dialog.getByLabel("Papel").selectOption(role);
+    await chooseOption(page, dialog.getByLabel("Papel"), ROLE_LABELS[role]);
     await dialog
       .getByRole("button", { name: "Cadastrar e gerar convite" })
       .click();
@@ -131,12 +167,11 @@ export async function createTeamViaMaster(
     await page.getByRole("link", { name }).first().click();
     await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
     for (const member of members) {
-      const option = page
-        .getByLabel("Pessoa")
-        .locator("option", { hasText: personOption(member.matricula) });
-      await page
-        .getByLabel("Pessoa")
-        .selectOption((await option.getAttribute("value")) ?? "");
+      await chooseOption(
+        page,
+        page.getByLabel("Pessoa"),
+        personOption(member.matricula),
+      );
       await page.getByRole("button", { name: "Adicionar" }).click();
       await expect(
         page.getByRole("list", { name: "Integrantes" }).getByText(member.name),
@@ -153,7 +188,7 @@ export async function createProjectViaUi(
 ) {
   await page.goto("/projetos/novo");
   await page.getByLabel("Nome").fill(name);
-  await page.getByLabel("Espaço").selectOption({ label: spaceName });
+  await chooseOption(page, page.getByLabel("Espaço"), spaceName);
   await page.getByRole("button", { name: "Criar projeto" }).click();
   await expect(page).toHaveURL(/\/projetos\/[^/]+$/);
   await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
@@ -177,12 +212,16 @@ export async function shareWithPerson(
   level: "VIEW" | "COMMENT" | "EDIT" | "ADMIN" = "VIEW",
 ) {
   await page.goto(`/projetos/${projectId}/configuracoes`);
-  const target = page.locator("#compartilhar-alvo");
-  const value = await target
-    .locator("option", { hasText: personOption(user.matricula) })
-    .getAttribute("value");
-  await target.selectOption(value ?? "");
-  await page.locator("#compartilhar-nivel").selectOption(level);
+  await chooseOption(
+    page,
+    page.locator("#compartilhar-alvo"),
+    personOption(user.matricula),
+  );
+  await chooseOption(
+    page,
+    page.locator("#compartilhar-nivel"),
+    LEVEL_LABELS[level],
+  );
   await page.getByRole("button", { name: "Compartilhar" }).click();
   await expect(
     page
@@ -211,9 +250,11 @@ export async function createTaskViaUi(
   await page.goto(`/projetos/${projectId}/tarefas/nova${query}`);
   await page.getByLabel("Título").fill(task.title);
   if (task.assignee)
-    await page
-      .getByLabel("Responsável (opcional)")
-      .selectOption({ label: task.assignee });
+    await chooseOption(
+      page,
+      page.getByLabel("Responsável (opcional)"),
+      task.assignee,
+    );
   if (task.dueDate)
     await page.getByLabel("Vencimento (opcional)").fill(task.dueDate);
   await page

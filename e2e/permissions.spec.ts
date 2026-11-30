@@ -47,9 +47,11 @@ test("adm não pode cadastrar adm nem agir sobre o master", async ({
       .getByRole("button", { name: `Ações para ${admin.name}` }),
   ).toHaveCount(0);
   await page.getByRole("button", { name: "Novo usuário" }).click();
-  await expect(
-    page.getByRole("dialog").getByLabel("Papel").locator("option"),
-  ).toHaveText(["Integrante", "Convidado"]);
+  await page.getByRole("dialog").getByLabel("Papel").click();
+  await expect(page.getByRole("option")).toHaveText([
+    "Integrante",
+    "Convidado",
+  ]);
 });
 
 test("visitante sem sessão é levado ao login", async ({ page }) => {

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import {
+  chooseOption,
   createProjectViaUi,
   createSpaceViaMaster,
   createTeamViaMaster,
@@ -42,9 +43,12 @@ test("AC-01: projeto compartilhado com equipe em Ver chega ao integrante, sem ed
   await a.page.getByRole("link", { name: "Configurações" }).click();
   await expect(a.page).toHaveURL(settingsUrl(id));
   await a.page.getByRole("group", { name: "Tipo" }).getByText("Equipe").click();
-  const target = a.page.locator("#compartilhar-alvo");
-  await target.selectOption({ label: `${team} · 1 integrante` });
-  await expect(a.page.locator("#compartilhar-nivel")).toHaveValue("VIEW");
+  await chooseOption(
+    a.page,
+    a.page.locator("#compartilhar-alvo"),
+    `${team} · 1 integrante`,
+  );
+  await expect(a.page.locator("#compartilhar-nivel")).toHaveText("Ver");
   await a.page.getByRole("button", { name: "Compartilhar" }).click();
   await expect(
     a.page

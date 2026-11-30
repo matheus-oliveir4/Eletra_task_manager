@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import {
+  chooseOption,
   createViaMaster,
   login,
   MASTER,
@@ -48,7 +49,7 @@ test("master copia o convite gerado", async ({ browser }, testInfo) => {
     const dialog = page.getByRole("dialog");
     await dialog.getByLabel("Matrícula").fill(member.matricula);
     await dialog.getByLabel("Nome", { exact: true }).fill(member.name);
-    await dialog.getByLabel("Papel").selectOption("MEMBER");
+    await chooseOption(page, dialog.getByLabel("Papel"), "Integrante");
     await dialog
       .getByRole("button", { name: "Cadastrar e gerar convite" })
       .click();

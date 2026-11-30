@@ -9,13 +9,20 @@ import {
 
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
-async function seriousViolations(page: Page, theme: "light" | "dark") {
+async function seriousViolations(
+  page: Page,
+  theme: "light" | "dark",
+  disableRules: string[] = [],
+) {
   if (theme === "dark") {
     await expect(page.locator("html")).toHaveClass(/\bdark\b/);
   } else {
     await expect(page.locator("html")).not.toHaveClass(/\bdark\b/);
   }
-  const results = await new AxeBuilder({ page }).withTags(TAGS).analyze();
+  const results = await new AxeBuilder({ page })
+    .withTags(TAGS)
+    .disableRules(disableRules)
+    .analyze();
   return results.violations
     .filter(({ impact }) => impact === "serious" || impact === "critical")
     .map(
@@ -85,6 +92,27 @@ for (const theme of ["light", "dark"] as const) {
           expect(await seriousViolations(page, theme)).toEqual([]);
         });
       }
+
+      // As listas dos seletores abrem num portal: o axe só as vê abertas.
+      test("listas abertas de Prioridade e Responsável sem violações sérias", async ({
+        page,
+      }) => {
+        await page.goto(`/projetos/${projectId}/tarefas/nova`);
+        await page.getByLabel("Prioridade").click();
+        await expect(page.getByRole("listbox")).toBeVisible();
+        // Com a lista aberta, o Radix marca o resto da página com aria-hidden e prende o foco na lista
+        // (Tab não sai dela); o axe acusa aria-hidden-focus nos elementos focáveis ocultos, que o
+        // teclado não alcança. Só esta regra fica de fora, só nesta checagem.
+        expect(
+          await seriousViolations(page, theme, ["aria-hidden-focus"]),
+        ).toEqual([]);
+        await page.keyboard.press("Escape");
+        await page.getByLabel("Responsável (opcional)").click();
+        await expect(
+          page.getByPlaceholder("Buscar por nome", { exact: true }),
+        ).toBeFocused();
+        expect(await seriousViolations(page, theme)).toEqual([]);
+      });
     });
   });
 }

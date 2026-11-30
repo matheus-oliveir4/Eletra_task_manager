@@ -17,6 +17,13 @@ export function initialValue(
   return options.find((option) => !option.disabled)?.value ?? "";
 }
 
+/** Igual ao nativo: se o valor não está entre as opções, vale a primeira opção habilitada. */
+export function resolveValue(value: string, options: FieldOption[]): string {
+  if (options.length === 0 || options.some((option) => option.value === value))
+    return value;
+  return initialValue(undefined, options);
+}
+
 const normalize = (text: string) =>
   text
     .normalize("NFD")

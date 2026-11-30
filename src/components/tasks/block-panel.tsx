@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { ConflictAlert } from "@/components/forms/conflict-alert";
 import { FormMessage } from "@/components/forms/form-message";
-import { SelectField } from "@/components/forms/select-field";
+import { PersonField } from "@/components/forms/person-field";
 import { SubmitButton } from "@/components/forms/submit-button";
 import { TextareaField } from "@/components/forms/textarea-field";
 import { useFocusFirstError } from "@/components/forms/use-focus-first-error";
@@ -174,7 +174,8 @@ function BlockForm({
         defaultValue={values?.reason ?? ""}
         errors={failure?.fieldErrors?.reason}
       />
-      <SelectField
+      <PersonField
+        searchPlaceholder="Buscar por nome"
         key={`owner:${values?.ownerId ?? ""}`}
         id="tarefa-bloqueio-dono"
         label="Quem resolve (opcional)"

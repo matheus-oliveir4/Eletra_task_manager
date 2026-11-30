@@ -1,8 +1,9 @@
 import { Search } from "lucide-react";
+import { SelectField } from "@/components/forms/select-field";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { controlClassName } from "@/components/ui/control-styles";
 import { PROJECT_STATUSES, PROJECT_STATUS_LABELS } from "@/lib/projects";
 import type { ProjectListFilters } from "@/lib/validation/projects";
 
@@ -32,49 +33,41 @@ export function ProjectsFilters({
           maxLength={100}
         />
       </div>
-      <div className="grid gap-1.5">
-        <Label htmlFor="filtro-projetos-espaco">Espaço</Label>
-        <select
-          id="filtro-projetos-espaco"
-          name="espaco"
-          defaultValue={filters.spaceId ?? ""}
-          className={controlClassName}
-        >
-          <option value="">Todos</option>
-          {spaces.map((space) => (
-            <option key={space.id} value={space.id}>
-              {space.name}
-            </option>
-          ))}
-        </select>
-      </div>
-      <div className="grid gap-1.5">
-        <Label htmlFor="filtro-projetos-situacao">Situação</Label>
-        <select
-          id="filtro-projetos-situacao"
-          name="situacao"
-          defaultValue={filters.status ?? ""}
-          className={controlClassName}
-        >
-          <option value="">Todas</option>
-          {PROJECT_STATUSES.map((value) => (
-            <option key={value} value={value}>
-              {PROJECT_STATUS_LABELS[value]}
-            </option>
-          ))}
-        </select>
-      </div>
+      <SelectField
+        id="filtro-projetos-espaco"
+        label="Espaço"
+        name="espaco"
+        defaultValue={filters.spaceId ?? ""}
+        options={[
+          { value: "", label: "Todos" },
+          ...spaces.map((space) => ({
+            value: space.id,
+            label: space.name,
+          })),
+        ]}
+      />
+      <SelectField
+        id="filtro-projetos-situacao"
+        label="Situação"
+        name="situacao"
+        defaultValue={filters.status ?? ""}
+        options={[
+          { value: "", label: "Todas" },
+          ...PROJECT_STATUSES.map((value) => ({
+            value: value,
+            label: PROJECT_STATUS_LABELS[value],
+          })),
+        ]}
+      />
       <label
         htmlFor="filtro-projetos-arquivados"
         className="flex h-9 items-center gap-2 text-sm font-medium"
       >
-        <input
+        <Checkbox
           id="filtro-projetos-arquivados"
-          type="checkbox"
           name="arquivados"
           value="1"
           defaultChecked={filters.archived}
-          className="accent-primary size-4"
         />
         Somente arquivados
       </label>

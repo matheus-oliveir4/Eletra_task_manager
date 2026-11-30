@@ -1,6 +1,5 @@
 "use client";
 
-import { cn } from "cn";
 import { Share2, UserRound, UsersRound, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import {
@@ -13,6 +12,7 @@ import {
 import { toast } from "sonner";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { FormMessage } from "@/components/forms/form-message";
+import { PersonField } from "@/components/forms/person-field";
 import { SelectField } from "@/components/forms/select-field";
 import { SubmitButton } from "@/components/forms/submit-button";
 import { useFocusFirstError } from "@/components/forms/use-focus-first-error";
@@ -28,7 +28,8 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { controlClassName } from "@/components/ui/control-styles";
+import { Checkbox } from "@/components/ui/checkbox";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { UserStatusBadge } from "@/components/users/status-badges";
 import { formatDateTime } from "@/lib/dates";
 import { IDLE_STATE, type FormState } from "@/lib/form-state";
@@ -197,7 +198,17 @@ function ShareFields({
     <>
       <fieldset className="grid gap-2">
         <legend className="mb-1 text-sm font-medium">Tipo</legend>
-        <div className="flex flex-wrap gap-2">
+        <RadioGroup
+          name="targetType"
+          value={type}
+          onValueChange={(value) => {
+            const next = value as ShareTargetType;
+            setType(next);
+            const first = next === "user" ? users[0]?.id : teams[0]?.id;
+            setTargetId(first ?? "");
+          }}
+          className="flex flex-wrap gap-2"
+        >
           {(
             [
               ["user", "Pessoa", UserRound, users.length],
@@ -206,26 +217,14 @@ function ShareFields({
           ).map(([value, label, Icon, count]) => (
             <label
               key={value}
-              className="has-checked:border-primary has-checked:bg-primary/10 has-focus-visible:ring-ring/50 flex cursor-pointer items-center gap-2 rounded-md border px-3 py-1.5 text-sm has-focus-visible:ring-3 has-disabled:cursor-not-allowed has-disabled:opacity-50"
+              className="has-[[data-state=checked]]:border-primary has-[[data-state=checked]]:bg-primary/10 has-focus-visible:ring-ring/50 flex min-h-8 cursor-pointer items-center gap-2 rounded-md border px-3 py-1.5 text-sm has-focus-visible:ring-3 has-disabled:cursor-not-allowed has-disabled:opacity-50"
             >
-              <input
-                type="radio"
-                name="targetType"
-                value={value}
-                className="sr-only"
-                defaultChecked={type === value}
-                disabled={count === 0}
-                onChange={() => {
-                  setType(value);
-                  const first = value === "user" ? users[0]?.id : teams[0]?.id;
-                  setTargetId(first ?? "");
-                }}
-              />
+              <RadioGroupItem value={value} disabled={count === 0} />
               <Icon className="size-4" aria-hidden />
               {label}
             </label>
           ))}
-        </div>
+        </RadioGroup>
         {errors?.targetType ? (
           <p className="text-destructive text-sm">
             {errors.targetType.join(" ")}
@@ -233,9 +232,17 @@ function ShareFields({
         ) : null}
       </fieldset>
       <div className="grid gap-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-        <SelectField
+        <PersonField
           key={type}
           id="compartilhar-alvo"
+          searchPlaceholder={
+            type === "user" ? "Buscar por nome ou matrícula" : "Buscar equipe"
+          }
+          emptyText={
+            type === "user"
+              ? "Nenhuma pessoa encontrada."
+              : "Nenhuma equipe encontrada."
+          }
           label={type === "user" ? "Pessoa" : "Equipe"}
           name="targetId"
           defaultValue={startTarget}
@@ -248,64 +255,27 @@ function ShareFields({
               : "O acesso vale para quem está na equipe; convidados da equipe não recebem."
           }
         />
-        <div className="grid content-start gap-1.5">
-          <label htmlFor="compartilhar-nivel" className="text-sm font-medium">
-            Nível
-          </label>
-          <select
+        <div className="grid content-start">
+          <SelectField
             key={`${type}:${guest}`}
             id="compartilhar-nivel"
+            label="Nível"
             name="level"
             defaultValue={
               guest && hasLevel(startLevel, "EDIT") ? "COMMENT" : startLevel
             }
-            aria-invalid={errors?.level ? true : undefined}
-            aria-describedby={
-              [
-                guest ? "compartilhar-nivel-dica" : null,
-                errors?.level ? "compartilhar-nivel-erro" : null,
-              ]
-                .filter(Boolean)
-                .join(" ") || undefined
-            }
-            className={controlClassName}
-          >
-            {levelOptions(guest).map((option) => (
-              <option
-                key={option.value}
-                value={option.value}
-                disabled={option.disabled}
-              >
-                {option.label}
-              </option>
-            ))}
-          </select>
-          {guest ? (
-            <p
-              id="compartilhar-nivel-dica"
-              className="text-muted-foreground text-sm"
-            >
-              {GUEST_NOTE}
-            </p>
-          ) : null}
-          {errors?.level ? (
-            <p
-              id="compartilhar-nivel-erro"
-              className="text-destructive text-sm"
-            >
-              {errors.level.join(" ")}
-            </p>
-          ) : null}
+            options={levelOptions(guest)}
+            hint={guest ? GUEST_NOTE : undefined}
+            errors={errors?.level}
+          />
         </div>
       </div>
       {sharing.canGrantFinance ? (
         <div className="grid gap-1">
           <label className="flex w-fit items-center gap-2 text-sm font-medium">
-            <input
+            <Checkbox
               key={String(guest)}
-              type="checkbox"
               name="finance"
-              className="accent-primary size-4"
               disabled={guest}
               defaultChecked={!guest && values?.finance === "on"}
               aria-invalid={errors?.finance ? true : undefined}
@@ -438,11 +408,10 @@ function ActiveShares({ sharing }: { sharing: ProjectSharing }) {
               <div className="flex flex-wrap items-center gap-3">
                 {sharing.canShare ? (
                   <>
-                    <label htmlFor={levelId} className="sr-only">
-                      Nível de {row.target.name}
-                    </label>
-                    <select
+                    <SelectField
                       id={levelId}
+                      label={`Nível de ${row.target.name}`}
+                      labelClassName="sr-only"
                       value={row.level}
                       disabled={pending}
                       onChange={(event) =>
@@ -450,18 +419,9 @@ function ActiveShares({ sharing }: { sharing: ProjectSharing }) {
                           level: event.target.value as PermissionLevel,
                         })
                       }
-                      className={cn(controlClassName, "w-auto")}
-                    >
-                      {levelOptions(guest).map((option) => (
-                        <option
-                          key={option.value}
-                          value={option.value}
-                          disabled={option.disabled}
-                        >
-                          {option.label}
-                        </option>
-                      ))}
-                    </select>
+                      options={levelOptions(guest)}
+                      className="w-auto"
+                    />
                   </>
                 ) : (
                   <Badge variant="secondary">
@@ -470,14 +430,12 @@ function ActiveShares({ sharing }: { sharing: ProjectSharing }) {
                 )}
                 {sharing.canGrantFinance && !guest ? (
                   <label className="flex items-center gap-2 text-sm">
-                    <input
-                      type="checkbox"
-                      className="accent-primary size-4"
+                    <Checkbox
                       checked={row.finance}
                       disabled={pending}
                       aria-label={`Financeiro de ${row.target.name}`}
-                      onChange={(event) =>
-                        update(row, { finance: event.target.checked })
+                      onCheckedChange={(checked) =>
+                        update(row, { finance: checked === true })
                       }
                     />
                     <span aria-hidden>Financeiro</span>

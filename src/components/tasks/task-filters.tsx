@@ -1,7 +1,7 @@
 import { Search } from "lucide-react";
-import type { ReactNode } from "react";
+import { SelectField } from "@/components/forms/select-field";
 import { Button } from "@/components/ui/button";
-import { controlClassName } from "@/components/ui/control-styles";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { PROJECT_PRIORITIES, PROJECT_PRIORITY_LABELS } from "@/lib/projects";
@@ -11,34 +11,6 @@ type Option = { id: string; name: string };
 
 const assigneeValue = (assignee: string | undefined) =>
   assignee === "me" ? "eu" : assignee === "none" ? "nenhum" : (assignee ?? "");
-
-function Select({
-  id,
-  label,
-  name,
-  value,
-  children,
-}: {
-  id: string;
-  label: string;
-  name: string;
-  value: string;
-  children: ReactNode;
-}) {
-  return (
-    <div className="grid gap-1.5">
-      <Label htmlFor={id}>{label}</Label>
-      <select
-        id={id}
-        name={name}
-        defaultValue={value}
-        className={controlClassName}
-      >
-        {children}
-      </select>
-    </div>
-  );
-}
 
 function Check({
   id,
@@ -56,14 +28,7 @@ function Check({
       htmlFor={id}
       className="flex h-9 items-center gap-2 text-sm font-medium"
     >
-      <input
-        id={id}
-        type="checkbox"
-        name={name}
-        value="1"
-        defaultChecked={checked}
-        className="accent-primary size-4"
-      />
+      <Checkbox id={id} name={name} value="1" defaultChecked={checked} />
       {label}
     </label>
   );
@@ -100,71 +65,69 @@ export function TaskFilters({
             placeholder="Título, descrição ou número (T-12)"
           />
         </div>
-        <Select
+        <SelectField
           id="filtro-tarefas-agrupar"
           label="Agrupar por"
           name="agrupar"
-          value={filters.groupBy === "status" ? "status" : "lista"}
-        >
-          <option value="lista">Lista</option>
-          <option value="status">Status</option>
-        </Select>
+          defaultValue={filters.groupBy === "status" ? "status" : "lista"}
+          options={[
+            { value: "lista", label: "Lista" },
+            { value: "status", label: "Status" },
+          ]}
+        />
       </div>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
-        <Select
+        <SelectField
           id="filtro-tarefas-lista"
           label="Lista"
           name="lista"
-          value={filters.listId ?? ""}
-        >
-          <option value="">Todas</option>
-          {lists.map((list) => (
-            <option key={list.id} value={list.id}>
-              {list.name}
-            </option>
-          ))}
-        </Select>
-        <Select
+          defaultValue={filters.listId ?? ""}
+          options={[
+            { value: "", label: "Todas" },
+            ...lists.map((list) => ({ value: list.id, label: list.name })),
+          ]}
+        />
+        <SelectField
           id="filtro-tarefas-resp"
           label="Responsável"
           name="resp"
-          value={assigneeValue(filters.assignee)}
-        >
-          <option value="">Todos</option>
-          <option value="eu">Eu</option>
-          <option value="nenhum">Sem responsável</option>
-          {members.map((member) => (
-            <option key={member.id} value={member.id}>
-              {member.name}
-            </option>
-          ))}
-        </Select>
-        <Select
+          defaultValue={assigneeValue(filters.assignee)}
+          options={[
+            { value: "", label: "Todos" },
+            { value: "eu", label: "Eu" },
+            { value: "nenhum", label: "Sem responsável" },
+            ...members.map((member) => ({
+              value: member.id,
+              label: member.name,
+            })),
+          ]}
+        />
+        <SelectField
           id="filtro-tarefas-status"
           label="Status"
           name="status"
-          value={filters.statusId ?? ""}
-        >
-          <option value="">Todos</option>
-          {statuses.map((status) => (
-            <option key={status.id} value={status.id}>
-              {status.name}
-            </option>
-          ))}
-        </Select>
-        <Select
+          defaultValue={filters.statusId ?? ""}
+          options={[
+            { value: "", label: "Todos" },
+            ...statuses.map((status) => ({
+              value: status.id,
+              label: status.name,
+            })),
+          ]}
+        />
+        <SelectField
           id="filtro-tarefas-prioridade"
           label="Prioridade"
           name="prioridade"
-          value={filters.priority ?? ""}
-        >
-          <option value="">Todas</option>
-          {PROJECT_PRIORITIES.map((priority) => (
-            <option key={priority} value={priority}>
-              {PROJECT_PRIORITY_LABELS[priority]}
-            </option>
-          ))}
-        </Select>
+          defaultValue={filters.priority ?? ""}
+          options={[
+            { value: "", label: "Todas" },
+            ...PROJECT_PRIORITIES.map((priority) => ({
+              value: priority,
+              label: PROJECT_PRIORITY_LABELS[priority],
+            })),
+          ]}
+        />
         <div className="grid gap-1.5">
           <Label htmlFor="filtro-tarefas-de">Vence a partir de</Label>
           <Input

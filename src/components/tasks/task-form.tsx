@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { ConflictAlert } from "@/components/forms/conflict-alert";
 import { Field } from "@/components/forms/field";
 import { FormMessage } from "@/components/forms/form-message";
+import { PersonField } from "@/components/forms/person-field";
 import { SelectField } from "@/components/forms/select-field";
 import { SubmitButton } from "@/components/forms/submit-button";
 import { TextareaField } from "@/components/forms/textarea-field";
@@ -253,7 +254,8 @@ function TaskFields({
             errors={errors?.priority}
           />
           {members ? (
-            <SelectField
+            <PersonField
+              searchPlaceholder="Buscar por nome"
               id={id("responsavel")}
               label="Responsável (opcional)"
               name="assigneeId"

@@ -1,8 +1,8 @@
 import { Search } from "lucide-react";
+import { SelectField } from "@/components/forms/select-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { controlClassName } from "@/components/ui/control-styles";
 import { ROLE_LABELS, ROLES, STATUS_LABELS, USER_STATUSES } from "@/lib/roles";
 
 export function UsersFilters({
@@ -31,38 +31,32 @@ export function UsersFilters({
           maxLength={120}
         />
       </div>
-      <div className="grid gap-1.5">
-        <Label htmlFor="filtro-papel">Papel</Label>
-        <select
-          id="filtro-papel"
-          name="role"
-          defaultValue={role ?? ""}
-          className={controlClassName}
-        >
-          <option value="">Todos</option>
-          {ROLES.map((value) => (
-            <option key={value} value={value}>
-              {ROLE_LABELS[value]}
-            </option>
-          ))}
-        </select>
-      </div>
-      <div className="grid gap-1.5">
-        <Label htmlFor="filtro-status">Situação</Label>
-        <select
-          id="filtro-status"
-          name="status"
-          defaultValue={status ?? ""}
-          className={controlClassName}
-        >
-          <option value="">Todas</option>
-          {USER_STATUSES.map((value) => (
-            <option key={value} value={value}>
-              {STATUS_LABELS[value]}
-            </option>
-          ))}
-        </select>
-      </div>
+      <SelectField
+        id="filtro-papel"
+        label="Papel"
+        name="role"
+        defaultValue={role ?? ""}
+        options={[
+          { value: "", label: "Todos" },
+          ...ROLES.map((value) => ({
+            value: value,
+            label: ROLE_LABELS[value],
+          })),
+        ]}
+      />
+      <SelectField
+        id="filtro-status"
+        label="Situação"
+        name="status"
+        defaultValue={status ?? ""}
+        options={[
+          { value: "", label: "Todas" },
+          ...USER_STATUSES.map((value) => ({
+            value: value,
+            label: STATUS_LABELS[value],
+          })),
+        ]}
+      />
       <Button type="submit" variant="secondary">
         <Search className="size-4" aria-hidden />
         Filtrar

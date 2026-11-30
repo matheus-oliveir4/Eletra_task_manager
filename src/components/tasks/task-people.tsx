@@ -5,6 +5,7 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { toast } from "sonner";
 import { ConflictAlert } from "@/components/forms/conflict-alert";
 import { FormMessage } from "@/components/forms/form-message";
+import { PersonField } from "@/components/forms/person-field";
 import { SelectField } from "@/components/forms/select-field";
 import { SubmitButton } from "@/components/forms/submit-button";
 import { useFocusFirstError } from "@/components/forms/use-focus-first-error";
@@ -164,7 +165,8 @@ export function AssigneePicker({
               <input type="hidden" name="taskId" value={taskId} />
               <input type="hidden" name="version" value={version} />
               <div className="flex flex-wrap items-end gap-2">
-                <SelectField
+                <PersonField
+                  searchPlaceholder="Buscar por nome"
                   key={`${version}:${assignee?.id ?? ""}`}
                   id="tarefa-responsavel"
                   label="Novo responsável"
@@ -267,7 +269,8 @@ export function Collaborators({
             <>
               <input type="hidden" name="taskId" value={taskId} />
               <div className="flex flex-wrap items-end gap-2">
-                <SelectField
+                <PersonField
+                  searchPlaceholder="Buscar por nome"
                   key={collaborators.length}
                   id="tarefa-colaborador"
                   label="Adicionar colaborador"

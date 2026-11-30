@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { type FieldOption, initialValue } from "./field-value";
+import { type FieldOption, initialValue, resolveValue } from "./field-value";
 
 /** Mesmo formato do evento do `<select>` nativo, para os usos com `event.target.value`. */
 export type FieldChange = { target: { value: string } };
@@ -10,7 +10,8 @@ export type FieldChange = { target: { value: string } };
  * Valor de um campo de seleção custom, com o comportamento do `<select>` nativo:
  * controlado quando recebe `value`; senão começa no `defaultValue` (ou na primeira opção habilitada),
  * acompanha um `defaultValue` novo (valores devolvidos pelo servidor) e volta a ele quando o formulário é
- * limpo (o React 19 limpa o formulário depois de uma action).
+ * limpo (o React 19 limpa o formulário depois de uma action). Valor fora das opções vira a primeira
+ * opção habilitada, como no nativo.
  */
 export function useFieldValue({
   value,
@@ -44,7 +45,7 @@ export function useFieldValue({
     return () => form.removeEventListener("reset", onReset);
   }, []);
 
-  const current = controlled ? value : inner;
+  const current = resolveValue(controlled ? value : inner, options);
   const setCurrent = (next: string) => {
     if (!controlled) setInner(next);
     onChange?.({ target: { value: next } });

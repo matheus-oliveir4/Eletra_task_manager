@@ -4,7 +4,7 @@ import { UserMinus, UserPlus, UsersRound } from "lucide-react";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/feedback/empty-state";
-import { SelectField } from "@/components/forms/select-field";
+import { PersonField } from "@/components/forms/person-field";
 import { SubmitButton } from "@/components/forms/submit-button";
 import {
   AlertDialog,
@@ -89,7 +89,7 @@ export function TeamMembers({
           }}
         >
           <div className="min-w-56 flex-1">
-            <SelectField
+            <PersonField
               label="Pessoa"
               name="userId"
               value={userId}

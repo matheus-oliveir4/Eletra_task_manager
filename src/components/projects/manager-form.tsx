@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { FormMessage } from "@/components/forms/form-message";
-import { SelectField } from "@/components/forms/select-field";
+import { PersonField } from "@/components/forms/person-field";
 import { useFocusFirstError } from "@/components/forms/use-focus-first-error";
 import {
   AlertDialog,
@@ -114,7 +114,7 @@ export function ManagerForm({
       <input type="hidden" name="version" value={version} />
       <div className="flex flex-wrap items-end gap-3">
         <div className="min-w-56 flex-1">
-          <SelectField
+          <PersonField
             key={`${version}:${selected}`}
             id="config-gestor"
             label="Novo gestor"

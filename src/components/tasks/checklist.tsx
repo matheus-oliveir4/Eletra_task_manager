@@ -21,6 +21,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import type { FormState } from "@/lib/form-state";
 import { cn } from "@/lib/utils";
 import {
@@ -86,13 +87,12 @@ function ToggleItem({
     >
       <ItemFields item={item} />
       <input type="hidden" name="done" value={String(!item.done)} />
-      <input
+      <Checkbox
         id={id}
-        type="checkbox"
-        className="accent-primary mt-0.5 size-5 shrink-0 disabled:cursor-not-allowed"
+        className="mt-0.5 size-5 [&_svg]:size-4"
         checked={item.done}
         disabled={!canToggle || pending}
-        onChange={() => formRef.current?.requestSubmit()}
+        onCheckedChange={() => formRef.current?.requestSubmit()}
       />
       <label
         htmlFor={id}

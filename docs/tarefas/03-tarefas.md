@@ -319,6 +319,19 @@ exemplo, 03a: tarefas, subtarefas, checklists e status; 03b: dependências, camp
   `be2dca9` a `6a57871`. Suíte: 1315 testes, 61 E2E, verificação completa verde. Etapa 8 concluída.
   Próximo passo: Etapa 9 da 03a (homologação: backup, `migrate deploy` em `eletra_hml` com aprovação,
   Preview e validação pela pessoa), numa sessão nova.
+- 2026-11-30 (Etapa 9 da 03a, com aprovação explícita da pessoa): túnel; leitura com `eletra_leitura_hml`
+  (`current_database()` = `eletra_hml`; 3 migrations; 1 projeto; 2 usuários; nenhuma tabela de tarefa);
+  backup `/opt/eletra-db/backups/eletra_hml_20261130T222803Z.dump` (55 403 bytes, 15 tabelas com dados,
+  lido por `pg_restore --list`); `prisma migrate deploy` com `eletra_owner_hml` pela entrada
+  `eletra_hml_migrate` aplicou `20261124233539_tarefas_nucleo`. Conferido depois com `eletra_leitura_hml`:
+  4 migrations concluídas; as 5 tabelas novas; os 6 CHECKs `task_*`; o projeto existente com os 5 status
+  padrão (categorias certas) e a lista "Geral"; `organization.taskSeq` = 0; `eletra_app_hml` com
+  SELECT/INSERT/UPDATE/DELETE nas 5 tabelas novas (`has_table_privilege`); 1 projeto e 2 usuários
+  preservados. Túnel fechado. O CI de `0501c88` tinha falhado no E2E: a primeira tentativa esgotou o tempo
+  (rota compilando no `next dev` do CI) e a nova tentativa achou duas opções com o mesmo nome de pessoa.
+  Corrigido em `437e974` (test) e `053803a` (fix): as helpers escolhem a pessoa pela matrícula da
+  tentativa (`personOption` em `e2e/identity.ts`). Suíte: 1316 testes, verificação completa verde, E2E de
+  `tasks` e `projects` verde.
 
 ## Lições e pendências
 
@@ -397,6 +410,11 @@ exemplo, 03a: tarefas, subtarefas, checklists e status; 03b: dependências, camp
   mexem em ref; use handler inline.
 - Lição: no Windows, `npx vitest run <arquivo>` isolado falha com "failed to find the current suite" se a
   pasta atual estiver com `c:` minúsculo; rode a partir de `cd "C:/eletra/Task_maganer"`.
+- Lição (Etapa 9): no E2E, escolha a pessoa nos seletores pela matrícula (`personOption`), nunca pelo nome:
+  a nova tentativa do CI recria a pessoa com o mesmo nome e outra matrícula. Para conferir privilégios de
+  outro usuário com `eletra_leitura_hml`, use `has_table_privilege` (`role_table_grants` só mostra o que
+  envolve quem consulta). No Windows, parar a tarefa do túnel em segundo plano não mata o `ssh`; confira
+  a porta 16544 e encerre o processo.
 - Pendências da revisão das telas (menores, aceitas): (1) as ações de um clique (marcar item, reordenar,
   arquivar e restaurar tarefa ou lista, transformar item) mostram o conflito só como toast, sem autor e
   horário; o AC-20 está coberto nos formulários; (2) em `ReorderButtons`, se o servidor responder sucesso

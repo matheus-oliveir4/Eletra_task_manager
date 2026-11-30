@@ -19,6 +19,7 @@ import type {
   TaskListResult,
   TaskRow,
 } from "@/server/tasks/queries";
+import { fieldValue } from "../../support/choose";
 
 const requireUser = vi.fn();
 const listTasks = vi.fn();
@@ -283,9 +284,11 @@ describe("TaskFilters", () => {
     );
     const form = screen.getByRole("search", { name: "Filtrar tarefas" });
     expect(within(form).getByLabelText("Buscar")).toHaveValue("disjuntor");
-    expect(within(form).getByLabelText("Responsável")).toHaveValue("eu");
-    expect(within(form).getByLabelText("Lista")).toHaveValue("l1");
-    expect(within(form).getByLabelText("Agrupar por")).toHaveValue("status");
+    expect(fieldValue(within(form).getByLabelText("Responsável"))).toBe("eu");
+    expect(fieldValue(within(form).getByLabelText("Lista"))).toBe("l1");
+    expect(fieldValue(within(form).getByLabelText("Agrupar por"))).toBe(
+      "status",
+    );
     expect(within(form).getByLabelText("Vence a partir de")).toHaveValue(
       "2026-12-01",
     );

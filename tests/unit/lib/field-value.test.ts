@@ -4,6 +4,7 @@ import {
   fromRadix,
   initialValue,
   matchesSearch,
+  resolveValue,
   toRadix,
 } from "@/components/forms/field-value";
 
@@ -31,5 +32,15 @@ describe("valor dos campos de seleção", () => {
     expect(matchesSearch("João Câmara · E2E0007", "e2e0007")).toBe(true);
     expect(matchesSearch("João Câmara · E2E0007", "maria")).toBe(false);
     expect(matchesSearch("João Câmara", "  ")).toBe(true);
+  });
+
+  it("valor fora da lista vira a primeira opção habilitada, como o nativo", () => {
+    const options = [
+      { value: "", label: "Sem pasta" },
+      { value: "f1", label: "Fase 1" },
+    ];
+    expect(resolveValue("f1", options)).toBe("f1");
+    expect(resolveValue("f9", options)).toBe("");
+    expect(resolveValue("f9", [])).toBe("f9");
   });
 });

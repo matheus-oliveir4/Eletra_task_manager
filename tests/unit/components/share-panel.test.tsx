@@ -8,6 +8,7 @@ import {
   updateShareSchema,
 } from "@/lib/validation/shares";
 import type { ProjectSharing, ShareRow } from "@/server/projects/shares";
+import { chooseOption, fieldValue, optionNames } from "../../support/choose";
 
 const shareProjectAction = vi.fn();
 const updateShareAction = vi.fn();
@@ -118,11 +119,12 @@ describe("SharePanel — compartilhar", () => {
       message: "Projeto compartilhado com Bia Integrante.",
     });
     renderPanel();
-    await user.selectOptions(
-      screen.getByLabelText("Pessoa", { selector: "select" }),
-      "u1",
+    await chooseOption(
+      user,
+      screen.getByRole("combobox", { name: "Pessoa" }),
+      "Bia Integrante · EL001",
     );
-    await user.selectOptions(screen.getByLabelText("Nível"), "EDIT");
+    await chooseOption(user, screen.getByLabelText("Nível"), "Editar");
     await user.click(screen.getByRole("checkbox", { name: "Financeiro" }));
     await user.click(screen.getByRole("button", { name: "Compartilhar" }));
 
@@ -148,11 +150,9 @@ describe("SharePanel — compartilhar", () => {
     shareProjectAction.mockResolvedValue({ status: "success", message: "ok" });
     renderPanel();
     await user.click(screen.getByRole("radio", { name: "Equipe" }));
-    const select = screen.getByLabelText("Equipe", { selector: "select" });
-    expect(
-      within(select).getByRole("option", { name: /Obras · 4 integrantes/ }),
-    ).toBeInTheDocument();
-    await user.selectOptions(select, "t3");
+    const select = screen.getByRole("combobox", { name: "Equipe" });
+    expect(await optionNames(user, select)).toContain("Obras · 4 integrantes");
+    await chooseOption(user, select, "Obras · 4 integrantes");
     await user.click(screen.getByRole("button", { name: "Compartilhar" }));
     await vi.waitFor(() => expect(shareProjectAction).toHaveBeenCalled());
     expect(lastFormData()).toMatchObject({
@@ -202,20 +202,23 @@ describe("SharePanel — compartilhar", () => {
   it("convidado: níveis acima de Comentar e Financeiro ficam desabilitados, com explicação", async () => {
     const user = userEvent.setup();
     renderPanel();
-    await user.selectOptions(
-      screen.getByLabelText("Pessoa", { selector: "select" }),
-      "u2",
+    await chooseOption(
+      user,
+      screen.getByRole("combobox", { name: "Pessoa" }),
+      "Gil Convidado · EL002 (convidado)",
     );
-    const level = screen.getByLabelText("Nível");
+    await user.click(screen.getByLabelText("Nível"));
     expect(
-      within(level).getByRole("option", { name: "Editar" }),
-    ).toBeDisabled();
+      await screen.findByRole("option", { name: "Editar" }),
+    ).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByRole("option", { name: "Administrar" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
     expect(
-      within(level).getByRole("option", { name: "Administrar" }),
-    ).toBeDisabled();
-    expect(
-      within(level).getByRole("option", { name: "Comentar" }),
-    ).not.toBeDisabled();
+      screen.getByRole("option", { name: "Comentar" }),
+    ).not.toHaveAttribute("aria-disabled");
+    await user.keyboard("{Escape}");
     expect(screen.getByRole("checkbox", { name: "Financeiro" })).toBeDisabled();
     expect(
       screen.getByText(/Convidados recebem no máximo Comentar/),
@@ -231,17 +234,19 @@ describe("SharePanel — compartilhar", () => {
       values: { targetType: "user", targetId: "u1", level: "VIEW" },
     });
     renderPanel();
-    await user.selectOptions(
-      screen.getByLabelText("Pessoa", { selector: "select" }),
-      "u1",
+    await chooseOption(
+      user,
+      screen.getByRole("combobox", { name: "Pessoa" }),
+      "Bia Integrante · EL001",
     );
     await user.click(screen.getByRole("button", { name: "Compartilhar" }));
     await vi.waitFor(() =>
-      expect(
-        screen.getByLabelText("Pessoa", { selector: "select" }),
-      ).toHaveAttribute("aria-invalid", "true"),
+      expect(screen.getByRole("combobox", { name: "Pessoa" })).toHaveAttribute(
+        "aria-invalid",
+        "true",
+      ),
     );
-    expect(screen.getByLabelText("Pessoa", { selector: "select" })).toHaveValue(
+    expect(fieldValue(screen.getByRole("combobox", { name: "Pessoa" }))).toBe(
       "u1",
     );
   });
@@ -289,9 +294,10 @@ describe("SharePanel — lista", () => {
       message: "Acesso atualizado.",
     });
     renderPanel();
-    await user.selectOptions(
+    await chooseOption(
+      user,
       screen.getByLabelText("Nível de Engenharia"),
-      "EDIT",
+      "Editar",
     );
     await vi.waitFor(() => expect(updateShareAction).toHaveBeenCalled());
     const input = updateShareAction.mock.calls[0][0];
@@ -331,9 +337,10 @@ describe("SharePanel — lista", () => {
       conflict: { by: "Ada", at: null },
     });
     renderPanel();
-    await user.selectOptions(
+    await chooseOption(
+      user,
       screen.getByLabelText("Nível de Engenharia"),
-      "EDIT",
+      "Editar",
     );
     await vi.waitFor(() => expect(toast.error).toHaveBeenCalled());
     expect(refresh).toHaveBeenCalled();

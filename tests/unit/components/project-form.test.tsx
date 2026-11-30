@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ProjectForm } from "@/components/projects/project-form";
@@ -7,6 +7,7 @@ import {
   createProjectSchema,
   updateProjectSchema,
 } from "@/lib/validation/projects";
+import { chooseOption, fieldValue, optionNames } from "../../support/choose";
 
 type ActionFn = (prev: FormState, data: FormData) => Promise<FormState>;
 const action = vi.fn<ActionFn>();
@@ -43,11 +44,6 @@ beforeEach(() => {
   rethrow.mockReset();
 });
 
-const optionLabels = (select: HTMLElement) =>
-  within(select)
-    .getAllByRole("option")
-    .map((option) => option.textContent);
-
 describe("ProjectForm", () => {
   it("contrato: criação envia os campos de createProjectSchema", async () => {
     action.mockResolvedValue({ status: "idle" });
@@ -60,10 +56,11 @@ describe("ProjectForm", () => {
       />,
     );
     await userEvent.type(screen.getByLabelText("Nome"), "Subestação Norte");
-    await userEvent.selectOptions(screen.getByLabelText("Espaço"), "s1");
-    await userEvent.selectOptions(
+    await chooseOption(userEvent, screen.getByLabelText("Espaço"), "Obras");
+    await chooseOption(
+      userEvent,
       screen.getByLabelText("Pasta (opcional)"),
-      "f1",
+      "Fase 1",
     );
     await userEvent.click(
       screen.getByRole("button", { name: "Criar projeto" }),
@@ -92,9 +89,9 @@ describe("ProjectForm", () => {
         spaces={spaces}
       />,
     );
-    expect(screen.getByLabelText("Situação")).toHaveValue("PLANNED");
-    expect(screen.getByLabelText("Prioridade")).toHaveValue("MEDIUM");
-    expect(screen.getByLabelText("Espaço")).toHaveValue("");
+    expect(fieldValue(screen.getByLabelText("Situação"))).toBe("PLANNED");
+    expect(fieldValue(screen.getByLabelText("Prioridade"))).toBe("MEDIUM");
+    expect(fieldValue(screen.getByLabelText("Espaço"))).toBe("");
   });
 
   it("com um só espaço, já o seleciona", () => {
@@ -106,7 +103,7 @@ describe("ProjectForm", () => {
         spaces={[spaces[0]]}
       />,
     );
-    expect(screen.getByLabelText("Espaço")).toHaveValue("s1");
+    expect(fieldValue(screen.getByLabelText("Espaço"))).toBe("s1");
   });
 
   it("filtra as pastas pelo espaço e limpa a pasta ao trocar de espaço", async () => {
@@ -118,14 +115,17 @@ describe("ProjectForm", () => {
         spaces={spaces}
       />,
     );
-    const folder = screen.getByLabelText("Pasta (opcional)");
-    expect(optionLabels(folder)).toEqual(["Sem pasta"]);
-    await userEvent.selectOptions(screen.getByLabelText("Espaço"), "s1");
-    expect(optionLabels(folder)).toEqual(["Sem pasta", "Fase 1"]);
-    await userEvent.selectOptions(folder, "f1");
-    await userEvent.selectOptions(screen.getByLabelText("Espaço"), "s2");
-    expect(optionLabels(folder)).toEqual(["Sem pasta"]);
-    expect(folder).toHaveValue("");
+    const folder = () => screen.getByLabelText("Pasta (opcional)");
+    expect(await optionNames(userEvent, folder())).toEqual(["Sem pasta"]);
+    await chooseOption(userEvent, "Espaço", "Obras");
+    expect(await optionNames(userEvent, folder())).toEqual([
+      "Sem pasta",
+      "Fase 1",
+    ]);
+    await chooseOption(userEvent, folder(), "Fase 1");
+    await chooseOption(userEvent, "Espaço", "Compras");
+    expect(await optionNames(userEvent, folder())).toEqual(["Sem pasta"]);
+    expect(fieldValue(folder())).toBe("");
   });
 
   it("dá ids com prefixo aos campos, sem o padrão campo-<name>", () => {
@@ -156,7 +156,7 @@ describe("ProjectForm", () => {
       />,
     );
     expect(screen.getByLabelText("Nome")).toHaveValue("Linha Sul");
-    expect(screen.getByLabelText("Pasta (opcional)")).toHaveValue("f1");
+    expect(fieldValue(screen.getByLabelText("Pasta (opcional)"))).toBe("f1");
     expect(screen.getByLabelText("Término previsto (opcional)")).toHaveValue(
       "2026-06-30",
     );
@@ -221,9 +221,9 @@ describe("ProjectForm", () => {
     // O foco vem num efeito, depois da renderização com o erro.
     await vi.waitFor(() => expect(end).toHaveFocus());
     expect(screen.getByLabelText("Nome")).toHaveValue("Obra");
-    expect(screen.getByLabelText("Espaço")).toHaveValue("s1");
-    expect(screen.getByLabelText("Pasta (opcional)")).toHaveValue("f1");
-    expect(screen.getByLabelText("Situação")).toHaveValue("PAUSED");
+    expect(fieldValue(screen.getByLabelText("Espaço"))).toBe("s1");
+    expect(fieldValue(screen.getByLabelText("Pasta (opcional)"))).toBe("f1");
+    expect(fieldValue(screen.getByLabelText("Situação"))).toBe("PAUSED");
   });
 
   it("conflito mostra quem alterou e recarrega a versão atual", async () => {

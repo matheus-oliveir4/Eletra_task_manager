@@ -13,6 +13,7 @@ import {
   updateStatusSchema,
 } from "@/lib/validation/workflow";
 import type { WorkflowList, WorkflowStatus } from "@/server/tasks/workflow";
+import { chooseOption, fieldValue } from "../../support/choose";
 
 const actions = vi.hoisted(() => ({
   createStatusAction: vi.fn(),
@@ -144,10 +145,11 @@ describe("StatusSettings", () => {
       screen.getByLabelText("Novo status"),
       "Aguardando cliente",
     );
-    await userEvent.selectOptions(screen.getByLabelText("Cor"), "WARNING");
-    await userEvent.selectOptions(
+    await chooseOption(userEvent, screen.getByLabelText("Cor"), "Âmbar");
+    await chooseOption(
+      userEvent,
       screen.getByLabelText("Categoria"),
-      "IN_PROGRESS",
+      "Em execução",
     );
     await userEvent.click(screen.getByRole("button", { name: "Criar status" }));
     const data = sentData(actions.createStatusAction);
@@ -282,9 +284,9 @@ describe("StatusSettings", () => {
     expect(dialog).toHaveTextContent(
       "1 tarefa (inclusive subtarefas e arquivadas) passa para o status escolhido.",
     );
-    expect(within(dialog).getByLabelText("Mover as tarefas para")).toHaveValue(
-      "s3",
-    );
+    expect(
+      fieldValue(within(dialog).getByLabelText("Mover as tarefas para")),
+    ).toBe("s3");
     await userEvent.click(
       within(dialog).getByRole("button", { name: "Remover status" }),
     );

@@ -1,4 +1,5 @@
 import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import ProjectsPage from "@/app/(app)/projetos/page";
 import ProjectsLoading from "@/app/(app)/projetos/loading";
@@ -8,6 +9,7 @@ import ProjectNotFound from "@/app/(app)/projetos/[id]/not-found";
 import ProjectSettingsPage from "@/app/(app)/projetos/[id]/configuracoes/page";
 import { DomainError, NOT_FOUND_MESSAGE } from "@/server/errors";
 import type { ProjectOverview, ProjectRow } from "@/server/projects/queries";
+import { fieldValue, optionNames } from "../../support/choose";
 
 const requireUser = vi.fn();
 const listProjects = vi.fn();
@@ -240,11 +242,8 @@ describe("/projetos", () => {
       spaces: [{ id: "s1", name: "Obras" }],
     });
     render(await ProjectsPage(search()));
-    const select = screen.getByLabelText("Espaço");
     expect(
-      within(select)
-        .getAllByRole("option")
-        .map((option) => option.textContent),
+      await optionNames(userEvent, screen.getByLabelText("Espaço")),
     ).toEqual(["Todos", "Obras"]);
   });
 
@@ -263,7 +262,7 @@ describe("/projetos/novo", () => {
     expect(
       screen.getByRole("heading", { level: 1, name: "Novo projeto" }),
     ).toBeInTheDocument();
-    expect(screen.getByLabelText("Espaço")).toHaveValue("s1");
+    expect(fieldValue(screen.getByLabelText("Espaço"))).toBe("s1");
     expect(
       screen.getByRole("button", { name: "Criar projeto" }),
     ).toBeInTheDocument();
@@ -527,8 +526,10 @@ describe("/projetos/[id]/configuracoes", () => {
       }),
     );
     render(await ProjectSettingsPage(params("p1")));
-    expect(screen.getByLabelText("Espaço")).toHaveValue("s9");
-    expect(screen.getByText("Antigo (arquivado)")).toBeInTheDocument();
+    expect(fieldValue(screen.getByLabelText("Espaço"))).toBe("s9");
+    expect(screen.getByLabelText("Espaço")).toHaveTextContent(
+      "Antigo (arquivado)",
+    );
   });
 
   it("quem só vê recebe sem permissão", async () => {
@@ -582,7 +583,7 @@ describe("/projetos/[id]/configuracoes", () => {
     expect(
       screen.getByRole("heading", { level: 2, name: "Gestor" }),
     ).toBeInTheDocument();
-    expect(screen.getByLabelText("Novo gestor")).toHaveValue("u3");
+    expect(fieldValue(screen.getByLabelText("Novo gestor"))).toBe("u3");
     expect(
       screen.getByRole("heading", { level: 2, name: "Compartilhamento" }),
     ).toBeInTheDocument();

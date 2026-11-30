@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ManagerForm } from "@/components/projects/manager-form";
 import { changeManagerSchema } from "@/lib/validation/projects";
+import { chooseOption, optionNames } from "../../support/choose";
 
 const changeProjectManagerAction = vi.fn();
 vi.mock("@/server/projects/actions", () => ({
@@ -38,13 +39,13 @@ beforeEach(() => {
 });
 
 describe("ManagerForm", () => {
-  it("mostra o gestor atual e os candidatos", () => {
+  it("mostra o gestor atual e os candidatos", async () => {
+    const user = userEvent.setup();
     renderForm();
     expect(screen.getByText("Gina Gestora")).toBeInTheDocument();
-    const select = screen.getByLabelText("Novo gestor");
     expect(
-      within(select).getByRole("option", { name: "Ada Adm · EL001" }),
-    ).toBeInTheDocument();
+      await optionNames(user, screen.getByLabelText("Novo gestor")),
+    ).toContain("Ada Adm · EL001");
   });
 
   it("contrato: confirma, explica o acesso do anterior e envia campos aceitos pelo schema", async () => {
@@ -54,7 +55,11 @@ describe("ManagerForm", () => {
       message: "Gestor alterado.",
     });
     renderForm();
-    await user.selectOptions(screen.getByLabelText("Novo gestor"), "u2");
+    await chooseOption(
+      user,
+      screen.getByLabelText("Novo gestor"),
+      "Bia Integrante",
+    );
     await user.click(screen.getByRole("button", { name: "Trocar gestor" }));
     const dialog = await screen.findByRole("alertdialog");
     expect(

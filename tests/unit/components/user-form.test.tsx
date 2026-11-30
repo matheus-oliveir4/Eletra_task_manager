@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { UserForm } from "@/components/users/user-form";
 import type { FormState } from "@/lib/form-state";
 import { createUserSchema, updateUserSchema } from "@/lib/validation/users";
+import { chooseOption, fieldValue } from "../../support/choose";
 
 type ActionFn = (prev: FormState, data: FormData) => Promise<FormState>;
 const action = vi.fn<ActionFn>();
@@ -104,14 +105,14 @@ describe("UserForm", () => {
     );
     await userEvent.clear(screen.getByLabelText("Nome"));
     await userEvent.type(screen.getByLabelText("Nome"), "Nome Digitado");
-    await userEvent.selectOptions(screen.getByLabelText("Papel"), "GUEST");
+    await chooseOption(userEvent, screen.getByLabelText("Papel"), "Convidado");
     await userEvent.click(
       screen.getByRole("button", { name: "Salvar alterações" }),
     );
     expect(await screen.findByText(/Maria Master/)).toBeInTheDocument();
     expect(screen.getByText(/07\/11\/2026/)).toBeInTheDocument();
     expect(screen.getByLabelText("Nome")).toHaveValue("Nome Digitado");
-    expect(screen.getByLabelText("Papel")).toHaveValue("GUEST");
+    expect(fieldValue(screen.getByLabelText("Papel"))).toBe("GUEST");
   });
 
   it("erro geral recebe foco e permite reenviar", async () => {

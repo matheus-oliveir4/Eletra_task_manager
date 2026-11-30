@@ -80,19 +80,15 @@ describe("Checklist", () => {
         .map((row) => row.textContent?.includes("Medir isolação")),
     ).toEqual([true, false]);
     expect(
-      (
-        screen.getByRole("checkbox", {
-          name: "Medir isolação",
-        }) as HTMLInputElement
-      ).checked,
-    ).toBe(true);
+      screen.getByRole("checkbox", {
+        name: "Medir isolação",
+      }),
+    ).toBeChecked();
     expect(
-      (
-        screen.getByRole("checkbox", {
-          name: "Apertar bornes",
-        }) as HTMLInputElement
-      ).checked,
-    ).toBe(false);
+      screen.getByRole("checkbox", {
+        name: "Apertar bornes",
+      }),
+    ).not.toBeChecked();
     for (const name of [
       "Subir Apertar bornes",
       "Descer Medir isolação",

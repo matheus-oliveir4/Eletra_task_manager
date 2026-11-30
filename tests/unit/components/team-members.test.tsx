@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { TeamMembers } from "@/components/teams/team-members";
 import { teamMemberSchema } from "@/lib/validation/teams";
+import { chooseOption } from "../../support/choose";
 
 const addTeamMemberAction = vi.fn();
 const removeTeamMemberAction = vi.fn();
@@ -67,7 +68,7 @@ describe("TeamMembers", () => {
         candidates={candidates}
       />,
     );
-    await userEvent.selectOptions(screen.getByLabelText("Pessoa"), "u3");
+    await chooseOption(userEvent, screen.getByLabelText("Pessoa"), "Davi");
     await userEvent.click(screen.getByRole("button", { name: "Adicionar" }));
     const input = addTeamMemberAction.mock.calls[0][0];
     expect(Object.keys(input).sort()).toEqual(

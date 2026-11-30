@@ -11,6 +11,7 @@ import {
   blockSchema,
   unblockSchema,
 } from "@/lib/validation/tasks";
+import { chooseOption } from "../../support/choose";
 
 const actions = vi.hoisted(() => ({
   blockTaskAction: vi.fn(),
@@ -184,9 +185,10 @@ describe("BlockButton", () => {
       within(dialog).getByRole("textbox", { name: "Motivo" }),
       "Aguardando peça",
     );
-    await userEvent.selectOptions(
+    await chooseOption(
+      userEvent,
       within(dialog).getByRole("combobox", { name: "Quem resolve (opcional)" }),
-      "u3",
+      "Bruno",
     );
     await userEvent.click(
       within(dialog).getByRole("button", { name: "Bloquear" }),

@@ -163,6 +163,28 @@ describe("SelectField", () => {
     expect(submittedValue(form, "priority")).toBe("HIGH");
   });
 
+  it("quando a opção escolhida sai da lista, volta à primeira, como o nativo", async () => {
+    const user = userEvent.setup();
+    const folders = [
+      { value: "", label: "Sem pasta" },
+      { value: "f1", label: "Fase 1" },
+    ];
+    const { rerender, form } = renderInForm(
+      <SelectField label="Pasta" name="folderId" options={folders} />,
+    );
+    await chooseOption(user, "Pasta", "Fase 1");
+    expect(submittedValue(form, "folderId")).toBe("f1");
+    rerender(
+      <form aria-label="teste">
+        <SelectField label="Pasta" name="folderId" options={[folders[0]]} />
+      </form>,
+    );
+    expect(screen.getByRole("combobox", { name: "Pasta" })).toHaveTextContent(
+      "Sem pasta",
+    );
+    expect(submittedValue(form, "folderId")).toBe("");
+  });
+
   it("controlado: mostra o value recebido e só avisa a mudança", async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();

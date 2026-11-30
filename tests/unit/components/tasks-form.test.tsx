@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { QuickCreate } from "@/components/tasks/quick-create";
@@ -17,6 +17,7 @@ import {
   updateTaskSchema,
 } from "@/lib/validation/tasks";
 import type { TaskPerson } from "@/server/tasks/queries";
+import { chooseOption, fieldValue, optionNames } from "../../support/choose";
 
 const actions = vi.hoisted(() => ({
   createTaskAction: vi.fn(),
@@ -80,12 +81,13 @@ describe("TaskForm", () => {
       />,
     );
     await userEvent.type(screen.getByLabelText("Título"), "Trocar disjuntor");
-    await userEvent.selectOptions(screen.getByLabelText("Tipo"), "FIX");
-    await userEvent.selectOptions(screen.getByLabelText("Lista"), "l2");
-    await userEvent.selectOptions(screen.getByLabelText("Prioridade"), "HIGH");
-    await userEvent.selectOptions(
+    await chooseOption(userEvent, screen.getByLabelText("Tipo"), "Correção");
+    await chooseOption(userEvent, screen.getByLabelText("Lista"), "Campo");
+    await chooseOption(userEvent, screen.getByLabelText("Prioridade"), "Alta");
+    await chooseOption(
+      userEvent,
       screen.getByLabelText("Responsável (opcional)"),
-      "u2",
+      "Bruno",
     );
     await userEvent.type(
       screen.getByLabelText("Estimativa em horas (opcional)"),
@@ -230,7 +232,7 @@ describe("QuickCreate", () => {
       data: { number: 7 },
     });
     render(<QuickCreate projectId="p1" lists={lists} defaultListId="l2" />);
-    expect(screen.getByLabelText("Lista")).toHaveValue("l2");
+    expect(fieldValue(screen.getByLabelText("Lista"))).toBe("l2");
     await userEvent.type(screen.getByLabelText("Nova tarefa"), "Medir");
     await userEvent.click(screen.getByRole("button", { name: "Criar" }));
     const data = sentData(actions.quickCreateTaskAction);
@@ -286,7 +288,11 @@ describe("controles do detalhe", () => {
         timeZone={timeZone}
       />,
     );
-    await userEvent.selectOptions(screen.getByLabelText("Status"), "s2");
+    await chooseOption(
+      userEvent,
+      screen.getByLabelText("Status"),
+      "Em andamento",
+    );
     await userEvent.click(screen.getByRole("button", { name: "Mudar status" }));
     const data = sentData(actions.changeTaskStatusAction);
     expect(keysOf(data)).toEqual(shapeKeys(statusChangeSchema));
@@ -317,9 +323,10 @@ describe("controles do detalhe", () => {
         timeZone={timeZone}
       />,
     );
-    await userEvent.selectOptions(
+    await chooseOption(
+      userEvent,
       screen.getByLabelText("Novo responsável"),
-      "u3",
+      "Caio",
     );
     await userEvent.click(screen.getByRole("button", { name: "Atribuir" }));
     const data = sentData(actions.assignTaskAction);
@@ -368,12 +375,11 @@ describe("controles do detalhe", () => {
       />,
     );
     const select = screen.getByLabelText("Adicionar colaborador");
-    expect(
-      within(select)
-        .getAllByRole("option")
-        .map((option) => option.textContent),
-    ).toEqual(["Escolha uma pessoa", "Caio"]);
-    await userEvent.selectOptions(select, "u3");
+    expect(await optionNames(userEvent, select)).toEqual([
+      "Escolha uma pessoa",
+      "Caio",
+    ]);
+    await chooseOption(userEvent, select, "Caio");
     await userEvent.click(screen.getByRole("button", { name: "Adicionar" }));
     const added = sentData(actions.addCollaboratorAction);
     expect(keysOf(added)).toEqual(shapeKeys(collaboratorSchema));

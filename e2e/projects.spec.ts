@@ -27,6 +27,9 @@ async function searchResult(page: Page, name: string) {
 test("AC-01: projeto compartilhado com equipe em Ver chega ao integrante, sem edição", async ({
   browser,
 }, testInfo) => {
+  // Fluxo longo (duas pessoas, espaço, equipe, projeto e compartilhamento pela tela): no `next dev` do
+  // CI chegava ao fim perto dos 30 s padrão (trace: nenhum passo travado) e passava do limite.
+  test.slow();
   const retry = testInfo.retry;
   const owner = person("E2E3101", retry, "Ana Gestora AC01");
   const member = person("E2E3102", retry, "Beto Equipe AC01");

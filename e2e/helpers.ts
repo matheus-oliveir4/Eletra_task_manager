@@ -262,7 +262,8 @@ export async function createTaskViaUi(
       name: task.parentNumber ? "Criar subtarefa" : "Criar tarefa",
     })
     .click();
-  await expect(page).toHaveURL(/\/tarefas\/\d+$/);
+  // Primeira visita ao detalhe compila a rota no `next dev` do CI (passava dos 5 s padrão).
+  await expect(page).toHaveURL(/\/tarefas\/\d+$/, { timeout: 15_000 });
   await expect(page.getByRole("heading", { level: 1 })).toContainText(
     task.title,
   );

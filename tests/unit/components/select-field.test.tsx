@@ -1,6 +1,21 @@
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import userEvent from "@testing-library/user-event";
+import type { ReactElement } from "react";
+import { describe, expect, it, vi } from "vitest";
 import { SelectField } from "@/components/forms/select-field";
+import { chooseOption, submittedValue } from "../../support/choose";
+
+const priorities = [
+  { value: "LOW", label: "Baixa" },
+  { value: "MEDIUM", label: "Média" },
+  { value: "HIGH", label: "Alta" },
+];
+
+function renderInForm(ui: ReactElement) {
+  const result = render(<form aria-label="teste">{ui}</form>);
+  const form = screen.getByRole("form", { name: "teste" }) as HTMLFormElement;
+  return { ...result, form };
+}
 
 const options = [{ value: "a", label: "Opção A" }];
 
@@ -27,5 +42,194 @@ describe("SelectField", () => {
     const select = screen.getByLabelText("Papel");
     expect(select).not.toHaveAttribute("aria-invalid");
     expect(select).not.toHaveAttribute("aria-describedby");
+  });
+
+  it("liga o rótulo ao campo, mostra a escolha e envia o valor", async () => {
+    const user = userEvent.setup();
+    const { form } = renderInForm(
+      <SelectField
+        label="Prioridade"
+        name="priority"
+        defaultValue="MEDIUM"
+        options={priorities}
+      />,
+    );
+    const trigger = screen.getByRole("combobox", { name: "Prioridade" });
+    expect(trigger).toHaveTextContent("Média");
+    expect(submittedValue(form, "priority")).toBe("MEDIUM");
+
+    await chooseOption(user, "Prioridade", "Alta");
+
+    expect(trigger).toHaveTextContent("Alta");
+    expect(submittedValue(form, "priority")).toBe("HIGH");
+  });
+
+  it("aceita opção de valor vazio e envia vazio", async () => {
+    const user = userEvent.setup();
+    const { form } = renderInForm(
+      <SelectField
+        label="Lista"
+        name="lista"
+        defaultValue="l1"
+        options={[
+          { value: "", label: "Todas" },
+          { value: "l1", label: "Geral" },
+        ]}
+      />,
+    );
+    await chooseOption(user, "Lista", "Todas");
+    expect(screen.getByRole("combobox", { name: "Lista" })).toHaveTextContent(
+      "Todas",
+    );
+    expect(submittedValue(form, "lista")).toBe("");
+  });
+
+  it("sem valor inicial usa a primeira opção habilitada e não deixa escolher a desabilitada", async () => {
+    const user = userEvent.setup();
+    const { form } = renderInForm(
+      <SelectField
+        label="Nível"
+        name="level"
+        options={[
+          { value: "ADMIN", label: "Administrar", disabled: true },
+          { value: "VIEW", label: "Ver" },
+          { value: "COMMENT", label: "Comentar" },
+        ]}
+      />,
+    );
+    expect(submittedValue(form, "level")).toBe("VIEW");
+    await user.click(screen.getByLabelText("Nível"));
+    expect(
+      await screen.findByRole("option", { name: "Administrar" }),
+    ).toHaveAttribute("aria-disabled", "true");
+  });
+
+  it("avisa a mudança no formato do evento nativo", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    renderInForm(
+      <SelectField
+        label="Prioridade"
+        name="priority"
+        defaultValue="LOW"
+        options={priorities}
+        onChange={onChange}
+      />,
+    );
+    await chooseOption(user, "Prioridade", "Alta");
+    expect(onChange).toHaveBeenCalledWith({ target: { value: "HIGH" } });
+  });
+
+  it("volta ao valor inicial quando o formulário é limpo", async () => {
+    const user = userEvent.setup();
+    const { form } = renderInForm(
+      <SelectField
+        label="Prioridade"
+        name="priority"
+        defaultValue="LOW"
+        options={priorities}
+      />,
+    );
+    await chooseOption(user, "Prioridade", "Alta");
+    form.reset();
+    expect(
+      await screen.findByRole("combobox", { name: "Prioridade" }),
+    ).toHaveTextContent("Baixa");
+    expect(submittedValue(form, "priority")).toBe("LOW");
+  });
+
+  it("acompanha um valor inicial novo (valores devolvidos pelo servidor)", () => {
+    const { rerender, form } = renderInForm(
+      <SelectField
+        label="Prioridade"
+        name="priority"
+        defaultValue="LOW"
+        options={priorities}
+      />,
+    );
+    rerender(
+      <form aria-label="teste">
+        <SelectField
+          label="Prioridade"
+          name="priority"
+          defaultValue="HIGH"
+          options={priorities}
+        />
+      </form>,
+    );
+    expect(
+      screen.getByRole("combobox", { name: "Prioridade" }),
+    ).toHaveTextContent("Alta");
+    expect(submittedValue(form, "priority")).toBe("HIGH");
+  });
+
+  it("controlado: mostra o value recebido e só avisa a mudança", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    const { form } = renderInForm(
+      <SelectField
+        label="Prioridade"
+        name="priority"
+        value="LOW"
+        onChange={onChange}
+        options={priorities}
+      />,
+    );
+    await chooseOption(user, "Prioridade", "Alta");
+    expect(onChange).toHaveBeenCalledWith({ target: { value: "HIGH" } });
+    expect(
+      screen.getByRole("combobox", { name: "Prioridade" }),
+    ).toHaveTextContent("Baixa");
+    expect(submittedValue(form, "priority")).toBe("LOW");
+  });
+
+  it("liga dica e erro ao campo e marca como inválido e obrigatório", () => {
+    renderInForm(
+      <SelectField
+        label="Espaço"
+        name="spaceId"
+        required
+        options={[{ value: "s1", label: "Obras" }]}
+        hint="Onde o projeto fica."
+        errors={["Escolha um espaço."]}
+      />,
+    );
+    const trigger = screen.getByRole("combobox", { name: "Espaço" });
+    expect(trigger).toHaveAttribute("aria-invalid", "true");
+    expect(trigger).toHaveAttribute("aria-required", "true");
+    expect(trigger).toHaveAccessibleDescription(
+      "Onde o projeto fica. Escolha um espaço.",
+    );
+  });
+
+  it("desabilitado: não abre e não envia o valor", () => {
+    const { form } = renderInForm(
+      <SelectField
+        label="Prioridade"
+        name="priority"
+        defaultValue="LOW"
+        disabled
+        options={priorities}
+      />,
+    );
+    expect(screen.getByRole("combobox", { name: "Prioridade" })).toBeDisabled();
+    expect(submittedValue(form, "priority")).toBeNull();
+  });
+
+  it("abre e escolhe pelo teclado", async () => {
+    const user = userEvent.setup();
+    const { form } = renderInForm(
+      <SelectField
+        label="Prioridade"
+        name="priority"
+        defaultValue="LOW"
+        options={priorities}
+      />,
+    );
+    screen.getByRole("combobox", { name: "Prioridade" }).focus();
+    await user.keyboard("{ArrowDown}");
+    await screen.findByRole("listbox");
+    await user.keyboard("{ArrowDown}{Enter}");
+    expect(submittedValue(form, "priority")).toBe("MEDIUM");
   });
 });

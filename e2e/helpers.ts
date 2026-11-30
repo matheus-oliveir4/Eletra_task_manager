@@ -1,5 +1,5 @@
 import { expect, type Browser, type Page } from "@playwright/test";
-import { matriculaForRetry } from "./identity";
+import { matriculaForRetry, personOption } from "./identity";
 
 export const MASTER = {
   matricula: "E2E0001",
@@ -133,7 +133,7 @@ export async function createTeamViaMaster(
     for (const member of members) {
       const option = page
         .getByLabel("Pessoa")
-        .locator("option", { hasText: member.name });
+        .locator("option", { hasText: personOption(member.matricula) });
       await page
         .getByLabel("Pessoa")
         .selectOption((await option.getAttribute("value")) ?? "");
@@ -179,7 +179,7 @@ export async function shareWithPerson(
   await page.goto(`/projetos/${projectId}/configuracoes`);
   const target = page.locator("#compartilhar-alvo");
   const value = await target
-    .locator("option", { hasText: user.name })
+    .locator("option", { hasText: personOption(user.matricula) })
     .getAttribute("value");
   await target.selectOption(value ?? "");
   await page.locator("#compartilhar-nivel").selectOption(level);

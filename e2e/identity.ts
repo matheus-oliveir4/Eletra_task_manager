@@ -5,3 +5,11 @@ export function matriculaForRetry(base: string, retry: number): string {
   }
   return `${base}R${retry}`;
 }
+
+/**
+ * Opção de pessoa nos seletores ("Nome · MATRÍCULA"), pela matrícula exata: o nome se repete entre
+ * tentativas, a matrícula não.
+ */
+export function personOption(matricula: string): RegExp {
+  return new RegExp(`· ${matricula}(?![A-Za-z0-9])`);
+}

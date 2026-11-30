@@ -55,7 +55,6 @@ export function ManagerForm({
     IDLE_STATE,
   );
   const formRef = useRef<HTMLFormElement>(null);
-  const selectRef = useRef<HTMLSelectElement>(null);
   const [confirming, setConfirming] = useState<string | null>(null);
   const failure = state.status === "error" ? state : null;
   useFocusFirstError(formRef, failure);
@@ -117,7 +116,6 @@ export function ManagerForm({
         <div className="min-w-56 flex-1">
           <SelectField
             key={`${version}:${selected}`}
-            ref={selectRef}
             id="config-gestor"
             label="Novo gestor"
             name="managerId"
@@ -134,7 +132,12 @@ export function ManagerForm({
           type="button"
           variant="outline"
           disabled={pending}
-          onClick={() => setConfirming(selectRef.current?.value ?? selected)}
+          onClick={() => {
+            const chosen = formRef.current
+              ? new FormData(formRef.current).get("managerId")
+              : null;
+            setConfirming(typeof chosen === "string" ? chosen : selected);
+          }}
         >
           <UserRoundCog className="size-4" aria-hidden />
           {pending ? "Trocando…" : "Trocar gestor"}

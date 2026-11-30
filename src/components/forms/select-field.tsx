@@ -1,17 +1,40 @@
-import type { ComponentProps } from "react";
-import { cn } from "cn";
-import { controlClassName } from "@/components/ui/control-styles";
-import { Label } from "@/components/ui/label";
+"use client";
 
-type SelectFieldProps = ComponentProps<"select"> & {
+import { useId } from "react";
+import { cn } from "cn";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { describedBy, FieldFrame } from "./field-frame";
+import { type FieldOption, fromRadix, toRadix } from "./field-value";
+import { type FieldChange, useFieldValue } from "./use-field-value";
+
+export type SelectFieldProps = {
   label: string;
-  name: string;
-  options: { value: string; label: string }[];
+  /** Sem `name`, o valor não vai no envio (campos que salvam por conta própria). */
+  name?: string;
+  options: FieldOption[];
   errors?: string[];
   hint?: string;
+  id?: string;
+  value?: string;
+  defaultValue?: string;
+  onChange?: (event: FieldChange) => void;
+  disabled?: boolean;
+  required?: boolean;
+  "aria-describedby"?: string;
+  className?: string;
+  labelClassName?: string;
 };
 
-/** Select nativo: acessível, funciona sem JS e em formulários. Mesmas classes do Input. */
+/**
+ * Seletor do design system (Radix Select): lista nos tokens e nos dois temas, teclado completo.
+ * O valor vai no envio por um campo oculto, o que permite opção vazia ("Todas", "Sem responsável").
+ */
 export function SelectField({
   label,
   name,
@@ -19,45 +42,64 @@ export function SelectField({
   errors,
   hint,
   id,
-  className,
+  value,
+  defaultValue,
+  onChange,
+  disabled,
+  required,
   "aria-describedby": describedByProp,
-  ...props
+  className,
+  labelClassName,
 }: SelectFieldProps) {
-  const fieldId = id ?? `campo-${name}`;
-  const hintId = `${fieldId}-dica`;
-  const errorId = `${fieldId}-erro`;
-  const hasError = Boolean(errors?.length);
-  const describedBy =
-    [describedByProp, hint ? hintId : null, hasError ? errorId : null]
-      .filter(Boolean)
-      .join(" ") || undefined;
+  const autoId = useId();
+  const fieldId = id ?? (name ? `campo-${name}` : autoId);
+  const { current, setCurrent, inputRef } = useFieldValue({
+    value,
+    defaultValue,
+    options,
+    onChange,
+  });
   return (
-    <div className="grid gap-1.5">
-      <Label htmlFor={fieldId}>{label}</Label>
-      <select
-        id={fieldId}
-        name={name}
-        aria-invalid={hasError || undefined}
-        aria-describedby={describedBy}
-        className={cn(controlClassName, className)}
-        {...props}
+    <FieldFrame
+      id={fieldId}
+      label={label}
+      labelClassName={labelClassName}
+      hint={hint}
+      errors={errors}
+    >
+      <Select
+        value={toRadix(current)}
+        onValueChange={(next) => setCurrent(fromRadix(next))}
+        disabled={disabled}
       >
-        {options.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
-      </select>
-      {hint ? (
-        <p id={hintId} className="text-muted-foreground text-sm">
-          {hint}
-        </p>
-      ) : null}
-      {hasError ? (
-        <p id={errorId} className="text-destructive text-sm">
-          {errors?.join(" ")}
-        </p>
-      ) : null}
-    </div>
+        <SelectTrigger
+          id={fieldId}
+          aria-invalid={errors?.length ? true : undefined}
+          aria-describedby={describedBy(fieldId, hint, errors, describedByProp)}
+          aria-required={required || undefined}
+          className={cn("w-full min-w-0", className)}
+        >
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {options.map((option) => (
+            <SelectItem
+              key={option.value}
+              value={toRadix(option.value)}
+              disabled={option.disabled}
+            >
+              {option.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      <input
+        ref={inputRef}
+        type="hidden"
+        name={name}
+        value={current}
+        disabled={disabled}
+      />
+    </FieldFrame>
   );
 }

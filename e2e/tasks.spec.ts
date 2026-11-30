@@ -147,6 +147,9 @@ test("AC-20: a segunda edição simultânea recebe conflito com autor e horário
 test("convidado responsável muda o status e não edita os dados da tarefa", async ({
   browser,
 }, testInfo) => {
+  // Fluxo longo (duas pessoas, espaço, projeto, compartilhamento e tarefa pela tela): ~14 s localmente,
+  // mas no `next dev` do CI as rotas compilam na primeira visita e passava dos 30 s nas duas tentativas.
+  test.slow();
   const retry = testInfo.retry;
   const owner = person("E2E4301", retry, "Ana Gestora Convite");
   const guest = person("E2E4302", retry, "Gabi Convidada Tarefa");

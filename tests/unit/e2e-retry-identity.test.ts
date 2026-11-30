@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { matriculaForRetry } from "../../e2e/identity";
+import { matriculaForRetry, personOption } from "../../e2e/identity";
 import { MATRICULA_REGEX } from "@/lib/matricula";
 
 describe("identidade E2E em retries", () => {
@@ -12,5 +12,18 @@ describe("identidade E2E em retries", () => {
       expect(matricula).toMatch(MATRICULA_REGEX);
       expect(matricula.length).toBeLessThanOrEqual(30);
     }
+  });
+
+  it("escolhe a opção da pessoa pela matrícula, não pelo nome repetido entre tentativas", () => {
+    const option = personOption("E2E4302R1");
+    expect(option.test("Gabi Convidada Tarefa · E2E4302R1 (convidado)")).toBe(
+      true,
+    );
+    expect(option.test("Gabi Convidada Tarefa · E2E4302R1")).toBe(true);
+    expect(option.test("Gabi Convidada Tarefa · E2E4302R0 (convidado)")).toBe(
+      false,
+    );
+    expect(option.test("Gabi Convidada Tarefa · E2E4302R10")).toBe(false);
+    expect(option.test("Gabi Convidada Tarefa")).toBe(false);
   });
 });

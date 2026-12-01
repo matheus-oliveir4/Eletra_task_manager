@@ -504,6 +504,12 @@ exemplo, 03a: tarefas, subtarefas, checklists e status; 03b: dependências, camp
 - Lição: com o `next dev` no CI, fluxos E2E longos passam dos 30 s e a primeira visita a uma rota passa
   dos 5 s padrão do `expect`. Antes de marcar `test.slow()`, confira no trace baixado do CI
   (`gh run download -n test-results`) se algum passo travou; se nenhum travou, é só a duração.
+- Pendência (aberta em 2026-12-01, tratar antes das telas da 4.3): E2E do CI instável em projetos. Em
+  `d321d8f` (só docs) e em `0c3c224` falharam `projects.spec.ts` AC-02 e AC-19 (e `a11y.spec.ts` login, que
+  passou na nova tentativa em `0c3c224`); `0afc382` passou. Em `0c3c224`, AC-19 estourou os 30 s esperando
+  o botão "Restaurar" do diálogo ficar estável (run 46767448689). Baixe o trace
+  (`gh run download 46767448689 -n test-results`), veja se algum passo travou e corrija a causa; não basta
+  rodar de novo. O deploy Preview de `0c3c224` ficou `Ready` (Vercel "Deployment has completed").
 - Pendência: o E2E do CI roda no `next dev`, e a lentidão já pediu `test.slow()` em três testes. Avaliar
   rodar o E2E do CI sobre o build de produção (`next build` + `next start`).
 - Pendência (seletores, aceita na especificação): os filtros por GET não trocam de valor sem JavaScript;

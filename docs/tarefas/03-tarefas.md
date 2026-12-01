@@ -347,6 +347,9 @@ exemplo, 03a: tarefas, subtarefas, checklists e status; 03b: dependências, camp
   ganharam `test.slow()` (convidado, AC-01) e 15 s na primeira abertura da tarefa criada. Commits
   `be69b26` a `0e02483`. Suíte: 1346 testes, verificação completa verde, E2E de `tasks`, `projects` e
   `permissions` verde localmente. Próximo passo: a pessoa validar a 03a no Preview e, depois, a 03b.
+- 2026-11-30: a pessoa validou os fluxos da 03a no Preview ("tudo ok"). **Entrega 03a concluída**
+  (AC-03, AC-06 e AC-20). Próximo passo: entrega 03b (dependências, etiquetas, campos personalizados,
+  duplicar e edição em lote; AC-11 e AC-21), começando pela especificação e pelo plano próprios.
 
 ## Lições e pendências
 

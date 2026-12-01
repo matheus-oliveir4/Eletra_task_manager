@@ -1,7 +1,6 @@
 "use client";
 
 import { Archive, ArchiveRestore, Pencil, Plus } from "lucide-react";
-import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { ConflictAlert } from "@/components/forms/conflict-alert";
@@ -10,6 +9,7 @@ import { FormMessage } from "@/components/forms/form-message";
 import { SubmitButton } from "@/components/forms/submit-button";
 import { useFocusFirstError } from "@/components/forms/use-focus-first-error";
 import { useSafeAction } from "@/components/forms/use-safe-action";
+import { IconActionForm } from "@/components/tasks/icon-action-form";
 import { ReorderButtons } from "@/components/tasks/reorder-buttons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -133,38 +133,19 @@ function ArchiveToggle({
   projectId: string;
   list: WorkflowList;
 }) {
-  const router = useRouter();
-  const [state, formAction, pending] = useSafeAction(
-    list.archived ? restoreListAction : archiveListAction,
-  );
-  useEffect(() => {
-    if (state.status === "success") toast.success(state.message);
-    if (state.status === "error") {
-      toast.error(state.message);
-      if (state.conflict) router.refresh();
-    }
-  }, [state, router]);
-  const label = `${list.archived ? "Restaurar" : "Arquivar"} ${list.name}`;
   return (
-    <form action={formAction}>
-      <input type="hidden" name="projectId" value={projectId} />
-      <input type="hidden" name="listId" value={list.id} />
-      <input type="hidden" name="version" value={list.version} />
-      <Button
-        type="submit"
-        variant="ghost"
-        size="icon"
-        disabled={pending}
-        aria-label={label}
-        title={label}
-      >
-        {list.archived ? (
+    <IconActionForm
+      action={list.archived ? restoreListAction : archiveListAction}
+      fields={{ projectId, listId: list.id, version: list.version }}
+      label={`${list.archived ? "Restaurar" : "Arquivar"} ${list.name}`}
+      icon={
+        list.archived ? (
           <ArchiveRestore className="size-4" aria-hidden />
         ) : (
           <Archive className="size-4" aria-hidden />
-        )}
-      </Button>
-    </form>
+        )
+      }
+    />
   );
 }
 

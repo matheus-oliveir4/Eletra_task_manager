@@ -25,6 +25,7 @@ function moved(ids: string[], index: number, offset: -1 | 1): string[] {
 export function ReorderButtons({
   action,
   scope,
+  extra,
   ids,
   index,
   name,
@@ -32,6 +33,8 @@ export function ReorderButtons({
   action: Action;
   /** Campo que identifica o conjunto reordenado: o projeto (status, listas) ou a tarefa (checklist). */
   scope: { name: "projectId" | "taskId"; id: string };
+  /** Campos ocultos a mais (as opções de um campo levam também o `fieldId`). */
+  extra?: Record<string, string>;
   ids: string[];
   index: number;
   name: string;
@@ -79,6 +82,9 @@ export function ReorderButtons({
   return (
     <form action={formAction} className="flex gap-1">
       <input type="hidden" name={scope.name} value={scope.id} />
+      {Object.entries(extra ?? {}).map(([field, value]) => (
+        <input key={field} type="hidden" name={field} value={value} />
+      ))}
       <input type="hidden" name="expected" value={expected} />
       <Button
         ref={upRef}

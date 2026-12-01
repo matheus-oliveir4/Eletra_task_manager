@@ -14,6 +14,8 @@ import {
 } from "@/components/projects/archive-controls";
 import { ManagerForm } from "@/components/projects/manager-form";
 import { SharePanel } from "@/components/projects/share-panel";
+import { FieldSettings } from "@/components/tasks/field-settings";
+import { LabelSettings } from "@/components/tasks/label-settings";
 import { ListSettings } from "@/components/tasks/list-settings";
 import { StatusSettings } from "@/components/tasks/status-settings";
 import { hasLevel } from "@/lib/permission-levels";
@@ -28,6 +30,8 @@ import {
 } from "@/server/projects/queries";
 import { listProjectShares } from "@/server/projects/shares";
 import { listActiveSpacesWithFolders } from "@/server/spaces/queries";
+import { listCopyableFields, listFields } from "@/server/tasks/fields";
+import { listLabels } from "@/server/tasks/labels";
 import { listWorkflow } from "@/server/tasks/workflow";
 import { projectTitle } from "../project-title";
 
@@ -40,8 +44,8 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
 }
 
 /**
- * Configurações do projeto: Dados (Editar), Status e Listas das tarefas, Gestor e Compartilhamento
- * (Administrar). Em projeto arquivado só resta revogar e restaurar (D6).
+ * Configurações do projeto: Dados (Editar), Status, Listas, Etiquetas e Campos das tarefas, Gestor e
+ * Compartilhamento (Administrar). Em projeto arquivado só resta revogar e restaurar (D6).
  */
 export default async function ProjectSettingsPage({ params }: Params) {
   const actor = await requireUser();
@@ -72,13 +76,20 @@ export default async function ProjectSettingsPage({ params }: Params) {
     project.canConfigureTasks ||
     (Boolean(project.archived) && hasLevel(project.permission.level, "ADMIN"));
 
-  const [managerCandidates, sharing, workflow] = await Promise.all([
-    project.canChangeManager ? listManagerCandidates(actor, project.id) : null,
-    project.canShare || project.canRevoke
-      ? listProjectShares(actor, project.id)
-      : null,
-    showWorkflow ? listWorkflow(actor, project.id) : null,
-  ]);
+  const [managerCandidates, sharing, workflow, labels, fields, copyable] =
+    await Promise.all([
+      project.canChangeManager
+        ? listManagerCandidates(actor, project.id)
+        : null,
+      project.canShare || project.canRevoke
+        ? listProjectShares(actor, project.id)
+        : null,
+      showWorkflow ? listWorkflow(actor, project.id) : null,
+      showWorkflow ? listLabels(actor, project.id) : null,
+      showWorkflow ? listFields(actor, project.id) : null,
+      // D29: origens para copiar só para quem configura (projeto ativo).
+      project.canConfigureTasks ? listCopyableFields(actor, project.id) : [],
+    ]);
 
   return (
     <div className="grid max-w-3xl gap-8">
@@ -167,6 +178,51 @@ export default async function ProjectSettingsPage({ params }: Params) {
               readOnly={workflowReadOnly}
             />
           </section>
+          {labels ? (
+            <section aria-labelledby="config-etiquetas" className="grid gap-4">
+              <div className="grid gap-1">
+                <h2
+                  id="config-etiquetas"
+                  className="font-display text-xl font-semibold"
+                >
+                  Etiquetas
+                </h2>
+                <p className="text-muted-foreground text-sm">
+                  Marcam tarefas por tema, cliente ou qualquer critério do
+                  projeto, e servem de filtro na lista.
+                </p>
+              </div>
+              <LabelSettings
+                projectId={project.id}
+                labels={labels}
+                timeZone={timeZone}
+                readOnly={workflowReadOnly}
+              />
+            </section>
+          ) : null}
+          {fields ? (
+            <section aria-labelledby="config-campos" className="grid gap-4">
+              <div className="grid gap-1">
+                <h2
+                  id="config-campos"
+                  className="font-display text-xl font-semibold"
+                >
+                  Campos personalizados
+                </h2>
+                <p className="text-muted-foreground text-sm">
+                  Informações próprias deste projeto que cada tarefa pode
+                  preencher, como fase, lote ou cliente.
+                </p>
+              </div>
+              <FieldSettings
+                projectId={project.id}
+                fields={fields}
+                copyable={copyable}
+                timeZone={timeZone}
+                readOnly={workflowReadOnly}
+              />
+            </section>
+          ) : null}
         </>
       ) : null}
       {managerCandidates ? (

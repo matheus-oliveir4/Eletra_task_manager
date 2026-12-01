@@ -14,8 +14,10 @@ import {
   setTaskFieldValueAction,
   setTaskLabelsAction,
 } from "@/server/tasks/actions";
+import { parseTaskListFilters } from "@/lib/validation/tasks";
 import { listCopyableFields, listFields } from "@/server/tasks/fields";
 import { listLabels } from "@/server/tasks/labels";
+import { getTaskDetail, listTasks } from "@/server/tasks/queries";
 import { getTaskTimeline } from "@/server/tasks/timeline";
 import {
   addOptionAction,
@@ -1050,5 +1052,194 @@ describe("AC-21", () => {
       message: NOT_FOUND_MESSAGE,
     });
     expect(await db.customField.count({ where: { name: "Fase" } })).toBe(1);
+  });
+});
+
+describe("leituras: lista e detalhe", () => {
+  it("lista mostra as etiquetas das linhas e filtra por etiqueta (qualquer) e por campo; arquivados e inativos não filtram", async () => {
+    const w = await world();
+    const a = await label(w, "Alfa");
+    const b = await label(w, "Beta");
+    const fase = await field(w, "Fase", "MULTI_SELECT", "Um\nDois");
+    const ok = await field(w, "Aprovado", "CHECKBOX");
+    const [um, dois] = fase.fieldOptions;
+    const t2 = await createTask({
+      projectId: w.project.id,
+      createdById: w.manager.id,
+    });
+    const t3 = await createTask({
+      projectId: w.project.id,
+      createdById: w.manager.id,
+    });
+    await setTaskLabelsAction(
+      IDLE,
+      form({ taskId: w.task.id, version: 1, labelIds: `${b.id},${a.id}` }),
+    );
+    await setTaskLabelsAction(
+      IDLE,
+      form({ taskId: t2.id, version: 1, labelIds: b.id }),
+    );
+    await setTaskFieldValueAction(
+      IDLE,
+      form({
+        taskId: t2.id,
+        version: 2,
+        fieldId: fase.id,
+        value: `${um.id},${dois.id}`,
+      }),
+    );
+    await setTaskFieldValueAction(
+      IDLE,
+      form({ taskId: t3.id, version: 1, fieldId: ok.id, value: "true" }),
+    );
+    const numbers = async (params: Record<string, unknown>) =>
+      (
+        await listTasks(
+          asActor(w.viewer),
+          w.project.id,
+          parseTaskListFilters(params),
+        )
+      ).groups
+        .flatMap((group) => group.rows)
+        .map((row) => row.number)
+        .sort((x, y) => x - y);
+
+    const all = await listTasks(
+      asActor(w.viewer),
+      w.project.id,
+      parseTaskListFilters({}),
+    );
+    const first = all.groups[0].rows.find((row) => row.id === w.task.id);
+    expect(first?.labels.map((chip) => chip.name)).toEqual(["Alfa", "Beta"]);
+    expect(all.labels.map((chip) => chip.name)).toEqual(["Alfa", "Beta"]);
+    expect(all.filterFields.map((f) => [f.name, f.options.length])).toEqual([
+      ["Fase", 2],
+      ["Aprovado", 0],
+    ]);
+
+    expect(await numbers({ etiqueta: a.id })).toEqual([w.task.number]);
+    expect(await numbers({ etiqueta: [a.id, b.id] })).toEqual([
+      w.task.number,
+      t2.number,
+    ]);
+    expect(await numbers({ [`campo.${fase.id}`]: dois.id })).toEqual([
+      t2.number,
+    ]);
+    expect(await numbers({ [`campo.${ok.id}`]: "true" })).toEqual([t3.number]);
+    expect(
+      await numbers({ etiqueta: b.id, [`campo.${fase.id}`]: um.id }),
+    ).toEqual([t2.number]);
+
+    // Etiqueta arquivada e campo inativo saem dos filtros (o filtro é ignorado).
+    await archiveLabelAction(
+      IDLE,
+      form({ projectId: w.project.id, labelId: a.id, version: 1 }),
+    );
+    await setFieldActiveAction(
+      IDLE,
+      form({
+        projectId: w.project.id,
+        fieldId: ok.id,
+        version: 1,
+        active: "false",
+      }),
+    );
+    expect(await numbers({ etiqueta: a.id })).toHaveLength(3);
+    expect(await numbers({ [`campo.${ok.id}`]: "true" })).toHaveLength(3);
+    const after = await listTasks(
+      asActor(w.viewer),
+      w.project.id,
+      parseTaskListFilters({}),
+    );
+    expect(after.labels.map((chip) => chip.name)).toEqual(["Beta"]);
+    expect(after.filterFields.map((f) => f.name)).toEqual(["Fase"]);
+  });
+
+  it("detalhe traz etiquetas, campos ativos e inativos com valor, opção arquivada em uso e as permissões", async () => {
+    const w = await world();
+    const a = await label(w, "Alfa");
+    await label(w, "Beta");
+    const fase = await field(w, "Fase", "SINGLE_SELECT", "Um\nDois");
+    await field(w, "Nota", "TEXT");
+    const velho = await field(w, "Velho", "NUMBER");
+    const vazio = await field(w, "Vazio", "DATE");
+    const [um] = fase.fieldOptions;
+    await setTaskLabelsAction(
+      IDLE,
+      form({ taskId: w.task.id, version: 1, labelIds: a.id }),
+    );
+    await setValue(w, fase.id, um.id);
+    await setValue(w, velho.id, "42");
+    await archiveLabelAction(
+      IDLE,
+      form({ projectId: w.project.id, labelId: a.id, version: 1 }),
+    );
+    await archiveOptionAction(
+      IDLE,
+      form({
+        projectId: w.project.id,
+        fieldId: fase.id,
+        optionId: um.id,
+        version: 1,
+      }),
+    );
+    for (const id of [velho.id, vazio.id])
+      await setFieldActiveAction(
+        IDLE,
+        form({
+          projectId: w.project.id,
+          fieldId: id,
+          version: 1,
+          active: "false",
+        }),
+      );
+
+    const detail = await getTaskDetail(
+      asActor(w.editor),
+      w.project.id,
+      w.task.number,
+    );
+    expect(detail.labels).toEqual([
+      { id: a.id, name: "Alfa", color: "INFO", archived: true },
+    ]);
+    expect(detail.labelOptions.map((l) => [l.name, l.archived])).toEqual([
+      ["Beta", false],
+      ["Alfa", true],
+    ]);
+    expect(
+      detail.fields.map(({ name, active, value, options }) => ({
+        name,
+        active,
+        value,
+        options: options.map((o) => [o.label, o.archived]),
+      })),
+    ).toEqual([
+      {
+        name: "Fase",
+        active: true,
+        value: { optionIds: [um.id] },
+        options: [
+          ["Um", true],
+          ["Dois", false],
+        ],
+      },
+      { name: "Nota", active: true, value: null, options: [] },
+      {
+        name: "Velho",
+        active: false,
+        value: { numberValue: "42" },
+        options: [],
+      },
+    ]);
+    expect(detail.can).toMatchObject({ labels: true, fields: true });
+
+    const viewed = await getTaskDetail(
+      asActor(w.viewer),
+      w.project.id,
+      w.task.number,
+    );
+    expect(viewed.can).toMatchObject({ labels: false, fields: false });
+    expect(viewed.labelOptions).toEqual([]);
+    expect(viewed.labels).toHaveLength(1);
   });
 });

@@ -427,6 +427,7 @@ describe("SubtaskSection", () => {
             overdue: false,
             blocked: false,
             archived: false,
+            labels: [],
             subtasks: [],
           },
         ]}

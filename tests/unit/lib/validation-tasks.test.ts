@@ -548,4 +548,38 @@ describe("parseTaskListFilters", () => {
       "q",
     );
   });
+
+  it("etiquetas: uma ou várias (repetidas na URL ou por vírgula), sem repetir, até 30", () => {
+    expect(parseTaskListFilters({ etiqueta: "l1" }).labelIds).toEqual(["l1"]);
+    expect(
+      parseTaskListFilters({ etiqueta: ["l1", "l2,l1", ""] }).labelIds,
+    ).toEqual(["l1", "l2"]);
+    expect(parseTaskListFilters({ etiqueta: "" })).not.toHaveProperty(
+      "labelIds",
+    );
+    const many = Array.from({ length: 40 }, (_, i) => `l${i}`);
+    expect(parseTaskListFilters({ etiqueta: many }).labelIds).toHaveLength(30);
+  });
+
+  it("campos: campo.<id> com a opção ou 'true'; inválidos ignorados, até 10", () => {
+    expect(
+      parseTaskListFilters({
+        "campo.f1": "o1",
+        "campo.f2": "true",
+        "campo.": "o1",
+        "campo.f3": "",
+        "campo.f4": ["o1", "o2"],
+        "campo.f5": "x".repeat(65),
+        outro: "o1",
+      }).fieldFilters,
+    ).toEqual([
+      { fieldId: "f1", value: "o1" },
+      { fieldId: "f2", value: "true" },
+    ]);
+    expect(parseTaskListFilters({})).not.toHaveProperty("fieldFilters");
+    const many = Object.fromEntries(
+      Array.from({ length: 12 }, (_, i) => [`campo.f${i}`, "o"]),
+    );
+    expect(parseTaskListFilters(many).fieldFilters).toHaveLength(10);
+  });
 });

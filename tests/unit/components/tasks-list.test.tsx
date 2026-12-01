@@ -101,6 +101,7 @@ function row(extra: Partial<TaskRow> = {}): TaskRow {
     overdue: false,
     blocked: false,
     archived: false,
+    labels: [],
     subtasks: [],
     ...extra,
   };
@@ -115,6 +116,8 @@ function listResult(extra: Partial<TaskListResult> = {}): TaskListResult {
     members: [{ id: "u2", name: "Ana" }],
     statuses: [todo],
     lists: [{ id: "l1", name: "Geral" }],
+    labels: [],
+    filterFields: [],
     canCreate: true,
     ...extra,
   };
@@ -156,6 +159,9 @@ function detail(extra: Partial<TaskDetail> = {}): TaskDetail {
       estimateDoneMinutes: 0,
     },
     checklist: [],
+    labels: [],
+    labelOptions: [],
+    fields: [],
     project: { id: "p1", name: "Subestação Norte", archived: false },
     permission: { level: "EDIT", finance: false },
     statuses: [todo],
@@ -169,6 +175,8 @@ function detail(extra: Partial<TaskDetail> = {}): TaskDetail {
       convertItem: true,
       archive: true,
       restore: false,
+      labels: true,
+      fields: true,
     },
     ...extra,
   };
@@ -553,6 +561,8 @@ describe("/projetos/[id]/tarefas/[numero]", () => {
           convertItem: false,
           archive: false,
           restore: true,
+          labels: false,
+          fields: false,
         },
       }),
     );
@@ -578,6 +588,8 @@ describe("/projetos/[id]/tarefas/[numero]", () => {
           convertItem: false,
           archive: false,
           restore: false,
+          labels: false,
+          fields: false,
         },
         archived: { at: new Date("2026-11-22T12:00:00Z"), by: "Gina" },
       }),

@@ -193,6 +193,35 @@ describe("describeTaskChange", () => {
     ).toEqual(["Restaurada junto com T-7"]);
   });
 
+  it("etiquetas adicionadas e removidas", () => {
+    expect(
+      describeTaskChange(
+        "task.labels",
+        { labels: ["Alfa", "Beta"] },
+        { labels: ["Beta", "Gama"] },
+      ),
+    ).toEqual(["Etiqueta adicionada: Gama", "Etiqueta removida: Alfa"]);
+    expect(describeTaskChange("task.labels", null, null)).toEqual([
+      "Etiquetas alteradas",
+    ]);
+  });
+
+  it("valor de campo, formatado pelo tipo, com o rótulo do momento", () => {
+    const change = (type: string, before: unknown, after: unknown) =>
+      describeTaskChange(
+        "task.fieldValue",
+        { fieldName: "Campo", type, value: before },
+        { fieldName: "Campo", type, value: after },
+      );
+    expect(change("TEXT", null, "Olá")).toEqual(["Campo: — → Olá"]);
+    expect(change("NUMBER", "1250.75", "-3")).toEqual(["Campo: 1250,75 → -3"]);
+    expect(change("DATE", "2026-12-24", null)).toEqual([
+      "Campo: 24/12/2026 → —",
+    ]);
+    expect(change("CHECKBOX", null, "true")).toEqual(["Campo: Não → Sim"]);
+    expect(change("MULTI_SELECT", "X, Z", "Y")).toEqual(["Campo: X, Z → Y"]);
+  });
+
   it("ação desconhecida não quebra a linha do tempo", () => {
     expect(describeTaskChange("task.algo", null, null)).toEqual([
       "Tarefa alterada",

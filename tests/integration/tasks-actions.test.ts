@@ -1174,6 +1174,8 @@ describe("getTaskDetail", () => {
       convertItem: false,
       archive: false,
       restore: false,
+      labels: false,
+      fields: false,
     });
 
     const grandchild = await getTaskDetail(

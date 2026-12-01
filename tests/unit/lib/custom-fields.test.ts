@@ -4,6 +4,7 @@ import {
   CUSTOM_FIELD_TYPE_LABELS,
   MAX_MULTI_SELECT_OPTIONS,
   parseFieldValue,
+  uniqueCopyName,
 } from "@/lib/custom-fields";
 
 const options = ["o1", "o2", "o3"];
@@ -53,12 +54,15 @@ describe("parseFieldValue — número", () => {
     );
   });
 
-  it("aceita negativo e zeros à esquerda", () => {
+  it("aceita negativo; tira zeros à esquerda e decimais zerados (como o Decimal lê)", () => {
     expect(parseFieldValue("NUMBER", "-3", options)).toEqual(
       ok({ numberValue: "-3" }),
     );
     expect(parseFieldValue("NUMBER", "007,10", options)).toEqual(
-      ok({ numberValue: "7.10" }),
+      ok({ numberValue: "7.1" }),
+    );
+    expect(parseFieldValue("NUMBER", "2,000", options)).toEqual(
+      ok({ numberValue: "2" }),
     );
     expect(parseFieldValue("NUMBER", "-0", options)).toEqual(
       ok({ numberValue: "0" }),
@@ -170,5 +174,26 @@ describe("parseFieldValue — seleção múltipla", () => {
     expect(
       parseFieldValue("MULTI_SELECT", many.slice(1).join(","), many),
     ).toEqual(ok({ optionIds: many.slice(1) }));
+  });
+});
+
+describe("uniqueCopyName", () => {
+  const keyOf = (name: string) => name.toLowerCase();
+
+  it("mantém o nome livre e numera o repetido sem diferenciar maiúsculas", () => {
+    expect(uniqueCopyName("Cliente", new Set(), keyOf)).toBe("Cliente");
+    expect(uniqueCopyName("Cliente", new Set(["cliente"]), keyOf)).toBe(
+      "Cliente (2)",
+    );
+    expect(
+      uniqueCopyName("CLIENTE", new Set(["cliente", "cliente (2)"]), keyOf),
+    ).toBe("CLIENTE (3)");
+  });
+
+  it("corta o nome para o sufixo caber em 60 caracteres", () => {
+    const long = "x".repeat(60);
+    const copy = uniqueCopyName(long, new Set([long]), keyOf);
+    expect(copy).toBe(`${"x".repeat(56)} (2)`);
+    expect(copy).toHaveLength(60);
   });
 });

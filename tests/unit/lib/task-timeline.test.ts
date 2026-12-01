@@ -214,7 +214,7 @@ describe("describeTaskChange", () => {
         { fieldName: "Campo", type, value: after },
       );
     expect(change("TEXT", null, "Olá")).toEqual(["Campo: — → Olá"]);
-    expect(change("NUMBER", "1250.75", "-3")).toEqual(["Campo: 1250,75 → -3"]);
+    expect(change("NUMBER", "1250.75", "-3")).toEqual(["Campo: 1.250,75 → -3"]);
     expect(change("DATE", "2026-12-24", null)).toEqual([
       "Campo: 24/12/2026 → —",
     ]);

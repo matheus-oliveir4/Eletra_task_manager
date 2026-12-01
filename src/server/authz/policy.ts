@@ -66,7 +66,12 @@ export type TaskAction =
   | "task.checklist"
   | "task.convertItem"
   | "task.archive"
-  | "task.restore";
+  | "task.restore"
+  | "task.dependencies"
+  | "task.labels"
+  | "task.fields"
+  | "task.duplicate"
+  | "task.batch";
 
 /**
  * `permission` vem de getProjectAccess/getTaskAccess. `archived` = projeto arquivado; `taskArchived` =
@@ -217,6 +222,33 @@ const TASK_RULES: Record<
     whenArchived: false,
     whenTaskArchived: true,
   },
+  // 03b (D32): Editar; responsável com Ver ou Comentar não mexe nelas. O lote confere ainda a ação de
+  // cada item, tarefa por tarefa.
+  "task.dependencies": {
+    level: "EDIT",
+    whenArchived: false,
+    whenTaskArchived: false,
+  },
+  "task.labels": {
+    level: "EDIT",
+    whenArchived: false,
+    whenTaskArchived: false,
+  },
+  "task.fields": {
+    level: "EDIT",
+    whenArchived: false,
+    whenTaskArchived: false,
+  },
+  "task.duplicate": {
+    level: "EDIT",
+    whenArchived: false,
+    whenTaskArchived: false,
+  },
+  "task.batch": {
+    level: "EDIT",
+    whenArchived: false,
+    whenTaskArchived: false,
+  },
 };
 
 function canOnTask(action: TaskAction, target: TaskTarget): boolean {
@@ -281,6 +313,11 @@ export function can(actor: Actor, ...args: CanArgs): boolean {
     case "task.convertItem":
     case "task.archive":
     case "task.restore":
+    case "task.dependencies":
+    case "task.labels":
+    case "task.fields":
+    case "task.duplicate":
+    case "task.batch":
       return canOnTask(action, target);
     default:
       return canOnUser(actor, action, target);

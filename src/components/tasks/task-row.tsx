@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { cn } from "cn";
 import { ProjectPriorityBadge } from "@/components/projects/project-badges";
+import { LabelChips } from "@/components/tasks/label-chip";
 import { StatusBadge } from "@/components/tasks/status-badge";
 import { TaskFlags, TaskNumber } from "@/components/tasks/task-badges";
 import { TableCell, TableRow } from "@/components/ui/table";
@@ -86,6 +87,14 @@ export function TaskTableRows({
               >
                 {row.title}
               </Link>
+              {row.labels.length > 0 ? (
+                <div className="pt-1">
+                  <LabelChips
+                    labels={row.labels}
+                    label={`Etiquetas de ${formatTaskNumber(row.number)}`}
+                  />
+                </div>
+              ) : null}
             </div>
           </div>
         </TableCell>
@@ -160,6 +169,10 @@ export function TaskCard({
         <ProjectPriorityBadge priority={row.priority} />
         <TaskFlags overdue={row.overdue} blocked={row.blocked} />
       </div>
+      <LabelChips
+        labels={row.labels}
+        label={`Etiquetas de ${formatTaskNumber(row.number)}`}
+      />
       <p className="text-muted-foreground text-sm">
         {row.assignee?.name ?? "Sem responsável"}
         {row.dueDate ? (

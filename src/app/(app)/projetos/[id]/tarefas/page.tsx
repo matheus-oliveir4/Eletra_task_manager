@@ -38,7 +38,9 @@ export default async function TasksPage({ params, searchParams }: Props) {
     filters.dueFrom ||
     filters.dueTo ||
     filters.blocked ||
-    filters.overdue,
+    filters.overdue ||
+    filters.labelIds?.length ||
+    filters.fieldFilters?.length,
   );
   const canCreate =
     result.canCreate && !filters.archived && result.lists.length > 0;
@@ -78,6 +80,8 @@ export default async function TasksPage({ params, searchParams }: Props) {
         lists={result.lists}
         statuses={result.statuses}
         members={result.members}
+        labels={result.labels}
+        fields={result.filterFields}
       />
       {result.truncated ? (
         <p className="text-muted-foreground text-sm" role="note">

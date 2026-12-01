@@ -36,3 +36,43 @@ export function LabelChip({
     </span>
   );
 }
+
+/** Etiquetas de uma linha da lista (R2): as primeiras `max` e o resto como "+N", com os nomes no título. */
+export function LabelChips({
+  labels,
+  label,
+  max = 3,
+}: {
+  labels: Array<{ id: string; name: string; color: StatusColor }>;
+  /** Nome acessível da lista ("Etiquetas de T-12"). */
+  label: string;
+  max?: number;
+}) {
+  if (labels.length === 0) return null;
+  const shown = labels.slice(0, max);
+  const rest = labels.slice(max);
+  const restNames = rest.map((item) => item.name).join(", ");
+  return (
+    <ul className="flex flex-wrap gap-1" aria-label={label}>
+      {shown.map((item) => (
+        <li key={item.id} className="max-w-48">
+          <LabelChip name={item.name} color={item.color} />
+        </li>
+      ))}
+      {rest.length > 0 ? (
+        <li>
+          <span
+            aria-hidden
+            title={restNames}
+            className="text-muted-foreground inline-flex h-6 items-center rounded-md border px-1.5 text-xs font-medium tabular-nums"
+          >
+            +{rest.length}
+          </span>
+          <span className="sr-only">
+            Mais {rest.length} etiquetas: {restNames}
+          </span>
+        </li>
+      ) : null}
+    </ul>
+  );
+}

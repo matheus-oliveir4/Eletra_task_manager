@@ -34,6 +34,12 @@ const EDIT_ACTIONS: TaskAction[] = [
   "task.checklist",
   "task.convertItem",
   "task.archive",
+  // 03b (D32): dependências, etiquetas, valores de campos, duplicar e lote exigem Editar.
+  "task.dependencies",
+  "task.labels",
+  "task.fields",
+  "task.duplicate",
+  "task.batch",
 ];
 
 describe("política de tarefas (D3)", () => {

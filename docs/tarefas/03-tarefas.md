@@ -332,6 +332,21 @@ exemplo, 03a: tarefas, subtarefas, checklists e status; 03b: dependências, camp
   Corrigido em `437e974` (test) e `053803a` (fix): as helpers escolhem a pessoa pela matrícula da
   tentativa (`personOption` em `e2e/identity.ts`). Suíte: 1316 testes, verificação completa verde, E2E de
   `tasks` e `projects` verde.
+- 2026-11-30 (pedido da pessoa, intercalado antes da validação da 03a): seletores e caixas de seleção
+  custom. Especificação `docs/superpowers/specs/2026-11-30-seletores-custom-design.md` e plano
+  `docs/superpowers/plans/2026-11-30-seletores-custom.md`, aprovados. Base shadcn em `src/components/ui/`
+  (`select`, `checkbox`, `radio-group`, `popover`; `command` à mão) e pacote `cmdk` 1.1.1; `SelectField`
+  reescrito (Radix Select, mesma API) e `PersonField` novo (busca por nome ou matrícula), com
+  `use-field-value`, `use-form-reset`, `field-value` e `field-frame` em `src/components/forms/`; todas as
+  telas migradas; varredura `tests/unit/native-controls-scan.test.ts` (nenhum `<select>`, checkbox ou radio
+  nativo em `src/`). A pessoa testou no Preview e aprovou o visual. Revisão única (um subagente): um
+  crítico (a checklist reenviava sozinha na limpeza do formulário) e um importante (falha do servidor
+  desfazia status, responsável, colaborador e Financeiro escolhidos), mesma causa, corrigidos com
+  `useFormReset`; menores corrigidos (setas abrem o `PersonField`, pessoa atual destacada, varredura com
+  qualquer aspas, `defaultChecked` atual no input oculto do Checkbox). Re-revisão aprovada. E2E do CI
+  ganharam `test.slow()` (convidado, AC-01) e 15 s na primeira abertura da tarefa criada. Commits
+  `be69b26` a `0e02483`. Suíte: 1346 testes, verificação completa verde, E2E de `tasks`, `projects` e
+  `permissions` verde localmente. Próximo passo: a pessoa validar a 03a no Preview e, depois, a 03b.
 
 ## Lições e pendências
 
@@ -421,3 +436,17 @@ exemplo, 03a: tarefas, subtarefas, checklists e status; 03b: dependências, camp
   sem mudar a posição, um movimento posterior de outra pessoa puxaria o foco e o anúncio (limpar no sucesso
   conflita com a ordem dos efeitos); (3) ao remover um status, o foco vai para o `body` (o botão que abriu
   o diálogo some); levar o foco ao título da seção ou ao vizinho.
+- Lição (revisão dos seletores): o React 19 limpa o formulário (`form.reset()`) depois de cada action, no
+  commit, antes dos efeitos. O Radix (Select e Checkbox) volta então ao valor de quando montou e avisa a
+  mudança como se fosse da pessoa. Use os componentes do design system (`SelectField`, `PersonField`,
+  `Checkbox`), que tratam isso com `useFormReset`; não use o Radix cru em formulários com action, e teste
+  com `useActionState` sem `key` (valor devolvido pelo servidor mantido, nenhum `onChange` pela limpeza).
+- Lição: com o `next dev` no CI, fluxos E2E longos passam dos 30 s e a primeira visita a uma rota passa
+  dos 5 s padrão do `expect`. Antes de marcar `test.slow()`, confira no trace baixado do CI
+  (`gh run download -n test-results`) se algum passo travou; se nenhum travou, é só a duração.
+- Pendência: o E2E do CI roda no `next dev`, e a lentidão já pediu `test.slow()` em três testes. Avaliar
+  rodar o E2E do CI sobre o build de produção (`next build` + `next start`).
+- Pendência (seletores, aceita na especificação): os filtros por GET não trocam de valor sem JavaScript;
+  `required` dos seletores não tem a checagem do navegador (o servidor valida); a checagem do axe com a
+  lista do Select aberta desliga só `aria-hidden-focus` (o Radix deixa o resto da página com `aria-hidden` e
+  prende o foco na lista).

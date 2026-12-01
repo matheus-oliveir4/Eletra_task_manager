@@ -390,6 +390,18 @@ exemplo, 03a: tarefas, subtarefas, checklists e status; 03b: dependências, camp
   `eletra_hml` agora, com backup, ou segurar o push até a Etapa 8) e fazer as telas da 4.3
   (`LabelSettings`, `FieldSettings` com copiar, `LabelPicker`, `FieldValues`, etiquetas e filtros na
   lista; testes de componente e de contrato), numa sessão nova, com a skill `frontend-design`.
+- 2026-12-01 (03b, migration antecipada em homologação, com aprovação explícita da pessoa, opção 1): túnel;
+  leitura com `eletra_leitura_hml` (`current_database()` = `eletra_hml`; 4 migrations; 1 projeto, 2
+  usuários, 2 tarefas; nenhuma tabela da 03b); backup
+  `/opt/eletra-db/backups/eletra_hml_20261201T230608Z.dump` (82 422 bytes, 20 tabelas com dados, lido por
+  `pg_restore --list`); `prisma migrate deploy` com `eletra_owner_hml` pela entrada `eletra_hml_migrate`
+  aplicou `20261201003008_tarefas_03b`. Conferido depois com `eletra_leitura_hml`: 5 migrations concluídas;
+  as 6 tabelas novas; os CHECKs `task_dependency_effect`, `task_dependency_distinct`, `task_field_value_one`
+  e `task_field_value_text`; o índice `task_dependency_pair`; `eletra_app_hml` com
+  SELECT/INSERT/UPDATE/DELETE nas 6 tabelas (`has_table_privilege`); projeto, usuários e tarefas
+  preservados. Túnel fechado (o `ssh` sobrou na porta 16544 e foi encerrado). Verificação completa verde
+  (1416 testes, build, format). Push liberado. A Etapa 8 da 03b não precisa mais aplicar migration, só
+  conferir o Preview e validar com a pessoa. Próximo passo: telas da 4.3, numa sessão nova.
 
 ## Lições e pendências
 

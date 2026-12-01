@@ -10,10 +10,18 @@ const ALLOWED = new Set([
   "src/server/tasks/mutations.ts",
   "src/server/tasks/checklist.ts",
   "src/server/tasks/timeline.ts",
+  // 03b
+  "src/server/tasks/labels.ts",
+  "src/server/tasks/fields.ts",
+  "src/server/tasks/dependencies.ts",
+  "src/server/tasks/duplicate.ts",
+  "src/server/tasks/batch.ts",
 ]);
 
-const MODELS = "task|taskStatus|taskList|taskCollaborator|checklistItem";
-const TABLES = "task|task_status|task_list|task_collaborator|checklist_item";
+const MODELS =
+  "task|taskStatus|taskList|taskCollaborator|checklistItem|taskDependency|taskLabel|taskLabelAssignment|customField|customFieldOption|taskFieldValue";
+const TABLES =
+  "task|task_status|task_list|task_collaborator|checklist_item|task_dependency|task_label|task_label_assignment|custom_field|custom_field_option|task_field_value";
 const DELEGATE_METHODS =
   "findMany|findFirst|findFirstOrThrow|findUnique|findUniqueOrThrow|count|aggregate|groupBy|create|createMany|createManyAndReturn|update|updateMany|updateManyAndReturn|upsert|delete|deleteMany";
 
@@ -29,6 +37,12 @@ const TASK_MODELS = [
   "TaskList",
   "TaskCollaborator",
   "ChecklistItem",
+  "TaskDependency",
+  "TaskLabel",
+  "TaskLabelAssignment",
+  "CustomField",
+  "CustomFieldOption",
+  "TaskFieldValue",
 ];
 
 /**
@@ -86,6 +100,15 @@ describe("escopo de leitura de tarefas (R5)", () => {
       "createdTaskLists",
       "archivedTaskLists",
       "taskStatuses",
+      "successorLinks",
+      "predecessorLinks",
+      "labelAssignments",
+      "fieldValues",
+      "fieldOptions",
+      "taskValues",
+      "taskAssignments",
+      "taskLabels",
+      "customFields",
     ])
       expect(NESTED.test(`include: { ${relation}: true }`)).toBe(true);
     expect(NESTED.test("const tasks = rows")).toBe(false);

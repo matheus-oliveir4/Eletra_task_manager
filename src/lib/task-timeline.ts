@@ -1,3 +1,4 @@
+import { formatFieldNumber } from "@/lib/custom-fields";
 import { formatDateOnly } from "@/lib/dates";
 import { PROJECT_PRIORITY_LABELS, type ProjectPriority } from "@/lib/projects";
 import {
@@ -131,7 +132,7 @@ function describeLabels(before: Snapshot, after: Snapshot): string[] {
 function fieldValueText(type: unknown, value: unknown): string {
   if (type === "CHECKBOX") return value === "true" ? "Sim" : "Não";
   if (typeof value !== "string" || !value) return EMPTY;
-  if (type === "NUMBER") return value.replace(".", ",");
+  if (type === "NUMBER") return formatFieldNumber(value);
   if (type === "DATE") return formatDateOnly(value);
   return value;
 }

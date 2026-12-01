@@ -370,6 +370,26 @@ exemplo, 03a: tarefas, subtarefas, checklists e status; 03b: dependências, camp
   banco); casos de teste do schema completados (cada tipo de valor sozinho, `optionIds` vazio, texto vazio,
   par repetido no mesmo sentido); notas no plano para as Etapas 4, 5 e 7. Suíte: 1352 testes. Próximo
   passo: Etapa 4 (etiquetas e campos), numa sessão nova.
+- 2026-12-01 (03b, Etapa 4, parcial: 4.1, 4.2 e a parte de servidor da 4.3): `src/lib/custom-fields.ts`
+  (`parseFieldValue`, `uniqueCopyName`, rótulos de tipo) e `src/lib/validation/task-extras.ts`; serviços
+  `labels.ts` e `fields.ts` com as travas da 03a, conflito e auditoria; actions de configuração em
+  `workflow-actions.ts` e `setTaskLabelsAction`/`setTaskFieldValueAction` em `actions.ts`;
+  `adminProjectsOf` em `project-access.ts` (copiar campos); `listTasks` com etiquetas nas linhas e filtros
+  `etiqueta` e `campo.<id>`; `getTaskDetail` com `labels`, `labelOptions`, `fields`, `can.labels` e
+  `can.fields`; frases `task.labels` e `task.fieldValue` na linha do tempo. Desvios do plano: (1) actions
+  de configuração em `workflow-actions.ts` (mesmo `run` por projeto), não em `actions.ts`; (2) acrescentados
+  `restoreOption` (o rótulo é único por campo, inclusive arquivado, então sem restaurar não haveria como
+  voltar a usar o rótulo) e `reorderFields` (R7 pede reordenar); (3) opções iniciais do campo vêm uma por
+  linha (rótulo pode ter vírgula); (4) número normalizado sem zeros finais ("7,10" → "7.1", como o
+  `Decimal` lê), para "sem mudança não grava"; (5) seleção múltipla gravada na ordem das opções; (6) na
+  4.2 os testes de integração vieram logo depois do código (não antes); conferidos por mutação (tirar a
+  regra de etiqueta arquivada e de opção arquivada derruba os testes certos). Commits `72d47b1` a
+  `4c689e6`. Suíte: 1416 testes, lint e typecheck verdes. **Sem push**: a partir de `4c689e6` a lista e o
+  detalhe de tarefas leem as tabelas da 03b, que `eletra_hml` ainda não tem; publicar quebraria essas
+  telas no Preview. Próximo passo: decidir com a pessoa (aplicar a migration aditiva da 03b em
+  `eletra_hml` agora, com backup, ou segurar o push até a Etapa 8) e fazer as telas da 4.3
+  (`LabelSettings`, `FieldSettings` com copiar, `LabelPicker`, `FieldValues`, etiquetas e filtros na
+  lista; testes de componente e de contrato), numa sessão nova, com a skill `frontend-design`.
 
 ## Lições e pendências
 

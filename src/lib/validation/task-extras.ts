@@ -79,6 +79,10 @@ export const reorderLabelsSchema = z
   .refine(isSameOrderSet, { path: ["order"], message: "Ordem inválida." });
 export type ReorderLabelsInput = z.infer<typeof reorderLabelsSchema>;
 
+/** Reordenar campos: mesma forma. */
+export const reorderFieldsSchema = reorderLabelsSchema;
+export type ReorderFieldsInput = ReorderLabelsInput;
+
 /** Rótulos das opções, um por linha (rótulo pode ter vírgula); linhas vazias são ignoradas. */
 const optionLinesSchema = z
   .string()

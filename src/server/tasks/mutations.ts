@@ -300,7 +300,9 @@ export async function writableTask(
     | "task.progress"
     | "task.checklist"
     | "task.convertItem"
-    | "task.archive",
+    | "task.archive"
+    | "task.labels"
+    | "task.fields",
   version?: number,
 ) {
   const access = await getTaskAccessById(actor, taskId);

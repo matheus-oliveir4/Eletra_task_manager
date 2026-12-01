@@ -42,13 +42,16 @@ const STATUS_LIMIT_MESSAGE = `O projeto chegou ao limite de ${MAX_ORDERED_ITEMS}
 const LIST_LIMIT_MESSAGE = `O projeto chegou ao limite de ${MAX_ORDERED_ITEMS} listas.`;
 
 /** Ordem estável: posição e, no empate, id (a tela e a conferência da reordenação usam a mesma). */
-const byPosition = [{ position: "asc" as const }, { id: "asc" as const }];
+export const byPosition = [
+  { position: "asc" as const },
+  { id: "asc" as const },
+];
 
 /**
  * Trava o projeto na transação (FOR NO KEY UPDATE): duas configurações simultâneas do mesmo projeto
  * rodam uma depois da outra, e as regras D6, D9 e D10 conferidas na transação valem também na corrida.
  */
-async function lockConfigurable(
+export async function lockConfigurable(
   tx: Prisma.TransactionClient,
   projectId: string,
 ) {
@@ -168,8 +171,8 @@ export async function listWorkflow(
   };
 }
 
-/** Projeto ativo em que o ator configura status e listas (Administrar). */
-async function configurableProject(actor: Actor, projectId: string) {
+/** Projeto ativo em que o ator configura status, listas, etiquetas e campos (Administrar). */
+export async function configurableProject(actor: Actor, projectId: string) {
   const { project, permission } = await getProjectAccess(actor, projectId);
   if (project.archivedAt) throw invalidState(PROJECT_ARCHIVED_MESSAGE);
   authorize(actor, "project.configureTasks", { permission, archived: false });

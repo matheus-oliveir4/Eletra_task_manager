@@ -1,5 +1,6 @@
 import "server-only";
 import type { Prisma } from "@/generated/prisma/client";
+import type { PermissionLevel } from "@/lib/permission-levels";
 import { resolveProjectPermission, type Actor } from "@/server/authz/policy";
 import { db } from "@/server/db";
 import { DomainError, NOT_FOUND_MESSAGE } from "@/server/errors";
@@ -36,6 +37,40 @@ export function visibleProjectsWhere(actor: Actor): Prisma.ProjectWhereInput {
   return { ...base, OR: access };
 }
 
+/** Só as concessões ativas do próprio ator (individuais ou por equipe ativa). */
+const ownSharesInclude = (actor: Actor) =>
+  ({
+    shares: {
+      where: {
+        status: "ACTIVE",
+        OR: [{ userId: actor.id }, { team: activeTeamOf(actor) }],
+      },
+      select: { level: true, finance: true, teamId: true },
+    },
+  }) satisfies Prisma.ProjectInclude;
+
+function permissionOf(
+  actor: Actor,
+  project: {
+    managerId: string;
+    shares: {
+      level: PermissionLevel;
+      finance: boolean;
+      teamId: string | null;
+    }[];
+  },
+) {
+  return resolveProjectPermission({
+    role: actor.role,
+    isManager: project.managerId === actor.id,
+    grants: project.shares.map((share) => ({
+      level: share.level,
+      finance: share.finance,
+      viaTeam: share.teamId !== null,
+    })),
+  });
+}
+
 /**
  * Projeto visível com a permissão efetiva do ator. Sem acesso ou inexistente: a mesma NOT_FOUND, sem
  * revelar se o projeto existe (AC-02). `project.shares` traz só as concessões do próprio ator.
@@ -43,30 +78,34 @@ export function visibleProjectsWhere(actor: Actor): Prisma.ProjectWhereInput {
 export async function getProjectAccess(actor: Actor, projectId: string) {
   const project = await db.project.findFirst({
     where: { AND: [{ id: projectId }, visibleProjectsWhere(actor)] },
-    include: {
-      shares: {
-        where: {
-          status: "ACTIVE",
-          OR: [{ userId: actor.id }, { team: activeTeamOf(actor) }],
-        },
-        select: { level: true, finance: true, teamId: true },
-      },
-    },
+    include: ownSharesInclude(actor),
   });
-  const permission = project
-    ? resolveProjectPermission({
-        role: actor.role,
-        isManager: project.managerId === actor.id,
-        grants: project.shares.map((share) => ({
-          level: share.level,
-          finance: share.finance,
-          viaTeam: share.teamId !== null,
-        })),
-      })
-    : null;
+  const permission = project ? permissionOf(actor, project) : null;
   if (!project || !permission)
     throw new DomainError("NOT_FOUND", NOT_FOUND_MESSAGE);
   return { project, permission };
+}
+
+/**
+ * Projetos visíveis (exceto `exceptId`) em que o ator tem Administrar, por nome. Mesma regra de
+ * getProjectAccess, aplicada a vários projetos (copiar campos, D29).
+ */
+export async function adminProjectsOf(
+  actor: Actor,
+  exceptId: string,
+): Promise<{ id: string; name: string; archived: boolean }[]> {
+  const projects = await db.project.findMany({
+    where: { AND: [{ id: { not: exceptId } }, visibleProjectsWhere(actor)] },
+    include: ownSharesInclude(actor),
+    orderBy: [{ name: "asc" }, { id: "asc" }],
+  });
+  return projects
+    .filter((project) => permissionOf(actor, project)?.level === "ADMIN")
+    .map((project) => ({
+      id: project.id,
+      name: project.name,
+      archived: Boolean(project.archivedAt),
+    }));
 }
 
 /**

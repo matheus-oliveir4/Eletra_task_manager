@@ -54,9 +54,11 @@ function parseNumber(raw: string): ParsedFieldValue {
       "Informe um número com até 14 dígitos inteiros e 4 decimais, como 1250,75.",
     );
   const [, sign, digits, decimals] = match;
+  // Mesma forma do Decimal lido do banco ("007,10" → "7.1"), para comparar com o valor gravado.
   const integer = digits.replace(/^0+(?=\d)/, "");
-  const isZero = /^0+$/.test(integer) && (!decimals || /^0+$/.test(decimals));
-  const number = `${isZero ? "" : sign}${integer}${decimals ? `.${decimals}` : ""}`;
+  const fraction = (decimals ?? "").replace(/0+$/, "");
+  const isZero = integer === "0" && !fraction;
+  const number = `${isZero ? "" : sign}${integer}${fraction ? `.${fraction}` : ""}`;
   return valid({ numberValue: number });
 }
 
@@ -124,5 +126,24 @@ export function parseFieldValue(
     case "SINGLE_SELECT":
     case "MULTI_SELECT":
       return parseOptions(type, value, activeOptionIds);
+  }
+}
+
+export const MAX_FIELD_NAME = 60;
+
+/**
+ * D29: nome livre no projeto de destino. Repetido (sem diferenciar maiúsculas) recebe " (2)", " (3)"…,
+ * cortando o nome para caber em 60 caracteres. `takenKeys` usa a mesma chave de `keyOf`.
+ */
+export function uniqueCopyName(
+  name: string,
+  takenKeys: ReadonlySet<string>,
+  keyOf: (name: string) => string,
+): string {
+  if (!takenKeys.has(keyOf(name))) return name;
+  for (let n = 2; ; n += 1) {
+    const suffix = ` (${n})`;
+    const candidate = `${name.slice(0, MAX_FIELD_NAME - suffix.length).trimEnd()}${suffix}`;
+    if (!takenKeys.has(keyOf(candidate))) return candidate;
   }
 }

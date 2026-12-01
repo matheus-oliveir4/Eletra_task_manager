@@ -23,6 +23,10 @@ import {
   updateTaskSchema,
 } from "@/lib/validation/tasks";
 import {
+  taskFieldValueSchema,
+  taskLabelsSchema,
+} from "@/lib/validation/task-extras";
+import {
   formValues,
   toErrorState,
   validationError,
@@ -37,6 +41,8 @@ import {
   toggleChecklistItem,
   updateChecklistItem,
 } from "@/server/tasks/checklist";
+import { setTaskFieldValue } from "@/server/tasks/fields";
+import { setTaskLabels } from "@/server/tasks/labels";
 import {
   addCollaborator,
   archiveTask,
@@ -285,5 +291,29 @@ export async function restoreTaskAction(
     archiveTaskSchema,
     restoreTask,
     () => "Tarefa restaurada.",
+  );
+}
+
+export async function setTaskLabelsAction(
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  return run(
+    formData,
+    taskLabelsSchema,
+    setTaskLabels,
+    () => "Etiquetas salvas.",
+  );
+}
+
+export async function setTaskFieldValueAction(
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  return run(
+    formData,
+    taskFieldValueSchema,
+    setTaskFieldValue,
+    () => "Campo salvo.",
   );
 }

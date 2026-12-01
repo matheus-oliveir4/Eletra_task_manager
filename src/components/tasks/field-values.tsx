@@ -317,13 +317,14 @@ function FieldItem({
   const Icon = FIELD_TYPE_ICONS[field.type];
   const editable = canEdit && field.active;
   return (
-    <li className="grid gap-x-4 gap-y-1.5 px-4 py-3 sm:grid-cols-[minmax(8rem,14rem)_minmax(0,1fr)_auto] sm:items-start">
-      <span className="text-muted-foreground flex min-w-0 items-center gap-1.5 text-sm sm:pt-0.5">
+    // No celular: nome e Editar na primeira linha, valor (ou edição) embaixo; no desktop, uma linha só.
+    <li className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-4 py-3 sm:grid-cols-[minmax(8rem,14rem)_minmax(0,1fr)_auto] sm:items-start">
+      <span className="text-muted-foreground col-start-1 row-start-1 flex min-w-0 items-center gap-1.5 text-sm sm:pt-0.5">
         <Icon className="size-3.5 shrink-0" aria-hidden />
         <span className="break-words">{field.name}</span>
       </span>
       {editing ? (
-        <div className="sm:col-span-2">
+        <div className="col-span-2 col-start-1 row-start-2 pt-1 sm:col-start-2 sm:row-start-1 sm:pt-0">
           <FieldEditor
             taskId={taskId}
             version={version}
@@ -334,7 +335,7 @@ function FieldItem({
         </div>
       ) : (
         <>
-          <span className="min-w-0 font-medium">
+          <span className="col-start-1 row-start-2 min-w-0 font-medium sm:col-start-2 sm:row-start-1">
             <ValueView field={field} />
             {field.active ? null : (
               <Badge variant="outline" className="ms-2 align-middle">
@@ -347,7 +348,7 @@ function FieldItem({
               ref={editRef}
               variant="ghost"
               size="icon"
-              className="-my-1 justify-self-start sm:justify-self-end"
+              className="col-start-2 row-start-1 -my-1 justify-self-end sm:col-start-3"
               aria-label={`Editar ${field.name}`}
               onClick={() => setEditing(true)}
             >

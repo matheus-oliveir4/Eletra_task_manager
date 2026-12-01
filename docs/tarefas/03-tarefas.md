@@ -350,6 +350,20 @@ exemplo, 03a: tarefas, subtarefas, checklists e status; 03b: dependências, camp
 - 2026-11-30: a pessoa validou os fluxos da 03a no Preview ("tudo ok"). **Entrega 03a concluída**
   (AC-03, AC-06 e AC-20). Próximo passo: entrega 03b (dependências, etiquetas, campos personalizados,
   duplicar e edição em lote; AC-11 e AC-21), começando pela especificação e pelo plano próprios.
+- 2026-11-30 (03b, Etapa 1): brainstorming com a pessoa; decisões: uma entrega só, em etapas; predecessora
+  concluída, cancelada ou arquivada libera; sem campos financeiros; valores em tabela com coluna por tipo.
+  Especificação `docs/superpowers/specs/2026-11-30-tarefas-03b-design.md` (D20 a D34) e plano
+  `docs/superpowers/plans/2026-11-30-tarefas-03b.md`, aprovados pela pessoa, com liberação para implementar.
+- 2026-11-30 (03b, Etapas 2 e 3): migration `20261201003008_tarefas_03b` (aditiva: 3 enums, 6 tabelas,
+  CHECKs `task_dependency_effect`, `task_dependency_distinct`, `task_field_value_one`,
+  `task_field_value_text` e o índice único `task_dependency_pair`) aplicada só em `eletra_dev` e
+  `eletra_test`; ações `task.dependencies`, `task.labels`, `task.fields`, `task.duplicate` e `task.batch`
+  (Editar) na política; varredura de escopo com os modelos, tabelas, relações e arquivos da 03b. Relações
+  com nomes específicos (`fieldOptions`, `taskValues`, `taskAssignments`). Commits `95747a2` a `3f31be8`.
+  Suíte: 1351 testes, verificação completa verde. Atenção: como na 03a, a partir deste push o cliente do
+  Prisma conhece tabelas que `eletra_hml` ainda não tem; as telas atuais não as leem, mas não peça
+  validação de telas da 03b no Preview antes da Etapa 8. Próximo passo: revisão única das Etapas 2 e 3
+  (perguntar à pessoa) e Etapa 4 (etiquetas e campos), numa sessão nova.
 
 ## Lições e pendências
 

@@ -3,6 +3,8 @@ import {
   CUSTOM_FIELD_TYPES,
   CUSTOM_FIELD_TYPE_LABELS,
   MAX_MULTI_SELECT_OPTIONS,
+  fieldNumberInput,
+  formatFieldNumber,
   parseFieldValue,
   uniqueCopyName,
 } from "@/lib/custom-fields";
@@ -195,5 +197,25 @@ describe("uniqueCopyName", () => {
     const copy = uniqueCopyName(long, new Set([long]), keyOf);
     expect(copy).toBe(`${"x".repeat(56)} (2)`);
     expect(copy).toHaveLength(60);
+  });
+});
+
+describe("formatFieldNumber e fieldNumberInput", () => {
+  it("mostra o número gravado no formato brasileiro, sem perder dígitos", () => {
+    expect(formatFieldNumber("1250.75")).toBe("1.250,75");
+    expect(formatFieldNumber("-1234567.5")).toBe("-1.234.567,5");
+    expect(formatFieldNumber("99999999999999.9999")).toBe(
+      "99.999.999.999.999,9999",
+    );
+    expect(formatFieldNumber("7")).toBe("7");
+    expect(formatFieldNumber("0.25")).toBe("0,25");
+    expect(formatFieldNumber("-100")).toBe("-100");
+  });
+
+  it("preenche o campo com vírgula e sem separador de milhar (o que parseFieldValue aceita)", () => {
+    expect(fieldNumberInput("1250.75")).toBe("1250,75");
+    expect(fieldNumberInput("-3")).toBe("-3");
+    const parsed = parseFieldValue("NUMBER", fieldNumberInput("1250.75"), []);
+    expect(parsed).toEqual({ ok: true, value: { numberValue: "1250.75" } });
   });
 });

@@ -62,6 +62,8 @@ vi.mock("@/server/tasks/actions", () => ({
   archiveTaskAction: vi.fn(),
   restoreTaskAction: vi.fn(),
   changeTaskStatusAction: vi.fn(),
+  setTaskLabelsAction: vi.fn(),
+  setTaskFieldValueAction: vi.fn(),
 }));
 const notFound = vi.fn(() => {
   throw new Error("NEXT_NOT_FOUND");
@@ -521,6 +523,50 @@ describe("/projetos/[id]/tarefas/[numero]", () => {
       expect.objectContaining({ id: "u1" }),
       "t1",
     );
+  });
+
+  it("mostra etiquetas no painel e a seção Campos com os valores (D25, D27)", async () => {
+    getTaskDetail.mockResolvedValue(
+      detail({
+        labels: [{ id: "e1", name: "Cliente", color: "INFO", archived: false }],
+        labelOptions: [
+          { id: "e1", name: "Cliente", color: "INFO", archived: false },
+        ],
+        fields: [
+          {
+            id: "c1",
+            name: "Custo",
+            type: "NUMBER",
+            active: true,
+            value: { numberValue: "1250.75" },
+            options: [],
+          },
+        ],
+      }),
+    );
+    getTaskTimeline.mockResolvedValue([]);
+    render(await TaskPage(params("p1", "12")));
+    expect(
+      within(
+        screen.getByRole("list", { name: "Etiquetas da tarefa" }),
+      ).getByText("Cliente"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Editar etiquetas" }),
+    ).toBeInTheDocument();
+    const fields = screen.getByRole("region", { name: "Campos" });
+    expect(fields).toHaveTextContent("1.250,75");
+    expect(
+      within(fields).getByRole("button", { name: "Editar Custo" }),
+    ).toBeInTheDocument();
+  });
+
+  it("sem campos no projeto não mostra a seção Campos", async () => {
+    getTaskDetail.mockResolvedValue(detail());
+    getTaskTimeline.mockResolvedValue([]);
+    render(await TaskPage(params("p1", "12")));
+    expect(screen.queryByRole("region", { name: "Campos" })).toBeNull();
+    expect(screen.getByText("Sem etiquetas.")).toBeInTheDocument();
   });
 
   it("bloqueada mostra a faixa com desbloqueio; quem edita vê arquivar; arquivada oferece restaurar", async () => {

@@ -108,6 +108,34 @@ function describeCollaborators(
   return lines.length > 0 ? lines : ["Colaboradores alterados"];
 }
 
+const names = (value: unknown): string[] =>
+  Array.isArray(value)
+    ? value.filter((name): name is string => typeof name === "string")
+    : [];
+
+function describeLabels(before: Snapshot, after: Snapshot): string[] {
+  const was = names(before?.labels);
+  const now = names(after?.labels);
+  const lines = [
+    ...now
+      .filter((name) => !was.includes(name))
+      .map((name) => `Etiqueta adicionada: ${name}`),
+    ...was
+      .filter((name) => !now.includes(name))
+      .map((name) => `Etiqueta removida: ${name}`),
+  ];
+  return lines.length > 0 ? lines : ["Etiquetas alteradas"];
+}
+
+/** Valor auditado de um campo personalizado (D33), formatado pelo tipo do campo. */
+function fieldValueText(type: unknown, value: unknown): string {
+  if (type === "CHECKBOX") return value === "true" ? "Sim" : "Não";
+  if (typeof value !== "string" || !value) return EMPTY;
+  if (type === "NUMBER") return value.replace(".", ",");
+  if (type === "DATE") return formatDateOnly(value);
+  return value;
+}
+
 /**
  * Frases da linha do tempo para uma entrada de auditoria da tarefa (D16). Ações desconhecidas viram
  * "Tarefa alterada", para a linha do tempo nunca quebrar com uma ação nova.
@@ -182,6 +210,16 @@ export function describeTaskChange(
             `Item da checklist convertido em ${formatTaskNumber(after.subtaskNumber)}`,
           ]
         : ["Item da checklist convertido em subtarefa"];
+    case "task.labels":
+      return describeLabels(before, after);
+    case "task.fieldValue":
+      return [
+        arrow(
+          text(after?.fieldName ?? before?.fieldName),
+          fieldValueText(after?.type ?? before?.type, before?.value),
+          fieldValueText(after?.type ?? before?.type, after?.value),
+        ),
+      ];
     default:
       return ["Tarefa alterada"];
   }

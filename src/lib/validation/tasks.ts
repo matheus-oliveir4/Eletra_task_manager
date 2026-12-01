@@ -244,6 +244,10 @@ export type TaskListFilters = {
   overdue: boolean;
   archived: boolean;
   groupBy: TaskGroupBy;
+  /** Qualquer das etiquetas (R2). */
+  labelIds?: string[];
+  /** Campo de seleção (contém a opção) ou caixa de seleção ("true") (R3). */
+  fieldFilters?: Array<{ fieldId: string; value: string }>;
 };
 
 const searchParam = z.string().trim().max(100);
@@ -257,6 +261,35 @@ function assigneeParam(value: unknown): string | undefined {
   return id.success ? id.data : undefined;
 }
 
+const MAX_LABEL_FILTERS = 30;
+const MAX_FIELD_FILTERS = 10;
+const FIELD_PARAM = "campo.";
+
+/** `etiqueta=a&etiqueta=b` ou `etiqueta=a,b`; ids inválidos ignorados, sem repetir. */
+function labelParam(value: unknown): string[] {
+  const raw = Array.isArray(value) ? value : [value];
+  const ids = raw
+    .flatMap((item) => (typeof item === "string" ? item.split(",") : []))
+    .map((id) => id.trim())
+    .filter((id) => idSchema.safeParse(id).success);
+  return [...new Set(ids)].slice(0, MAX_LABEL_FILTERS);
+}
+
+/** `campo.<fieldId>=<optionId | true>`; o serviço confere se o campo e a opção valem no projeto. */
+function fieldParams(
+  input: Record<string, unknown>,
+): Array<{ fieldId: string; value: string }> {
+  return Object.entries(input)
+    .filter(([key]) => key.startsWith(FIELD_PARAM))
+    .map(([key, value]) => ({ fieldId: key.slice(FIELD_PARAM.length), value }))
+    .filter(
+      (entry): entry is { fieldId: string; value: string } =>
+        idSchema.safeParse(entry.fieldId).success &&
+        idSchema.safeParse(entry.value).success,
+    )
+    .slice(0, MAX_FIELD_FILTERS);
+}
+
 /** Search params podem conter arrays ou valores externos inválidos. Cada filtro falha isoladamente. */
 export function parseTaskListFilters(
   input: Record<string, unknown>,
@@ -268,6 +301,8 @@ export function parseTaskListFilters(
   const dueFrom = dateParam.safeParse(input.de);
   const dueTo = dateParam.safeParse(input.ate);
   const assignee = assigneeParam(input.resp);
+  const labelIds = labelParam(input.etiqueta);
+  const fieldFilters = fieldParams(input);
   return {
     ...(q.success && q.data ? { q: q.data } : {}),
     ...(listId.success ? { listId: listId.data } : {}),
@@ -280,5 +315,7 @@ export function parseTaskListFilters(
     overdue: input.atrasadas === "1",
     archived: input.arquivadas === "1",
     groupBy: input.agrupar === "status" ? "status" : "list",
+    ...(labelIds.length > 0 ? { labelIds } : {}),
+    ...(fieldFilters.length > 0 ? { fieldFilters } : {}),
   };
 }

@@ -1,5 +1,6 @@
 import "server-only";
 import type { Prisma } from "@/generated/prisma/client";
+import type { CustomFieldType, FieldValueData } from "@/lib/custom-fields";
 import { dateOnlyToDate, dateToDateOnly } from "@/lib/dates";
 import type { ProjectPermission } from "@/lib/permission-levels";
 import type { ProjectPriority } from "@/lib/projects";
@@ -22,10 +23,43 @@ import {
 } from "@/server/authz/project-access";
 import { getTaskAccess, visibleTasksWhere } from "@/server/authz/task-access";
 import { db } from "@/server/db";
+import { storedFieldValue } from "@/server/tasks/fields";
 
 export const TASK_LIST_LIMIT = 200;
 
 type Ref = { id: string; name: string };
+
+/** Etiqueta mostrada numa tarefa ou oferecida na escolha (D25). */
+export type LabelChip = { id: string; name: string; color: StatusColor };
+
+/** Campo de seleção ou caixa de seleção ativo, para os filtros da lista (R3). */
+export type FilterField = {
+  id: string;
+  name: string;
+  type: CustomFieldType;
+  options: Array<{ id: string; label: string }>;
+};
+
+const byPosition = [{ position: "asc" as const }, { id: "asc" as const }];
+
+const FILTERABLE_TYPES: CustomFieldType[] = [
+  "SINGLE_SELECT",
+  "MULTI_SELECT",
+  "CHECKBOX",
+];
+
+const labelChipSelect = {
+  select: { id: true, name: true, color: true, position: true },
+} as const;
+
+/** Etiquetas da tarefa na ordem do projeto (posição e id). */
+function sortedChips(
+  labels: Array<LabelChip & { position: number }>,
+): LabelChip[] {
+  return [...labels]
+    .sort((a, b) => a.position - b.position || a.id.localeCompare(b.id))
+    .map(({ id, name, color }) => ({ id, name, color }));
+}
 
 export type TaskStatusRef = {
   id: string;
@@ -46,6 +80,7 @@ export type TaskRow = {
   overdue: boolean;
   blocked: boolean;
   archived: boolean;
+  labels: LabelChip[];
   subtasks: TaskRow[];
 };
 
@@ -66,6 +101,9 @@ export type TaskListResult = {
   statuses: TaskStatusRef[];
   /** Listas ativas, na ordem; destino da criação rápida e opções do filtro. */
   lists: Ref[];
+  /** Etiquetas ativas, para o filtro (D25: arquivada some dos filtros). */
+  labels: LabelChip[];
+  filterFields: FilterField[];
   canCreate: boolean;
 };
 
@@ -86,6 +124,7 @@ const rowSelect = {
   archivedAt: true,
   status: statusSelect,
   assignee: { select: { id: true, name: true } },
+  labelAssignments: { select: { label: labelChipSelect } },
 } satisfies Prisma.TaskSelect;
 
 type RowData = Prisma.TaskGetPayload<{ select: typeof rowSelect }>;
@@ -118,6 +157,7 @@ function toRow(task: RowData, today: string): TaskRow {
     overdue: isOverdue(dueDate, task.status.category, today),
     blocked: Boolean(task.blockedAt),
     archived: Boolean(task.archivedAt),
+    labels: sortedChips(task.labelAssignments.map((row) => row.label)),
     subtasks: [],
   };
 }
@@ -159,6 +199,68 @@ function filterWhere(
     });
   }
   return where;
+}
+
+/**
+ * Filtros de etiqueta e de campo (R2, R3), só com etiquetas ativas e campos ativos do projeto; o resto
+ * é ignorado, como os demais filtros inválidos.
+ */
+function extraFilterWhere(
+  filters: TaskListFilters,
+  labels: LabelChip[],
+  fields: FilterField[],
+): Prisma.TaskWhereInput[] {
+  const where: Prisma.TaskWhereInput[] = [];
+  const activeLabels = new Set(labels.map((label) => label.id));
+  const labelIds = (filters.labelIds ?? []).filter((id) =>
+    activeLabels.has(id),
+  );
+  if (labelIds.length > 0)
+    where.push({ labelAssignments: { some: { labelId: { in: labelIds } } } });
+  for (const { fieldId, value } of filters.fieldFilters ?? []) {
+    const field = fields.find((item) => item.id === fieldId);
+    if (!field) continue;
+    if (field.type === "CHECKBOX") {
+      if (value === "true")
+        where.push({ fieldValues: { some: { fieldId, booleanValue: true } } });
+    } else if (field.options.some((option) => option.id === value))
+      where.push({
+        fieldValues: { some: { fieldId, optionIds: { has: value } } },
+      });
+  }
+  return where;
+}
+
+/** Etiquetas ativas e campos filtráveis do projeto. */
+async function listFilterOptions(projectId: string) {
+  const [labels, fields] = await Promise.all([
+    db.taskLabel.findMany({
+      where: { projectId, archivedAt: null },
+      orderBy: byPosition,
+      select: { id: true, name: true, color: true },
+    }),
+    db.customField.findMany({
+      where: { projectId, active: true, type: { in: FILTERABLE_TYPES } },
+      orderBy: byPosition,
+      select: {
+        id: true,
+        name: true,
+        type: true,
+        fieldOptions: {
+          where: { archivedAt: null },
+          orderBy: byPosition,
+          select: { id: true, label: true },
+        },
+      },
+    }),
+  ]);
+  return {
+    labels,
+    fields: fields.map(({ fieldOptions, ...field }) => ({
+      ...field,
+      options: fieldOptions,
+    })),
+  };
 }
 
 /** Monta a árvore das subtarefas (até dois níveis) sob as principais. */
@@ -236,7 +338,10 @@ export async function listTasks(
     taskArchived: false,
     involved: false,
   });
-  const today = await organizationToday(actor);
+  const [today, filterOptions] = await Promise.all([
+    organizationToday(actor),
+    listFilterOptions(project.id),
+  ]);
   const archivedWhere: Prisma.TaskWhereInput = filters.archived
     ? { archivedAt: { not: null } }
     : { archivedAt: null };
@@ -249,6 +354,11 @@ export async function listTasks(
           { projectId: project.id, parentId: null },
           archivedWhere,
           ...filterWhere(actor, filters, today),
+          ...extraFilterWhere(
+            filters,
+            filterOptions.labels,
+            filterOptions.fields,
+          ),
         ],
       },
       orderBy: taskOrder,
@@ -312,6 +422,8 @@ export async function listTasks(
     lists: allLists
       .filter((list) => !list.archivedAt)
       .map((list) => ({ id: list.id, name: list.name })),
+    labels: filterOptions.labels,
+    filterFields: filterOptions.fields,
     canCreate: can(actor, "task.create", {
       permission,
       archived,
@@ -325,6 +437,22 @@ export async function listTasks(
 export type TaskPerson = Ref & {
   /** D4: quem perdeu o acesso continua na tarefa, marcado como sem acesso. */
   hasAccess: boolean;
+};
+
+/** Etiqueta da tarefa ou da escolha; a arquivada continua na tarefa (D25). */
+export type TaskLabel = LabelChip & { archived: boolean };
+
+/**
+ * Campo na tarefa (D27, D28): ativos sempre; inativos só com valor, para leitura. `options` traz as
+ * opções ativas e as arquivadas que o valor usa.
+ */
+export type TaskFieldEntry = {
+  id: string;
+  name: string;
+  type: CustomFieldType;
+  active: boolean;
+  value: FieldValueData | null;
+  options: Array<{ id: string; label: string; archived: boolean }>;
 };
 
 export type ChecklistEntry = {
@@ -370,6 +498,10 @@ export type TaskDetail = {
   progress: ProgressSummary;
   /** Na ordem da checklist (posição e, no empate, id). */
   checklist: ChecklistEntry[];
+  labels: TaskLabel[];
+  /** Etiquetas ativas do projeto e as arquivadas já aplicadas; vazia para quem não aplica. */
+  labelOptions: TaskLabel[];
+  fields: TaskFieldEntry[];
   project: { id: string; name: string; archived: boolean };
   permission: ProjectPermission;
   statuses: TaskStatusRef[];
@@ -386,6 +518,8 @@ export type TaskDetail = {
     convertItem: boolean;
     archive: boolean;
     restore: boolean;
+    labels: boolean;
+    fields: boolean;
   };
 };
 
@@ -430,6 +564,20 @@ export async function getTaskDetail(
         orderBy: [{ position: "asc" }, { id: "asc" }],
         select: { id: true, text: true, done: true, version: true },
       },
+      labelAssignments: {
+        select: {
+          label: {
+            select: {
+              id: true,
+              name: true,
+              color: true,
+              position: true,
+              archivedAt: true,
+            },
+          },
+        },
+      },
+      fieldValues: true,
     },
   });
 
@@ -437,38 +585,49 @@ export async function getTaskDetail(
   const archivedWhere: Prisma.TaskWhereInput = task.archivedAt
     ? {}
     : { archivedAt: null };
-  const [descendants, statuses, lists, members] = await Promise.all([
-    db.task.findMany({
-      where: {
-        AND: [
-          visibleTasksWhere(actor),
-          {
-            OR: [{ parentId: task.id }, { parent: { parentId: task.id } }],
-          },
-          archivedWhere,
-        ],
-      },
-      orderBy: taskOrder,
-      select: { ...rowSelect, estimateMinutes: true },
-    }),
-    db.taskStatus.findMany({
-      where: { projectId: project.id },
-      orderBy: [{ position: "asc" }, { id: "asc" }],
-      ...statusSelect,
-    }),
-    db.taskList.findMany({
-      where: {
-        projectId: project.id,
-        OR: [
-          { archivedAt: null },
-          ...(task.listId ? [{ id: task.listId }] : []),
-        ],
-      },
-      orderBy: [{ position: "asc" }, { id: "asc" }],
-      select: { id: true, name: true },
-    }),
-    membersOf(project),
-  ]);
+  const [descendants, statuses, lists, members, projectLabels, projectFields] =
+    await Promise.all([
+      db.task.findMany({
+        where: {
+          AND: [
+            visibleTasksWhere(actor),
+            {
+              OR: [{ parentId: task.id }, { parent: { parentId: task.id } }],
+            },
+            archivedWhere,
+          ],
+        },
+        orderBy: taskOrder,
+        select: { ...rowSelect, estimateMinutes: true },
+      }),
+      db.taskStatus.findMany({
+        where: { projectId: project.id },
+        orderBy: [{ position: "asc" }, { id: "asc" }],
+        ...statusSelect,
+      }),
+      db.taskList.findMany({
+        where: {
+          projectId: project.id,
+          OR: [
+            { archivedAt: null },
+            ...(task.listId ? [{ id: task.listId }] : []),
+          ],
+        },
+        orderBy: [{ position: "asc" }, { id: "asc" }],
+        select: { id: true, name: true },
+      }),
+      membersOf(project),
+      db.taskLabel.findMany({
+        where: { projectId: project.id, archivedAt: null },
+        orderBy: byPosition,
+        select: { id: true, name: true, color: true },
+      }),
+      db.customField.findMany({
+        where: { projectId: project.id },
+        orderBy: byPosition,
+        include: { fieldOptions: { orderBy: byPosition } },
+      }),
+    ]);
 
   const memberIds = new Set(members.map((member) => member.id));
   const person = (user: Ref): TaskPerson => ({
@@ -504,6 +663,46 @@ export async function getTaskDetail(
       ]
     : [];
   const dueDate = dateToDateOnly(task.dueDate);
+  const labels = [...task.labelAssignments.map((row) => row.label)]
+    .sort((a, b) => a.position - b.position || a.id.localeCompare(b.id))
+    .map(({ id, name, color, archivedAt }) => ({
+      id,
+      name,
+      color,
+      archived: Boolean(archivedAt),
+    }));
+  const canLabels = can(actor, "task.labels", target);
+  const labelOptions = canLabels
+    ? [
+        ...projectLabels.map((label) => ({ ...label, archived: false })),
+        ...labels.filter((label) => label.archived),
+      ]
+    : [];
+  const values = new Map(
+    task.fieldValues.map((row) => [row.fieldId, storedFieldValue(row)]),
+  );
+  const fields = projectFields
+    .filter((field) => field.active || values.get(field.id))
+    .map((field) => {
+      const value = values.get(field.id) ?? null;
+      const used = new Set(
+        value && "optionIds" in value ? value.optionIds : [],
+      );
+      return {
+        id: field.id,
+        name: field.name,
+        type: field.type,
+        active: field.active,
+        value,
+        options: field.fieldOptions
+          .filter((option) => !option.archivedAt || used.has(option.id))
+          .map((option) => ({
+            id: option.id,
+            label: option.label,
+            archived: Boolean(option.archivedAt),
+          })),
+      };
+    });
   return {
     id: task.id,
     number: task.number,
@@ -550,6 +749,9 @@ export async function getTaskDetail(
     subtasks: children,
     progress,
     checklist: task.checklistItems,
+    labels,
+    labelOptions,
+    fields,
     project: {
       id: project.id,
       name: project.name,
@@ -574,6 +776,8 @@ export async function getTaskDetail(
         task.depth < MAX_TASK_DEPTH && can(actor, "task.convertItem", target),
       archive: can(actor, "task.archive", target),
       restore: can(actor, "task.restore", target),
+      labels: canLabels,
+      fields: can(actor, "task.fields", target),
     },
   };
 }

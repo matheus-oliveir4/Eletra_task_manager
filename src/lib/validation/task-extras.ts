@@ -1,0 +1,217 @@
+import { z } from "zod";
+import { CUSTOM_FIELD_TYPES, isSelectType } from "@/lib/custom-fields";
+import { nameKey } from "@/lib/projects";
+import { STATUS_COLORS } from "@/lib/tasks";
+import { idSchema, versionSchema } from "@/lib/validation/common";
+import { idListSchema, isSameOrderSet } from "@/lib/validation/workflow";
+
+/** D25 e D26: limites por projeto e por campo. */
+export const MAX_LABELS = 100;
+export const MAX_FIELDS = 50;
+export const MAX_FIELD_OPTIONS = 100;
+export const MAX_TASK_LABELS = 30;
+export const MAX_COPY_FIELDS = 50;
+
+/** "a, b,c" → ["a", "b", "c"]; lista vazia permitida. */
+const optionalIdList = (max: number, tooMany: string) =>
+  z
+    .string()
+    .max(max * 65)
+    .optional()
+    .transform((value) =>
+      (value ?? "")
+        .split(",")
+        .map((id) => id.trim())
+        .filter(Boolean),
+    )
+    .pipe(
+      z
+        .array(idSchema)
+        .max(max, tooMany)
+        .refine(
+          (ids) => new Set(ids).size === ids.length,
+          "Há itens repetidos.",
+        ),
+    );
+
+const labelNameSchema = z
+  .string("Informe o nome da etiqueta.")
+  .trim()
+  .min(1, "Informe o nome da etiqueta.")
+  .max(40, "O nome deve ter no máximo 40 caracteres.");
+
+const fieldNameSchema = z
+  .string("Informe o nome do campo.")
+  .trim()
+  .min(1, "Informe o nome do campo.")
+  .max(60, "O nome deve ter no máximo 60 caracteres.");
+
+const optionLabelSchema = z
+  .string("Informe o rótulo da opção.")
+  .trim()
+  .min(1, "Informe o rótulo da opção.")
+  .max(60, "A opção deve ter no máximo 60 caracteres.");
+
+export const labelSchema = z.object({
+  projectId: idSchema,
+  name: labelNameSchema,
+  color: z.enum(STATUS_COLORS, "Escolha uma cor."),
+});
+export type LabelInput = z.infer<typeof labelSchema>;
+
+export const updateLabelSchema = labelSchema.extend({
+  labelId: idSchema,
+  version: versionSchema,
+});
+export type UpdateLabelInput = z.infer<typeof updateLabelSchema>;
+
+/** Arquivar e restaurar etiqueta. */
+export const labelVersionSchema = z.object({
+  projectId: idSchema,
+  labelId: idSchema,
+  version: versionSchema,
+});
+export type LabelVersionInput = z.infer<typeof labelVersionSchema>;
+
+/** D10: mesmo padrão de status e listas. */
+export const reorderLabelsSchema = z
+  .object({ projectId: idSchema, expected: idListSchema, order: idListSchema })
+  .refine(isSameOrderSet, { path: ["order"], message: "Ordem inválida." });
+export type ReorderLabelsInput = z.infer<typeof reorderLabelsSchema>;
+
+/** Rótulos das opções, um por linha (rótulo pode ter vírgula); linhas vazias são ignoradas. */
+const optionLinesSchema = z
+  .string()
+  .max(MAX_FIELD_OPTIONS * 62)
+  .optional()
+  .transform((value) =>
+    (value ?? "")
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter(Boolean),
+  )
+  .pipe(
+    z
+      .array(optionLabelSchema)
+      .max(
+        MAX_FIELD_OPTIONS,
+        `Um campo tem no máximo ${MAX_FIELD_OPTIONS} opções.`,
+      )
+      .superRefine((labels, ctx) => {
+        const seen = new Set<string>();
+        for (const label of labels) {
+          const key = nameKey(label);
+          if (seen.has(key)) {
+            ctx.addIssue({
+              code: "custom",
+              message: `A opção “${label}” está repetida.`,
+            });
+            return;
+          }
+          seen.add(key);
+        }
+      }),
+  );
+
+export const fieldSchema = z
+  .object({
+    projectId: idSchema,
+    name: fieldNameSchema,
+    type: z.enum(CUSTOM_FIELD_TYPES, "Escolha o tipo do campo."),
+    options: optionLinesSchema,
+  })
+  .refine((data) => isSelectType(data.type) || data.options.length === 0, {
+    path: ["options"],
+    message: "Só campos de seleção têm opções.",
+  });
+export type FieldInput = z.infer<typeof fieldSchema>;
+
+/** O tipo não muda depois de criado (D26); só o nome. */
+export const updateFieldSchema = z.object({
+  projectId: idSchema,
+  fieldId: idSchema,
+  version: versionSchema,
+  name: fieldNameSchema,
+});
+export type UpdateFieldInput = z.infer<typeof updateFieldSchema>;
+
+export const setFieldActiveSchema = z.object({
+  projectId: idSchema,
+  fieldId: idSchema,
+  version: versionSchema,
+  active: z.enum(["true", "false"]).transform((value) => value === "true"),
+});
+export type SetFieldActiveInput = z.infer<typeof setFieldActiveSchema>;
+
+export const fieldOptionSchema = z.object({
+  projectId: idSchema,
+  fieldId: idSchema,
+  label: optionLabelSchema,
+});
+export type FieldOptionInput = z.infer<typeof fieldOptionSchema>;
+
+/** Arquivar e restaurar opção. */
+export const optionVersionSchema = z.object({
+  projectId: idSchema,
+  fieldId: idSchema,
+  optionId: idSchema,
+  version: versionSchema,
+});
+export type OptionVersionInput = z.infer<typeof optionVersionSchema>;
+
+export const updateOptionSchema = optionVersionSchema.extend({
+  label: optionLabelSchema,
+});
+export type UpdateOptionInput = z.infer<typeof updateOptionSchema>;
+
+export const reorderOptionsSchema = z
+  .object({
+    projectId: idSchema,
+    fieldId: idSchema,
+    expected: idListSchema,
+    order: idListSchema,
+  })
+  .refine(isSameOrderSet, { path: ["order"], message: "Ordem inválida." });
+export type ReorderOptionsInput = z.infer<typeof reorderOptionsSchema>;
+
+/** D29: copia definições de outro projeto. */
+export const copyFieldsSchema = z
+  .object({
+    projectId: idSchema,
+    sourceProjectId: z
+      .string("Escolha o projeto de origem.")
+      .min(1, "Escolha o projeto de origem.")
+      .max(64, "Escolha o projeto de origem."),
+    fieldIds: optionalIdList(
+      MAX_COPY_FIELDS,
+      `Escolha no máximo ${MAX_COPY_FIELDS} campos.`,
+    ).refine((ids) => ids.length > 0, "Escolha ao menos um campo."),
+  })
+  .refine((data) => data.sourceProjectId !== data.projectId, {
+    path: ["sourceProjectId"],
+    message: "Escolha outro projeto.",
+  });
+export type CopyFieldsInput = z.infer<typeof copyFieldsSchema>;
+
+/** O conjunto completo de etiquetas da tarefa (substitui o anterior). */
+export const taskLabelsSchema = z.object({
+  taskId: idSchema,
+  version: versionSchema,
+  labelIds: optionalIdList(
+    MAX_TASK_LABELS,
+    `Uma tarefa tem no máximo ${MAX_TASK_LABELS} etiquetas.`,
+  ),
+});
+export type TaskLabelsInput = z.infer<typeof taskLabelsSchema>;
+
+/**
+ * Valor bruto do campo; o serviço valida pelo tipo do campo (`parseFieldValue`). Seleção múltipla
+ * vem com os ids separados por vírgula.
+ */
+export const taskFieldValueSchema = z.object({
+  taskId: idSchema,
+  version: versionSchema,
+  fieldId: idSchema,
+  value: z.string().max(2000, "Valor longo demais.").default(""),
+});
+export type TaskFieldValueInput = z.infer<typeof taskFieldValueSchema>;

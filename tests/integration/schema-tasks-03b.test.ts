@@ -114,6 +114,19 @@ describe("restrições do schema da 03b", () => {
         },
       }),
     ).rejects.toThrow(/task_dependency_pair/);
+    // No mesmo sentido, quem barra é o único do Prisma (predecessora, sucessora).
+    await expect(
+      db.taskDependency.create({
+        data: {
+          ...depBase(b),
+          predecessorId: a.id,
+          successorId: c.id,
+          kind: "BLOCKS",
+          effect: "BLOCK_START",
+        },
+      }),
+    ).rejects.toThrow();
+    expect(await db.taskDependency.count()).toBe(1);
   });
 
   it("etiqueta e campo: nome único por projeto; etiqueta aplicada uma vez por tarefa", async () => {
@@ -208,9 +221,50 @@ describe("restrições do schema da 03b", () => {
         data: { ...value, textValue: "x".repeat(1001) },
       }),
     ).rejects.toThrow(/task_field_value_text/);
+    await expect(
+      db.taskFieldValue.create({ data: { ...value, optionIds: [] } }),
+    ).rejects.toThrow(/task_field_value_one/);
+    await expect(
+      db.taskFieldValue.create({ data: { ...value, textValue: "" } }),
+    ).rejects.toThrow(/task_field_value_text/);
     await db.taskFieldValue.create({ data: { ...value, textValue: "Eletra" } });
     await expect(
       db.taskFieldValue.create({ data: { ...value, textValue: "outra" } }),
     ).rejects.toThrow();
+  });
+
+  it("valor de campo: aceita cada tipo sozinho (número, data, opções e caixa desmarcada)", async () => {
+    const b = await base();
+    const field = await db.customField.create({
+      data: {
+        organizationId: b.org.id,
+        projectId: b.project.id,
+        name: "Qualquer",
+        nameKey: "qualquer",
+        type: "TEXT",
+        position: 0,
+        createdById: b.user.id,
+      },
+    });
+    const cases = [
+      { numberValue: "12345678901234.1234" },
+      { dateValue: new Date("2026-12-01T00:00:00Z") },
+      { optionIds: ["a", "b"] },
+      { booleanValue: false },
+    ];
+    for (const [index, data] of cases.entries()) {
+      const task = await db.task.create({ data: taskData(b, index + 1) });
+      const created = await db.taskFieldValue.create({
+        data: {
+          organizationId: b.org.id,
+          taskId: task.id,
+          fieldId: field.id,
+          updatedById: b.user.id,
+          ...data,
+        },
+      });
+      expect(created.taskId).toBe(task.id);
+    }
+    expect(await db.taskFieldValue.count()).toBe(cases.length);
   });
 });

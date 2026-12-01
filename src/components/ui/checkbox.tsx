@@ -38,6 +38,8 @@ function Checkbox({
       ref={ref}
       data-default={String(defaultChecked === true)}
       checked={controlled ? checked : inner}
+      // O input oculto do Radix (o que vai no envio) volta a este valor na limpeza: precisa ser o atual.
+      defaultChecked={controlled ? undefined : defaultChecked}
       onCheckedChange={(next) => {
         if (resetting.current) return;
         if (!controlled) setInner(next);

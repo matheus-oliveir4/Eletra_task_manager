@@ -19,7 +19,7 @@ import type {
   TaskListResult,
   TaskRow,
 } from "@/server/tasks/queries";
-import { fieldValue } from "../../support/choose";
+import { chooseOption, fieldValue } from "../../support/choose";
 
 const requireUser = vi.fn();
 const listTasks = vi.fn();
@@ -257,6 +257,50 @@ describe("TaskTable", () => {
     ).toBeInTheDocument();
   });
 
+  it("mostra até três etiquetas na linha e o resto como +N (R2)", () => {
+    const labels = ["Cliente", "Urgente", "Garantia", "Legado", "Piloto"].map(
+      (name, index) => ({ id: `e${index}`, name, color: "NEUTRAL" as const }),
+    );
+    render(
+      <TaskTable
+        projectId="p1"
+        groups={[
+          {
+            key: "l1",
+            label: "Geral",
+            rows: [row({ labels }), row({ id: "t9", number: 19 })],
+          },
+        ]}
+        filtered={false}
+        archived={false}
+        canCreate
+      />,
+    );
+    const table = screen.getByRole("table");
+    const chips = within(table).getByRole("list", {
+      name: "Etiquetas de T-12",
+    });
+    expect(within(chips).getByText("Cliente")).toBeInTheDocument();
+    expect(within(chips).getByText("Garantia")).toBeInTheDocument();
+    expect(within(chips).queryByText("Legado")).toBeNull();
+    expect(within(chips).getByText("+2")).toHaveAttribute(
+      "title",
+      "Legado, Piloto",
+    );
+    expect(
+      within(chips).getByText("Mais 2 etiquetas: Legado, Piloto"),
+    ).toHaveClass("sr-only");
+    // Sem etiquetas, sem lista vazia.
+    expect(
+      within(table).queryByRole("list", { name: "Etiquetas de T-19" }),
+    ).toBeNull();
+    // O cartão do celular mostra as mesmas etiquetas.
+    const cards = screen.getByRole("list", { name: "Geral" });
+    expect(
+      within(cards).getByRole("list", { name: "Etiquetas de T-12" }),
+    ).toBeInTheDocument();
+  });
+
   it("estados vazios: sem tarefas, por filtro e arquivadas", () => {
     const empty = (props: {
       filtered: boolean;
@@ -331,6 +375,109 @@ describe("TaskFilters", () => {
   });
 });
 
+describe("TaskFilters (etiquetas e campos)", () => {
+  /** Como o navegador monta a URL do GET: chaves repetidas viram lista. */
+  function query(form: HTMLFormElement) {
+    const out: Record<string, string | string[]> = {};
+    for (const [key, value] of new FormData(form)) {
+      const text = String(value);
+      const prev = out[key];
+      out[key] =
+        prev === undefined
+          ? text
+          : Array.isArray(prev)
+            ? [...prev, text]
+            : [prev, text];
+    }
+    return out;
+  }
+
+  it("mostra as escolhas atuais e envia etiqueta e campo.<id> que o parser lê (R2, R3)", async () => {
+    render(
+      <TaskFilters
+        filters={parseTaskListFilters({
+          etiqueta: ["e1", "e2"],
+          "campo.c1": "o2",
+          "campo.c3": "true",
+        })}
+        lists={[{ id: "l1", name: "Geral" }]}
+        statuses={[todo]}
+        members={[]}
+        labels={[
+          { id: "e1", name: "Cliente", color: "INFO" },
+          { id: "e2", name: "Urgente", color: "DANGER" },
+          { id: "e3", name: "Garantia", color: "NEUTRAL" },
+        ]}
+        fields={[
+          {
+            id: "c1",
+            name: "Fase",
+            type: "SINGLE_SELECT",
+            options: [
+              { id: "o1", label: "Piloto" },
+              { id: "o2", label: "Produção" },
+            ],
+          },
+          {
+            id: "c2",
+            name: "Regiões",
+            type: "MULTI_SELECT",
+            options: [{ id: "r1", label: "Norte" }],
+          },
+          { id: "c3", name: "Homologado", type: "CHECKBOX", options: [] },
+        ]}
+      />,
+    );
+    const form = screen.getByRole("search", { name: "Filtrar tarefas" });
+    const group = within(form).getByRole("group", { name: "Etiquetas" });
+    expect(
+      within(group).getByRole("checkbox", { name: "Cliente" }),
+    ).toBeChecked();
+    expect(
+      within(group).getByRole("checkbox", { name: "Urgente" }),
+    ).toBeChecked();
+    expect(
+      within(group).getByRole("checkbox", { name: "Garantia" }),
+    ).not.toBeChecked();
+    expect(fieldValue(within(form).getByLabelText("Fase"))).toBe("o2");
+    expect(fieldValue(within(form).getByLabelText("Regiões"))).toBe("");
+    expect(
+      within(form).getByRole("checkbox", { name: "Homologado" }),
+    ).toBeChecked();
+
+    await userEvent.click(
+      within(group).getByRole("checkbox", { name: "Urgente" }),
+    );
+    await chooseOption(
+      userEvent,
+      within(form).getByLabelText("Regiões"),
+      "Norte",
+    );
+    expect(parseTaskListFilters(query(form as HTMLFormElement))).toMatchObject({
+      labelIds: ["e1"],
+      fieldFilters: [
+        { fieldId: "c1", value: "o2" },
+        { fieldId: "c2", value: "r1" },
+        { fieldId: "c3", value: "true" },
+      ],
+    });
+  });
+
+  it("sem etiquetas e sem campos filtráveis, nada novo aparece", () => {
+    render(
+      <TaskFilters
+        filters={parseTaskListFilters({})}
+        lists={[]}
+        statuses={[todo]}
+        members={[]}
+        labels={[]}
+        fields={[]}
+      />,
+    );
+    expect(screen.queryByRole("group", { name: "Etiquetas" })).toBeNull();
+  });
+});
+
 describe("/projetos/[id]/tarefas", () => {
   it("h1, criação rápida, botão Nova tarefa e filtros validados", async () => {
     render(
@@ -358,6 +505,26 @@ describe("/projetos/[id]/tarefas", () => {
       expect.objectContaining({ q: "disjuntor", groupBy: "list" }),
     );
     expect(listTasks.mock.calls[0][2]).not.toHaveProperty("priority");
+  });
+
+  it("filtro só por etiqueta ou campo conta como filtrado (estado vazio certo)", async () => {
+    listTasks.mockResolvedValue(
+      listResult({
+        groups: [],
+        total: 0,
+        labels: [{ id: "e1", name: "Cliente", color: "INFO" }],
+      }),
+    );
+    render(
+      await TasksPage({
+        ...params("p1"),
+        searchParams: search({ etiqueta: "e1" }),
+      }),
+    );
+    expect(screen.getByText("Nenhuma tarefa encontrada")).toBeInTheDocument();
+    expect(
+      screen.getByRole("group", { name: "Etiquetas" }),
+    ).toBeInTheDocument();
   });
 
   it("quem só vê não cria; corte de 200 avisa", async () => {

@@ -18,6 +18,9 @@ const listActiveSpacesWithFolders = vi.fn();
 const listManagerCandidates = vi.fn();
 const listProjectShares = vi.fn();
 const listWorkflow = vi.fn();
+const listLabels = vi.fn();
+const listFields = vi.fn();
+const listCopyableFields = vi.fn();
 const projectTaskSummary = vi.fn();
 vi.mock("@/server/auth/session", () => ({ requireUser: () => requireUser() }));
 vi.mock("@/server/projects/queries", () => ({
@@ -44,6 +47,13 @@ vi.mock("@/server/tasks/queries", () => ({
 vi.mock("@/server/tasks/workflow", () => ({
   listWorkflow: (...args: unknown[]) => listWorkflow(...args),
 }));
+vi.mock("@/server/tasks/labels", () => ({
+  listLabels: (...args: unknown[]) => listLabels(...args),
+}));
+vi.mock("@/server/tasks/fields", () => ({
+  listFields: (...args: unknown[]) => listFields(...args),
+  listCopyableFields: (...args: unknown[]) => listCopyableFields(...args),
+}));
 vi.mock("@/server/tasks/workflow-actions", () => ({
   createStatusAction: vi.fn(),
   updateStatusAction: vi.fn(),
@@ -54,6 +64,21 @@ vi.mock("@/server/tasks/workflow-actions", () => ({
   archiveListAction: vi.fn(),
   restoreListAction: vi.fn(),
   reorderListsAction: vi.fn(),
+  createLabelAction: vi.fn(),
+  updateLabelAction: vi.fn(),
+  archiveLabelAction: vi.fn(),
+  restoreLabelAction: vi.fn(),
+  reorderLabelsAction: vi.fn(),
+  createFieldAction: vi.fn(),
+  updateFieldAction: vi.fn(),
+  setFieldActiveAction: vi.fn(),
+  reorderFieldsAction: vi.fn(),
+  addOptionAction: vi.fn(),
+  updateOptionAction: vi.fn(),
+  archiveOptionAction: vi.fn(),
+  restoreOptionAction: vi.fn(),
+  reorderOptionsAction: vi.fn(),
+  copyFieldsAction: vi.fn(),
 }));
 vi.mock("@/server/projects/actions", () => ({
   createProjectAction: vi.fn(),
@@ -144,9 +169,15 @@ beforeEach(() => {
     listManagerCandidates,
     listProjectShares,
     listWorkflow,
+    listLabels,
+    listFields,
+    listCopyableFields,
     projectTaskSummary,
   ])
     fn.mockReset();
+  listLabels.mockResolvedValue([]);
+  listFields.mockResolvedValue([]);
+  listCopyableFields.mockResolvedValue([]);
   projectTaskSummary.mockResolvedValue({
     total: 3,
     byCategory: { NOT_STARTED: 1, IN_PROGRESS: 1, DONE: 0, CANCELED: 1 },
@@ -485,11 +516,63 @@ describe("/projetos/[id]/configuracoes", () => {
     expect(screen.getByLabelText("Nova lista")).toBeInTheDocument();
   });
 
+  it("quem administra vê Etiquetas e Campos personalizados, editáveis, com copiar (D25, D29)", async () => {
+    getProjectOverview.mockResolvedValue(
+      overview({
+        permission: { level: "ADMIN", finance: true },
+        canConfigureTasks: true,
+      }),
+    );
+    listWorkflow.mockResolvedValue(workflow);
+    listCopyableFields.mockResolvedValue([
+      {
+        id: "p2",
+        name: "Outro",
+        fields: [{ id: "x1", name: "Fase", type: "TEXT", options: [] }],
+      },
+    ]);
+    render(await ProjectSettingsPage(params("p1")));
+    expect(listLabels).toHaveBeenCalledWith(actor, "p1");
+    expect(listFields).toHaveBeenCalledWith(actor, "p1");
+    expect(listCopyableFields).toHaveBeenCalledWith(actor, "p1");
+    expect(
+      screen.getByRole("heading", { level: 2, name: "Etiquetas" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { level: 2, name: "Campos personalizados" }),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText("Nova etiqueta")).toBeInTheDocument();
+    expect(screen.getByLabelText("Novo campo")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Copiar de outro projeto" }),
+    ).toBeInTheDocument();
+  });
+
+  it("arquivado com Administrar vê Etiquetas e Campos só leitura, sem buscar origens para copiar", async () => {
+    getProjectOverview.mockResolvedValue(
+      overview({
+        permission: { level: "ADMIN", finance: true },
+        archived: { at: new Date("2026-02-10T13:00:00Z"), by: "Ada Adm" },
+        canUpdate: false,
+        canRestore: true,
+      }),
+    );
+    listWorkflow.mockResolvedValue(workflow);
+    render(await ProjectSettingsPage(params("p1")));
+    expect(screen.getByText("Etiquetas")).toBeInTheDocument();
+    expect(screen.getByText("Campos personalizados")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Nova etiqueta")).toBeNull();
+    expect(screen.queryByLabelText("Novo campo")).toBeNull();
+    expect(listCopyableFields).not.toHaveBeenCalled();
+  });
+
   it("Editar não vê Status e Listas; arquivado com Administrar vê só leitura", async () => {
     getProjectOverview.mockResolvedValue(overview());
     const { unmount } = render(await ProjectSettingsPage(params("p1")));
     expect(screen.queryByText("Status das tarefas")).toBeNull();
     expect(listWorkflow).not.toHaveBeenCalled();
+    expect(listLabels).not.toHaveBeenCalled();
+    expect(listFields).not.toHaveBeenCalled();
     unmount();
     getProjectOverview.mockResolvedValue(
       overview({

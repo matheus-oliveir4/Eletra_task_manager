@@ -364,6 +364,12 @@ exemplo, 03a: tarefas, subtarefas, checklists e status; 03b: dependências, camp
   Prisma conhece tabelas que `eletra_hml` ainda não tem; as telas atuais não as leem, mas não peça
   validação de telas da 03b no Preview antes da Etapa 8. Próximo passo: revisão única das Etapas 2 e 3
   (perguntar à pessoa) e Etapa 4 (etiquetas e campos), numa sessão nova.
+- 2026-11-30 (03b): revisão única das Etapas 2 e 3 (um subagente, aprovada pela pessoa): aprovada, sem
+  defeito no código nem na migration (só aditiva; aplica sem risco em `eletra_hml`). Aplicado: texto da D27
+  corrigido; decisão D35 nova (integridade entre projetos e tipo do valor conferidos no serviço, não no
+  banco); casos de teste do schema completados (cada tipo de valor sozinho, `optionIds` vazio, texto vazio,
+  par repetido no mesmo sentido); notas no plano para as Etapas 4, 5 e 7. Suíte: 1352 testes. Próximo
+  passo: Etapa 4 (etiquetas e campos), numa sessão nova.
 
 ## Lições e pendências
 
@@ -447,6 +453,11 @@ exemplo, 03a: tarefas, subtarefas, checklists e status; 03b: dependências, camp
   outro usuário com `eletra_leitura_hml`, use `has_table_privilege` (`role_table_grants` só mostra o que
   envolve quem consulta). No Windows, parar a tarefa do túnel em segundo plano não mata o `ssh`; confira
   a porta 16544 e encerre o processo.
+- Lição (revisão das Etapas 2 e 3 da 03b): `optionIds` (`text[]`) sem valor é gravado como `NULL`, não
+  `'{}'`, e o Prisma lê `[]`; CHECK com `cardinality` precisa tratar o `NULL`. O par único em qualquer
+  direção gera P2002 por dois índices diferentes (o `@@unique` do Prisma no mesmo sentido e
+  `task_dependency_pair` no inverso). Relações-lista com nome genérico (`values`, `options`) colidem na
+  varredura de escopo; use nomes específicos.
 - Pendências da revisão das telas (menores, aceitas): (1) as ações de um clique (marcar item, reordenar,
   arquivar e restaurar tarefa ou lista, transformar item) mostram o conflito só como toast, sem autor e
   horário; o AC-20 está coberto nos formulários; (2) em `ReorderButtons`, se o servidor responder sucesso

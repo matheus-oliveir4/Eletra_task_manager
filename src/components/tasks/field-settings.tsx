@@ -3,19 +3,12 @@
 import {
   Archive,
   ArchiveRestore,
-  CalendarDays,
-  CircleDot,
   Copy,
-  Hash,
-  ListChecks,
-  type LucideIcon,
   Pencil,
   Plus,
   Power,
   PowerOff,
   SlidersHorizontal,
-  SquareCheck,
-  Type,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -27,6 +20,7 @@ import { SubmitButton } from "@/components/forms/submit-button";
 import { TextareaField } from "@/components/forms/textarea-field";
 import { useFocusFirstError } from "@/components/forms/use-focus-first-error";
 import { useSafeAction } from "@/components/forms/use-safe-action";
+import { FIELD_TYPE_ICONS } from "@/components/tasks/field-type-icons";
 import { IconActionForm } from "@/components/tasks/icon-action-form";
 import { ReorderButtons } from "@/components/tasks/reorder-buttons";
 import { Badge } from "@/components/ui/badge";
@@ -62,16 +56,6 @@ import type {
   FieldOption,
   ProjectField,
 } from "@/server/tasks/fields";
-
-/** Ícone de cada tipo (D26), sempre ao lado do nome do tipo. */
-export const FIELD_TYPE_ICONS: Record<CustomFieldType, LucideIcon> = {
-  TEXT: Type,
-  NUMBER: Hash,
-  DATE: CalendarDays,
-  SINGLE_SELECT: CircleDot,
-  MULTI_SELECT: ListChecks,
-  CHECKBOX: SquareCheck,
-};
 
 const TYPE_OPTIONS = CUSTOM_FIELD_TYPES.map((value) => ({
   value,

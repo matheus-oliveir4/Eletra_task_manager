@@ -129,6 +129,24 @@ export function parseFieldValue(
   }
 }
 
+/**
+ * Número gravado ("1250.75", a forma do Decimal) no formato brasileiro ("1.250,75"), por texto: o
+ * Decimal(18,4) tem mais dígitos do que o `number` do JavaScript guarda sem arredondar.
+ */
+export function formatFieldNumber(value: string): string {
+  const [integer, fraction] = fieldNumberInput(value).split(",");
+  const sign = integer.startsWith("-") ? "-" : "";
+  const digits = integer
+    .slice(sign.length)
+    .replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+  return `${sign}${digits}${fraction ? `,${fraction}` : ""}`;
+}
+
+/** Número gravado no campo de edição: vírgula decimal, sem separador de milhar (aceito por `parseFieldValue`). */
+export function fieldNumberInput(value: string): string {
+  return value.replace(".", ",");
+}
+
 export const MAX_FIELD_NAME = 60;
 
 /**

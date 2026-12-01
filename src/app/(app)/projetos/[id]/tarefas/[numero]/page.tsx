@@ -11,6 +11,8 @@ import {
 import { BackLink } from "@/components/tasks/back-link";
 import { BlockButton, BlockNotice } from "@/components/tasks/block-panel";
 import { Checklist } from "@/components/tasks/checklist";
+import { FieldValues } from "@/components/tasks/field-values";
+import { LabelPicker } from "@/components/tasks/label-picker";
 import { StatusBadge } from "@/components/tasks/status-badge";
 import { SubtaskSection } from "@/components/tasks/subtask-section";
 import { TaskFlags, TaskNumber } from "@/components/tasks/task-badges";
@@ -211,6 +213,14 @@ export default async function TaskPage({ params }: Params) {
             canEdit={task.can.update}
             timeZone={timeZone}
           />
+          <LabelPicker
+            taskId={task.id}
+            version={task.version}
+            labels={task.labels}
+            options={task.labelOptions}
+            canEdit={task.can.labels}
+            timeZone={timeZone}
+          />
           {task.can.progress && !task.block ? (
             <BlockButton
               taskId={task.id}
@@ -262,6 +272,24 @@ export default async function TaskPage({ params }: Params) {
               </Detail>
             </dl>
           </section>
+
+          {task.fields.length > 0 ? (
+            <section aria-labelledby="tarefa-campos" className="grid gap-3">
+              <h2
+                id="tarefa-campos"
+                className="font-display text-lg font-semibold"
+              >
+                Campos
+              </h2>
+              <FieldValues
+                taskId={task.id}
+                version={task.version}
+                fields={task.fields}
+                canEdit={task.can.fields}
+                timeZone={timeZone}
+              />
+            </section>
+          ) : null}
 
           <TextBlock
             id="tarefa-descricao"

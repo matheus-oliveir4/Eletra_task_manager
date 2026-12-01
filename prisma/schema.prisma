@@ -592,22 +592,22 @@ model TaskDependency {
 }
 
 model TaskLabel {
-  id             String                @id @default(cuid())
-  organizationId String
-  organization   Organization          @relation(fields: [organizationId], references: [id])
-  projectId      String
-  project        Project               @relation(fields: [projectId], references: [id], onDelete: Restrict)
-  name           String
-  nameKey        String
-  color          StatusColor
-  position       Int
-  archivedAt     DateTime?
-  version        Int                   @default(1)
-  createdById    String
-  createdBy      User                  @relation("TaskLabelCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
-  createdAt      DateTime              @default(now())
-  updatedAt      DateTime              @updatedAt
-  assignments    TaskLabelAssignment[]
+  id              String                @id @default(cuid())
+  organizationId  String
+  organization    Organization          @relation(fields: [organizationId], references: [id])
+  projectId       String
+  project         Project               @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  name            String
+  nameKey         String
+  color           StatusColor
+  position        Int
+  archivedAt      DateTime?
+  version         Int                   @default(1)
+  createdById     String
+  createdBy       User                  @relation("TaskLabelCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt       DateTime              @default(now())
+  updatedAt       DateTime              @updatedAt
+  taskAssignments TaskLabelAssignment[]
 
   @@unique([projectId, nameKey])
   @@index([projectId, position])
@@ -647,8 +647,8 @@ model CustomField {
   createdBy      User                @relation("CustomFieldCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
   createdAt      DateTime            @default(now())
   updatedAt      DateTime            @updatedAt
-  options        CustomFieldOption[]
-  values         TaskFieldValue[]
+  fieldOptions   CustomFieldOption[]
+  taskValues     TaskFieldValue[]
 
   @@unique([projectId, nameKey])
   @@index([projectId, position])

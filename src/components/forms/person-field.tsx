@@ -52,7 +52,7 @@ export function PersonField({
   const autoId = useId();
   const fieldId = id ?? (name ? `campo-${name}` : autoId);
   const [open, setOpen] = useState(false);
-  const { current, setCurrent, inputRef } = useFieldValue({
+  const { current, setCurrent, inputRef, resetDefault } = useFieldValue({
     value,
     defaultValue,
     options,
@@ -85,6 +85,12 @@ export function PersonField({
               describedByProp,
             )}
             aria-required={required || undefined}
+            onKeyDown={(event) => {
+              if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+                event.preventDefault();
+                setOpen(true);
+              }
+            }}
             className={cn(
               "dark:bg-input/30 w-full min-w-0 justify-between font-normal",
               !selected && "text-muted-foreground",
@@ -103,6 +109,7 @@ export function PersonField({
           className="w-(--radix-popover-trigger-width) min-w-60 p-0"
         >
           <Command
+            defaultValue={toRadix(current)}
             filter={(_value, search, keywords) =>
               matchesSearch(keywords?.join(" ") ?? "", search) ? 1 : 0
             }
@@ -139,6 +146,7 @@ export function PersonField({
         type="hidden"
         name={name}
         value={current}
+        data-default={resetDefault}
         disabled={disabled}
       />
     </FieldFrame>

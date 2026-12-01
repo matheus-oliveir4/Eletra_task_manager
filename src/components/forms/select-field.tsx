@@ -53,7 +53,7 @@ export function SelectField({
 }: SelectFieldProps) {
   const autoId = useId();
   const fieldId = id ?? (name ? `campo-${name}` : autoId);
-  const { current, setCurrent, inputRef } = useFieldValue({
+  const { current, setCurrent, inputRef, resetDefault } = useFieldValue({
     value,
     defaultValue,
     options,
@@ -98,6 +98,7 @@ export function SelectField({
         type="hidden"
         name={name}
         value={current}
+        data-default={resetDefault}
         disabled={disabled}
       />
     </FieldFrame>

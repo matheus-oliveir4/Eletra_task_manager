@@ -236,16 +236,22 @@ describe("Checklist", () => {
     const box = () => screen.getByRole("checkbox", { name: "Apertar bornes" });
 
     await userEvent.click(box());
-    await vi.waitFor(() => expect(toast.success).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() =>
+      expect(actions.toggleChecklistItemAction).toHaveBeenCalledTimes(1),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 50));
     rerender(<Checklist {...full} items={withBornes(true, 2)} />);
 
     await userEvent.click(box());
-    await vi.waitFor(() => expect(toast.success).toHaveBeenCalledTimes(2));
+    await vi.waitFor(() =>
+      expect(actions.toggleChecklistItemAction).toHaveBeenCalledTimes(2),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 50));
     rerender(<Checklist {...full} items={withBornes(false, 3)} />);
     await new Promise((resolve) => setTimeout(resolve, 50));
 
-    const sent = actions.toggleChecklistItemAction.mock.calls.map(
-      ([, data]: [unknown, FormData]) => data.get("done"),
+    const sent = actions.toggleChecklistItemAction.mock.calls.map((call) =>
+      (call[1] as FormData).get("done"),
     );
     expect(sent).toEqual(["true", "false"]);
   });

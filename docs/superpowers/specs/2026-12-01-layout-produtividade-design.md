@@ -1,7 +1,7 @@
 # Tarefa: layout de produtividade (lista, quadro e tarefa em painel)
 
 Pedido pela pessoa em 2026-12-01: trazer a praticidade do ClickUp para o Eletra e reduzir a rolagem nas telas de
-trabalho. **Aguarda aprovação da pessoa.** As regras de layout (L1 a L9) estão no `AGENTS.md`, seção "Front-end e
+trabalho. **Decisões D-L1 a D-L3 tomadas pela pessoa em 2026-12-02 (ver abaixo); começa depois de fechar a 03b.** As regras de layout (L1 a L9) estão no `AGENTS.md`, seção "Front-end e
 design" → "Layout das telas de trabalho"; checklist visual em `docs/design/layout.md`. Plano em `docs/superpowers/plans/2026-12-01-layout-produtividade.md`.
 Referência visual em `docs/design/prototipos/`.
 
@@ -103,6 +103,10 @@ quadro (Kanban), sem mudar o schema do banco.
   inteiro. Recomendação: nesta tarefa o quadro arrasta só entre colunas de status; com o quadro agrupado por lista, os
   cartões não arrastam e o "Mover para…" não aparece. Uma action `moveTaskToListAction` entra na Fase 2 se a pessoa
   quiser.
+
+**Respostas da pessoa (2026-12-02):** D-L1: fechar a 03b antes de começar esta tarefa (a pessoa trabalha no
+repositório em duas máquinas; as duas frentes mexem nos mesmos arquivos). D-L2: Route Handler `/api/busca`.
+D-L3: arrastar e "Mover para…" só entre colunas de status; `moveTaskToListAction` fica para a Fase 2.
 
 ## Plano
 

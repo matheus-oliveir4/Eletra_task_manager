@@ -481,11 +481,14 @@ describe("revisão da Etapa 4: foco e erros no detalhe", () => {
     await userEvent.click(
       screen.getByRole("button", { name: "Salvar Homologado" }),
     );
-    const box = await screen.findByRole("checkbox", { name: "Homologado" });
-    await vi.waitFor(() =>
-      expect(box).toHaveAccessibleDescription("Este campo foi desativado."),
+    // Busca de novo a cada tentativa: a resposta pode chegar depois de 1 s com a máquina carregada.
+    const box = () => screen.getByRole("checkbox", { name: "Homologado" });
+    await vi.waitFor(
+      () =>
+        expect(box()).toHaveAccessibleDescription("Este campo foi desativado."),
+      { timeout: 3_000 },
     );
-    expect(box).toHaveFocus();
+    expect(box()).toHaveFocus();
   });
 });
 

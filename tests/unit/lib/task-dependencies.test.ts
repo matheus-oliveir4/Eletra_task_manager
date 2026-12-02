@@ -9,6 +9,7 @@ import {
   formatWaitingMessage,
   isPendingPredecessor,
   pendingBlockers,
+  waitingNotice,
 } from "@/lib/task-dependencies";
 
 const edge = (from: string, to: string) => ({ from, to });
@@ -150,5 +151,38 @@ describe("rótulos", () => {
   it("todo efeito tem rótulo", () => {
     for (const effect of DEPENDENCY_EFFECTS)
       expect(DEPENDENCY_EFFECT_LABELS[effect]).toBeTruthy();
+  });
+});
+
+describe("waitingNotice (D23)", () => {
+  const dep = (
+    number: number,
+    effect: "ALERT" | "BLOCK_START" | "BLOCK_FINISH",
+  ) => ({
+    number,
+    effect,
+  });
+
+  it("sem impeditiva pendente não há aviso; ALERT só aparece na seção", () => {
+    expect(waitingNotice([])).toEqual([]);
+    expect(waitingNotice([dep(12, "ALERT")])).toEqual([]);
+  });
+
+  it("uma frase por efeito, no singular e no plural, sem repetir e em ordem", () => {
+    expect(waitingNotice([dep(12, "BLOCK_START")])).toEqual([
+      "Não pode começar enquanto T-12 não for concluída ou cancelada.",
+    ]);
+    expect(
+      waitingNotice([
+        dep(20, "BLOCK_FINISH"),
+        dep(15, "BLOCK_START"),
+        dep(12, "BLOCK_START"),
+        dep(30, "ALERT"),
+        dep(21, "BLOCK_FINISH"),
+      ]),
+    ).toEqual([
+      "Não pode começar enquanto T-12 e T-15 não forem concluídas ou canceladas.",
+      "Não pode ser concluída enquanto T-20 e T-21 não forem concluídas ou canceladas.",
+    ]);
   });
 });

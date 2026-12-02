@@ -8,6 +8,7 @@ vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 
 import { revalidatePath } from "next/cache";
 import { formatTaskNumber } from "@/lib/tasks";
+import { parseTaskListFilters } from "@/lib/validation/tasks";
 import { requireUser, type CurrentUser } from "@/server/auth/session";
 import { db } from "@/server/db";
 import { FORBIDDEN_MESSAGE, NOT_FOUND_MESSAGE } from "@/server/errors";
@@ -18,6 +19,7 @@ import {
   removeDependencyAction,
   updateTaskAction,
 } from "@/server/tasks/actions";
+import { getTaskDetail, listTasks } from "@/server/tasks/queries";
 import { getTaskTimeline } from "@/server/tasks/timeline";
 import {
   createOrganization,
@@ -778,5 +780,147 @@ describe("impacto de datas (D24)", () => {
     ).toMatchObject({ status: "success" });
     // Tirar o vencimento não afeta ninguém.
     expect(await edit(w, w.a, "")).toMatchObject({ status: "success" });
+  });
+});
+
+describe("leitura no detalhe e na lista (D23)", () => {
+  const detailOf = (w: World, user: TestUser, task: TestTask) =>
+    getTaskDetail(asActor(user), w.project.id, task.number);
+
+  it("o detalhe separa Aguarda, Libera e Relacionadas, com efeito, status e pendência", async () => {
+    const w = await world();
+    const d = await w.task({ title: "Comissionamento" });
+    const e = await w.task({ title: "Ensaio" });
+    await link(w.b, w.a);
+    await link(w.b, w.c, { direction: "releases", effect: "ALERT" });
+    await link(w.b, d, { kind: "RELATED", effect: "" });
+    await link(w.b, e, { effect: "BLOCK_FINISH" });
+    await setStatus(w.a, "Em andamento");
+    await setStatus(e, "Concluído");
+
+    const detail = await detailOf(w, w.editor, w.b);
+    expect(detail.can.dependencies).toBe(true);
+    expect(
+      detail.dependencies.map((dep) => [
+        dep.relation,
+        dep.task.number,
+        dep.effect,
+        dep.pending,
+      ]),
+    ).toEqual([
+      ["waits", w.a.number, "BLOCK_START", true],
+      ["waits", e.number, "BLOCK_FINISH", false],
+      ["releases", w.c.number, "ALERT", false],
+      ["related", d.number, null, false],
+    ]);
+    const first = detail.dependencies[0];
+    expect(first).toMatchObject({
+      version: 1,
+      removable: true,
+      task: {
+        id: w.a.id,
+        title: "Projeto elétrico",
+        archived: false,
+        status: { name: "Em andamento", category: "IN_PROGRESS" },
+      },
+    });
+
+    // A outra ponta vê a mesma ligação do seu lado.
+    const other = await detailOf(w, w.editor, w.a);
+    expect(
+      other.dependencies.map((dep) => [dep.relation, dep.task.number]),
+    ).toEqual([["releases", w.b.number]]);
+  });
+
+  it("predecessora arquivada continua na lista, marcada, e não segura mais", async () => {
+    const w = await world();
+    await link(w.b, w.a);
+    await archiveTaskAction(
+      IDLE,
+      form({ taskId: w.a.id, version: await versionOf(w.a.id) }),
+    );
+    const [dep] = (await detailOf(w, w.editor, w.b)).dependencies;
+    expect(dep).toMatchObject({
+      pending: false,
+      removable: true,
+      task: { id: w.a.id, archived: true },
+    });
+  });
+
+  it("opções: ativas do projeto, sem a própria, a família e as já ligadas", async () => {
+    const w = await world();
+    const sub = await w.task({ parentId: w.a.id, title: "Sub" });
+    await w.task({ title: "Antiga", archived: true });
+    await createTask({
+      projectId: w.other.id,
+      createdById: w.manager.id,
+      title: "De outro projeto",
+    });
+    await link(w.a, w.b);
+
+    const detail = await detailOf(w, w.editor, w.a);
+    expect(detail.dependencyOptions).toEqual([
+      { id: w.c.id, number: w.c.number, title: "Instalação" },
+    ]);
+    const ofSub = await detailOf(w, w.editor, sub);
+    expect(ofSub.dependencyOptions.map((option) => option.number)).toEqual([
+      w.b.number,
+      w.c.number,
+    ]);
+  });
+
+  it("quem só vê lê as dependências, sem opções nem remover; arquivada só leitura", async () => {
+    const w = await world();
+    await link(w.b, w.a);
+    const seen = await detailOf(w, w.viewer, w.b);
+    expect(seen.can.dependencies).toBe(false);
+    expect(seen.dependencyOptions).toEqual([]);
+    expect(seen.dependencies).toHaveLength(1);
+    expect(seen.dependencies[0].removable).toBe(false);
+
+    await archiveTaskAction(
+      IDLE,
+      form({ taskId: w.b.id, version: await versionOf(w.b.id) }),
+    );
+    const archived = await detailOf(w, w.editor, w.b);
+    expect(archived.can.dependencies).toBe(false);
+    expect(archived.dependencyOptions).toEqual([]);
+    // A outra ponta está ativa: dá para desfazer a ligação (como removeDependency aceita).
+    expect(archived.dependencies[0].removable).toBe(true);
+  });
+
+  it("lista: filtro Aguardando dependência e sinal na linha; ALERT conta, RELATED não", async () => {
+    const w = await world();
+    const d = await w.task({ title: "Relacionada" });
+    const sub = await w.task({ parentId: w.c.id, title: "Sub" });
+    await link(w.b, w.a);
+    await link(sub, w.a, { effect: "ALERT" });
+    await link(d, w.a, { kind: "RELATED", effect: "" });
+    const list = (params: Record<string, string>) =>
+      listTasks(asActor(w.editor), w.project.id, parseTaskListFilters(params));
+    const numbers = (result: Awaited<ReturnType<typeof list>>) =>
+      result.groups.flatMap((group) => group.rows.map((row) => row.number));
+
+    const all = await list({});
+    const rows = all.groups.flatMap((group) => group.rows);
+    const waiting = (task: TestTask) =>
+      rows.find((row) => row.id === task.id)?.waiting;
+    expect(waiting(w.a)).toBe(false);
+    expect(waiting(w.b)).toBe(true);
+    expect(waiting(d)).toBe(false);
+    expect(rows.find((row) => row.id === w.c.id)?.subtasks[0]).toMatchObject({
+      id: sub.id,
+      waiting: true,
+    });
+
+    // O filtro olha as principais, como os demais.
+    expect(numbers(await list({ aguardando: "1" }))).toEqual([w.b.number]);
+    await setStatus(w.a, "Concluído");
+    expect(numbers(await list({ aguardando: "1" }))).toEqual([]);
+    expect(
+      (await list({})).groups
+        .flatMap((group) => group.rows)
+        .find((row) => row.id === w.b.id)?.waiting,
+    ).toBe(false);
   });
 });

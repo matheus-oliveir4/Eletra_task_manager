@@ -492,6 +492,7 @@ describe("parseTaskListFilters", () => {
   it("usa os padrões quando não há parâmetros", () => {
     expect(parseTaskListFilters({})).toEqual({
       blocked: false,
+      waiting: false,
       overdue: false,
       archived: false,
       groupBy: "list",
@@ -509,6 +510,7 @@ describe("parseTaskListFilters", () => {
         de: "2026-12-01",
         ate: "2026-12-31",
         bloqueadas: "1",
+        aguardando: "1",
         atrasadas: "1",
         arquivadas: "1",
         agrupar: "status",
@@ -522,6 +524,7 @@ describe("parseTaskListFilters", () => {
       dueFrom: "2026-12-01",
       dueTo: "2026-12-31",
       blocked: true,
+      waiting: true,
       overdue: true,
       archived: true,
       groupBy: "status",
@@ -543,12 +546,14 @@ describe("parseTaskListFilters", () => {
         de: "2026-02-30",
         ate: "ontem",
         bloqueadas: "sim",
+        aguardando: "true",
         agrupar: "pessoa",
         status: "s1",
       }),
     ).toEqual({
       statusId: "s1",
       blocked: false,
+      waiting: false,
       overdue: false,
       archived: false,
       groupBy: "list",

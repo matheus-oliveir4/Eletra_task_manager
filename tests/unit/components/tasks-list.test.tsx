@@ -64,6 +64,8 @@ vi.mock("@/server/tasks/actions", () => ({
   changeTaskStatusAction: vi.fn(),
   setTaskLabelsAction: vi.fn(),
   setTaskFieldValueAction: vi.fn(),
+  addDependencyAction: vi.fn(),
+  removeDependencyAction: vi.fn(),
 }));
 const notFound = vi.fn(() => {
   throw new Error("NEXT_NOT_FOUND");
@@ -102,6 +104,7 @@ function row(extra: Partial<TaskRow> = {}): TaskRow {
     dueDate: "2026-12-10",
     overdue: false,
     blocked: false,
+    waiting: false,
     archived: false,
     labels: [],
     subtasks: [],
@@ -164,6 +167,8 @@ function detail(extra: Partial<TaskDetail> = {}): TaskDetail {
     labels: [],
     labelOptions: [],
     fields: [],
+    dependencies: [],
+    dependencyOptions: [],
     project: { id: "p1", name: "Subestação Norte", archived: false },
     permission: { level: "EDIT", finance: false },
     statuses: [todo],
@@ -179,6 +184,7 @@ function detail(extra: Partial<TaskDetail> = {}): TaskDetail {
       restore: false,
       labels: true,
       fields: true,
+      dependencies: true,
     },
     ...extra,
   };
@@ -348,6 +354,9 @@ describe("TaskFilters", () => {
     );
     expect(within(form).getByLabelText("Atrasadas")).toBeChecked();
     expect(within(form).getByLabelText("Bloqueadas")).not.toBeChecked();
+    expect(
+      within(form).getByLabelText("Aguardando dependência"),
+    ).not.toBeChecked();
     const names = [...form.querySelectorAll("[name]")].map((el) =>
       el.getAttribute("name"),
     );
@@ -363,6 +372,7 @@ describe("TaskFilters", () => {
         "ate",
         "atrasadas",
         "bloqueadas",
+        "aguardando",
         "arquivadas",
       ].sort(),
     );
@@ -525,6 +535,18 @@ describe("/projetos/[id]/tarefas", () => {
     expect(
       screen.getByRole("group", { name: "Etiquetas" }),
     ).toBeInTheDocument();
+  });
+
+  it("filtro Aguardando dependência conta como filtrado (D23)", async () => {
+    listTasks.mockResolvedValue(listResult({ groups: [], total: 0 }));
+    render(
+      await TasksPage({
+        ...params("p1"),
+        searchParams: search({ aguardando: "1" }),
+      }),
+    );
+    expect(screen.getByText("Nenhuma tarefa encontrada")).toBeInTheDocument();
+    expect(screen.getByLabelText("Aguardando dependência")).toBeChecked();
   });
 
   it("quem só vê não cria; corte de 200 avisa", async () => {
@@ -728,6 +750,45 @@ describe("/projetos/[id]/tarefas/[numero]", () => {
     ).toBeInTheDocument();
   });
 
+  it("dependência impeditiva pendente: aviso no topo, selo Aguardando e seção Dependências (D23)", async () => {
+    getTaskDetail.mockResolvedValue(
+      detail({
+        dependencies: [
+          {
+            id: "d1",
+            version: 1,
+            relation: "waits",
+            effect: "BLOCK_START",
+            pending: true,
+            removable: true,
+            task: {
+              id: "t9",
+              number: 9,
+              title: "Projeto elétrico",
+              status: todo,
+              archived: false,
+            },
+          },
+        ],
+        dependencyOptions: [{ id: "t30", number: 30, title: "Ensaio" }],
+      }),
+    );
+    render(await TaskPage(params("p1", "12")));
+    expect(
+      screen.getByRole("region", { name: "Aguardando dependência" }),
+    ).toHaveTextContent(
+      "Não pode começar enquanto T-9 não for concluída ou cancelada.",
+    );
+    expect(screen.getByText("Aguardando")).toBeInTheDocument();
+    const section = screen.getByRole("region", { name: "Dependências" });
+    expect(
+      within(section).getByRole("link", { name: /Projeto elétrico/ }),
+    ).toHaveAttribute("href", "/projetos/p1/tarefas/9");
+    expect(
+      within(section).getByRole("button", { name: "Adicionar dependência" }),
+    ).toBeInTheDocument();
+  });
+
   it("sem campos no projeto não mostra a seção Campos", async () => {
     getTaskDetail.mockResolvedValue(detail());
     getTaskTimeline.mockResolvedValue([]);
@@ -776,6 +837,7 @@ describe("/projetos/[id]/tarefas/[numero]", () => {
           restore: true,
           labels: false,
           fields: false,
+          dependencies: false,
         },
       }),
     );
@@ -803,6 +865,7 @@ describe("/projetos/[id]/tarefas/[numero]", () => {
           restore: false,
           labels: false,
           fields: false,
+          dependencies: false,
         },
         archived: { at: new Date("2026-11-22T12:00:00Z"), by: "Gina" },
       }),

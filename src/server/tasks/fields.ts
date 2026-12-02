@@ -788,15 +788,17 @@ export async function setTaskFieldValue(
     const position = new Map(
       field.fieldOptions.map((option) => [option.id, option.position]),
     );
-    const next =
-      parsed.value && "optionIds" in parsed.value
+    // O gravado também é comparado na ordem atual: as opções podem ter sido reordenadas depois.
+    const inOrder = (value: FieldValueData | null) =>
+      value && "optionIds" in value
         ? {
-            optionIds: [...parsed.value.optionIds].sort(
+            optionIds: [...value.optionIds].sort(
               (a, b) => (position.get(a) ?? 0) - (position.get(b) ?? 0),
             ),
           }
-        : parsed.value;
-    if (JSON.stringify(next) === JSON.stringify(current)) return;
+        : value;
+    const next = inOrder(parsed.value);
+    if (JSON.stringify(next) === JSON.stringify(inOrder(current))) return;
 
     const result = await tx.task.updateMany({
       where: { id: task.id, version: input.version, archivedAt: null },

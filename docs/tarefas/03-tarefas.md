@@ -454,6 +454,16 @@ exemplo, 03a: tarefas, subtarefas, checklists e status; 03b: dependências, camp
   integração verdes, build e format verdes; E2E 62 de 64 (AC-02 e AC-19 de projetos falham até isolados,
   ver pendência). Próximo passo: perguntar à pessoa sobre a revisão do servidor das Etapas 4 e 5 e seguir
   para a Etapa 6.
+- 2026-12-02: revisão única da Etapa 5 da 03b (um subagente, pedida pela pessoa; a Etapa 4 já tinha
+  revisão própria): conforme, aprovada com ressalvas, sem crítico nem importante; os nove desvios
+  declarados foram julgados justificados. Corrigidos: `blocksStatusChange` passou a decidir a recusa em
+  `assertDependenciesAllow` (era testada, mas não usada); `changeTaskStatus` lê a categoria de origem sob a
+  trava (uma mudança de categoria nas configurações entre a leitura e a trava usaria a antiga); nome
+  acessível do link da dependência ("T-12 · título", antes "T-12Projeto"); foco vai para o título da seção
+  quando o item removido ou o botão de adicionar somem (testes conferidos por mutação); aviso do topo sem
+  `role="alert"`, no padrão do `BlockNotice`; textos de D21 e D22 na especificação. **Etapa 5 da 03b
+  concluída.** Próximo passo: decisão da pessoa sobre D22 nas configurações de status (pendência abaixo) e
+  Etapa 6 (duplicar e lote).
 
 ## Lições e pendências
 
@@ -609,3 +619,15 @@ exemplo, 03a: tarefas, subtarefas, checklists e status; 03b: dependências, camp
 - Pendência (agravada em 2026-12-02): AC-02 e AC-19 de `projects.spec.ts` falham localmente até isolados.
   No AC-19 o toast "Projeto restaurado." aparece, mas a página continua mostrando "Projeto arquivado" além
   dos 5 s. Investigar numa sessão própria (atualização da página depois da action de restaurar).
+- Pendências da revisão da Etapa 5 da 03b: (1) **decisão da pessoa:** mudar a categoria de um status
+  (`updateStatus`) ou remover um status movendo as tarefas para outra categoria (`removeStatus`), em
+  `src/server/tasks/workflow.ts`, pode iniciar ou concluir sucessoras com predecessora pendente, sem passar
+  por D22; registrar como exceção de configuração ou conferir nessas operações; (2) a escolha de tarefa
+  oferece só as 1.000 mais recentes e vai inteira na página de quem edita; com projetos maiores, trocar por
+  busca no servidor; (3) a rede de segurança P2002 de `addDependency` não tem teste (com a trava, nunca
+  roda); (4) o diálogo de impacto de datas aparece antes da conferência de versão: numa corrida, a pessoa
+  confirma e só depois recebe o conflito.
+- Lição (revisão da Etapa 5): o nome acessível descarta espaços nas pontas de um `span`; o separador entre
+  número e título vai como nó de texto entre os elementos (`{" "}<span className="sr-only">·</span>{" "}`),
+  e o teste confere o nome exato, não uma regex parcial. Controle que some depois da action (item
+  removido, botão sem opções) deixa o foco no `body`: leve-o ao título da seção (`tabIndex={-1}`).

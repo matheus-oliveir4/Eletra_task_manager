@@ -436,6 +436,24 @@ exemplo, 03a: tarefas, subtarefas, checklists e status; 03b: dependências, camp
   `aria-disabled`; `byPosition` único; avisos do `LabelPicker`. Menores 3 e 5 viraram pendências
   (abaixo). Re-revisão aprovada. Commits `48603c9` a `HEAD`. Suíte: 1468 testes, verificação completa
   verde. **Etapa 4 da 03b concluída.** Próximo passo: Etapa 5 (dependências), numa sessão nova.
+- 2026-12-02 (03b, Etapa 5 concluída, falta a revisão do servidor das Etapas 4 e 5): 5.1 puros em
+  `src/lib/task-dependencies.ts` (`findCyclePath`, `formatCyclePath`, `formatWaitingMessage`,
+  `blockingEffects`, `blocksStatusChange`, `waitingNotice`); 5.2 `src/server/tasks/dependencies.ts`
+  (`addDependency` com o projeto em FOR NO KEY UPDATE, família, par em qualquer direção, limite de 50 e
+  ciclo por `WITH RECURSIVE` com o caminho; `removeDependency` por qualquer ponta; `assertDependenciesAllow`
+  em `changeTaskStatus`; `dateImpact` em `updateTask`, que devolve `needs_confirmation`, e
+  `DateImpactDialog` no formulário); 5.3 `DependencySection` e `WaitingNotice` no detalhe, selo
+  "Aguardando" e filtro "Aguardando dependência" (`aguardando=1`) na lista, E2E `e2e/dependencies.spec.ts`.
+  Conferência visual com o E2E (capturas só com `SHOT_DIR`), desktop e celular, nos dois temas; achados
+  corrigidos: grupos em três colunas apertavam o título (agora empilhados, uma linha por dependência),
+  "T-1" quebrava no hífen no celular, Direção e Efeito lado a lado no diálogo cortavam o texto, e o aviso de
+  sucesso se perdia ao ligar a última opção (o diálogo era desmontado com o botão; agora fica montado, com
+  teste). Fora da tarefa: `.prettierignore` passou a ignorar `docs/design/prototipos/*.html` (o protótipo
+  veio sem formatar de `7c8d3c3` e quebrava o format:check); teste do campo caixa de seleção da Etapa 4
+  deixou de depender da carga da máquina. Commits `66267c8` a `6d65ff3`. Suíte: 1107 unitários e 431 de
+  integração verdes, build e format verdes; E2E 62 de 64 (AC-02 e AC-19 de projetos falham até isolados,
+  ver pendência). Próximo passo: perguntar à pessoa sobre a revisão do servidor das Etapas 4 e 5 e seguir
+  para a Etapa 6.
 
 ## Lições e pendências
 
@@ -568,3 +586,26 @@ exemplo, 03a: tarefas, subtarefas, checklists e status; 03b: dependências, camp
   central, para permitir copiar de projeto arquivado; o `archived` devolvido por `adminProjectsOf` não é
   usado; (2) os filtros aceitam até 30 etiquetas e 10 campos e ignoram o resto sem aviso (a tela oferece
   até 100 e 50), e uma etiqueta arquivada na URL conta como "filtrado" no estado vazio.
+- Decisões da Etapa 5 da 03b (pelo agente, reversíveis): (1) troca de status dentro da mesma categoria
+  nunca é impedida; cancelar e voltar a não iniciado também não; (2) a mudança de status não trava as
+  predecessoras (evita impasse com a cascata do arquivamento; reabrir uma ao mesmo tempo equivale a
+  reabri-la logo depois); (3) o ciclo conta arestas com ponta arquivada, para restaurar nunca trazer um
+  ciclo de volta; (4) `FormState` ganhou a variante `needs_confirmation`; (5) "Aguardando" na lista e no
+  filtro conta predecessora `BLOCKS` pendente de qualquer efeito, inclusive "Só avisa"; o aviso no topo do
+  detalhe só mostra as que impedem; (6) a escolha de tarefa oferece até 1.000 tarefas ativas (as mais
+  recentes), com aviso quando chega ao limite.
+- Lição (Etapa 5 da 03b): teste de corrida precisa garantir que as transações se cruzam; `Promise.all`
+  não garante. O teste da trava segura o projeto em FOR SHARE noutra transação e confere que a ligação
+  espera (conferido por mutação: troca para "share" faz o teste falhar).
+- Lição: formulário dentro de diálogo cujo botão some quando a action muda os dados (a última opção foi
+  usada) perde o efeito de sucesso, porque a resposta e a página atualizada chegam juntas. Mantenha o
+  diálogo montado e esconda só o botão.
+- Lição: com a máquina carregada, os testes de contrato de formulário passam dos 5 s padrão do Vitest;
+  confira isolado antes de suspeitar do código e, para a rodada completa, use `--maxWorkers=2` ou rode
+  unidade e integração separados. `vi.waitFor` espera 1 s por padrão; busque o elemento de novo a cada
+  tentativa (o campo pode remontar com os valores devolvidos).
+- Lição (PowerShell 5.1): mensagem de commit com aspas duplas passada por here-string quebra os
+  argumentos do `git`; escreva a mensagem num arquivo e use `git commit -F`.
+- Pendência (agravada em 2026-12-02): AC-02 e AC-19 de `projects.spec.ts` falham localmente até isolados.
+  No AC-19 o toast "Projeto restaurado." aparece, mas a página continua mostrando "Projeto arquivado" além
+  dos 5 s. Investigar numa sessão própria (atualização da página depois da action de restaurar).

@@ -1,5 +1,5 @@
-import { readdirSync, readFileSync } from "node:fs";
-import { join, relative, sep } from "node:path";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { dirname, join, relative, sep } from "node:path";
 import { describe, expect, it } from "vitest";
 
 /** AGENTS.md, L1: telas de trabalho usam a largura total; leitura e formulário, `max-w-6xl` centralizado. */
@@ -20,13 +20,6 @@ const EXPECTED: Record<string, "trabalho" | "leitura"> = {
   "projetos/[id]/tarefas/nova/page.tsx": "leitura",
 };
 
-/** Esqueletos de carregamento das telas de leitura com a mesma largura da página que substituem. */
-const LOADINGS: Record<string, "leitura"> = {
-  "admin/usuarios/loading.tsx": "leitura",
-  "admin/equipes/loading.tsx": "leitura",
-  "admin/espacos/loading.tsx": "leitura",
-};
-
 const ROOT = join("src", "app", "(app)");
 
 const pages = (dir: string): string[] =>
@@ -38,20 +31,47 @@ const pages = (dir: string): string[] =>
         : [],
   );
 
+const variantsIn = (file: string): string[] =>
+  [
+    ...readFileSync(file, "utf8").matchAll(
+      /<PageContainer[^>]*variant="(\w+)"/g,
+    ),
+  ].map((match) => match[1]);
+
+/** O esqueleto que o Next mostra para a página: o `loading.tsx` da pasta dela ou do ancestral mais próximo. */
+function nearestLoading(page: string): string {
+  let dir = dirname(join(ROOT, page));
+  while (!existsSync(join(dir, "loading.tsx"))) {
+    if (dir === ROOT) throw new Error(`sem loading.tsx acima de ${page}`);
+    dir = dirname(dir);
+  }
+  return join(dir, "loading.tsx");
+}
+
 describe("largura das páginas de (app)", () => {
   it("toda página tem a largura definida nesta lista", () => {
     expect(pages(ROOT).sort()).toEqual(Object.keys(EXPECTED).sort());
   });
 
-  it.each([...Object.entries(EXPECTED), ...Object.entries(LOADINGS)])(
+  it.each(Object.entries(EXPECTED))(
     "%s usa PageContainer %s",
     (page, variant) => {
-      const source = readFileSync(join(ROOT, page), "utf8");
-      const variants = [
-        ...source.matchAll(/<PageContainer[^>]*variant="(\w+)"/g),
-      ].map((match) => match[1]);
+      const variants = variantsIn(join(ROOT, page));
       expect(variants).toContain(variant);
       expect(new Set(variants)).toEqual(new Set([variant]));
+    },
+  );
+
+  it.each(Object.entries(EXPECTED))(
+    "o loading.tsx mais próximo de %s tem a mesma largura (%s)",
+    (page, variant) => {
+      const variants = variantsIn(nearestLoading(page));
+      if (variant === "leitura") {
+        expect(variants).toContain("leitura");
+        expect(new Set(variants)).toEqual(new Set(["leitura"]));
+      } else {
+        expect(variants).not.toContain("leitura");
+      }
     },
   );
 });

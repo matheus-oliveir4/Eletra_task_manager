@@ -559,11 +559,16 @@ export async function changeTaskStatus(
       data: { statusId: status.id, version: { increment: 1 } },
     });
     if (result.count === 0) throw await conflictError(tx, "task", task.id);
-    // Depois da versão conferida, o status lido antes da transação é o atual; a recusa desfaz a escrita.
+    // A versão garante o mesmo status de antes, mas a categoria dele pode ter mudado nas configurações
+    // até a trava: lida aqui, sob a trava do projeto. A recusa desfaz a escrita.
+    const previous = await tx.taskStatus.findUniqueOrThrow({
+      where: { id: task.statusId },
+      select: { category: true },
+    });
     await assertDependenciesAllow(
       tx,
       task.id,
-      task.status.category,
+      previous.category,
       status.category,
     );
     await recordAudit(tx, {

@@ -5,6 +5,7 @@ import type { AffectedTask } from "@/lib/form-state";
 import {
   MAX_TASK_DEPENDENCIES,
   blockingEffects,
+  blocksStatusChange,
   findCyclePath,
   formatCyclePath,
   formatWaitingMessage,
@@ -345,7 +346,7 @@ export async function assertDependenciesAllow(
       category: dep.predecessor.status.category,
     })),
   );
-  if (pending.length > 0) {
+  if (blocksStatusChange(from, to, pending)) {
     const message = formatWaitingMessage(pending.map((dep) => dep.number));
     throw new DomainError("INVALID_STATE", message, { field: "statusId" });
   }

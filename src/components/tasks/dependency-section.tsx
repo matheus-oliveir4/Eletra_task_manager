@@ -2,7 +2,7 @@
 
 import { Hourglass, Link2, Plus, X } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { FormMessage } from "@/components/forms/form-message";
 import { PersonField } from "@/components/forms/person-field";
@@ -13,7 +13,6 @@ import { useSafeAction } from "@/components/forms/use-safe-action";
 import { ConfirmAction } from "@/components/projects/archive-controls";
 import { StatusBadge } from "@/components/tasks/status-badge";
 import { TaskNumber } from "@/components/tasks/task-badges";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -97,30 +96,35 @@ export function WaitingNotice({
     })),
   );
   if (lines.length === 0) return null;
+  // Conteúdo estático da página: sem `role="alert"`, que seria anunciado a cada carga (como o BlockNotice).
   return (
-    <section aria-labelledby="tarefa-aguardando">
-      <Alert>
-        <Hourglass aria-hidden />
-        <AlertTitle>
-          <h2 id="tarefa-aguardando">Aguardando dependência</h2>
-        </AlertTitle>
-        <AlertDescription>
-          {lines.map((line) => (
-            <p key={line}>
-              {/* "T-12" não quebra no hífen em tela estreita. */}
-              {line.split(/(T-\d+)/).map((part, index) =>
-                index % 2 === 1 ? (
-                  <span key={index} className="whitespace-nowrap">
-                    {part}
-                  </span>
-                ) : (
-                  part
-                ),
-              )}
-            </p>
-          ))}
-        </AlertDescription>
-      </Alert>
+    <section
+      aria-labelledby="tarefa-aguardando"
+      className="bg-muted/40 grid gap-1.5 rounded-lg border border-l-4 p-4"
+    >
+      <h2
+        id="tarefa-aguardando"
+        className="font-display flex items-center gap-2 text-lg font-semibold"
+      >
+        <Hourglass className="size-5 shrink-0" aria-hidden />
+        Aguardando dependência
+      </h2>
+      <div className="grid gap-1">
+        {lines.map((line) => (
+          <p key={line} className="max-w-prose">
+            {/* "T-12" não quebra no hífen em tela estreita. */}
+            {line.split(/(T-\d+)/).map((part, index) =>
+              index % 2 === 1 ? (
+                <span key={index} className="whitespace-nowrap">
+                  {part}
+                </span>
+              ) : (
+                part
+              ),
+            )}
+          </p>
+        ))}
+      </div>
     </section>
   );
 }
@@ -220,17 +224,22 @@ function AddDependencyForm({
 function AddDependencyButton({
   taskId,
   options,
+  onFocusLost,
 }: {
   taskId: string;
   options: DependencyOption[];
+  /** O botão sumiu (a última opção foi ligada): o foco vai para outro lugar da seção. */
+  onFocusLost: () => void;
 }) {
   const [open, setOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
   // O diálogo fica montado mesmo quando a última opção é ligada: a resposta chega junto com a página
   // atualizada, e o formulário precisa continuar vivo para avisar o sucesso e fechar.
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       {options.length > 0 ? (
         <Button
+          ref={triggerRef}
           type="button"
           variant="outline"
           size="sm"
@@ -240,7 +249,13 @@ function AddDependencyButton({
           Adicionar dependência
         </Button>
       ) : null}
-      <DialogContent>
+      <DialogContent
+        onCloseAutoFocus={(event) => {
+          if (triggerRef.current?.isConnected) return;
+          event.preventDefault();
+          onFocusLost();
+        }}
+      >
         <DialogHeader>
           <DialogTitle>Adicionar dependência</DialogTitle>
           <DialogDescription>
@@ -263,9 +278,12 @@ function AddDependencyButton({
 function RemoveDependencyButton({
   taskId,
   dependency,
+  onRemoving,
 }: {
   taskId: string;
   dependency: TaskDependencyEntry;
+  /** Avisa a seção: o item (e o botão focado) vai sumir. */
+  onRemoving: (removing: boolean) => void;
 }) {
   const number = formatTaskNumber(dependency.task.number);
   return (
@@ -283,12 +301,16 @@ function RemoveDependencyButton({
       title="Remover dependência?"
       description={`A ligação com ${number} sai das duas tarefas. A linha do tempo registra a remoção.`}
       confirmLabel="Remover"
-      run={() => {
+      run={async () => {
         const data = new FormData();
         data.set("taskId", taskId);
         data.set("dependencyId", dependency.id);
         data.set("version", String(dependency.version));
-        return removeDependencyAction(IDLE_STATE, data);
+        // Marcado antes: a página atualizada pode chegar antes da resposta.
+        onRemoving(true);
+        const result = await removeDependencyAction(IDLE_STATE, data);
+        if (result.status !== "success") onRemoving(false);
+        return result;
       }}
     />
   );
@@ -298,10 +320,12 @@ function DependencyItem({
   taskId,
   projectId,
   dependency,
+  onRemoving,
 }: {
   taskId: string;
   projectId: string;
   dependency: TaskDependencyEntry;
+  onRemoving: (removing: boolean) => void;
 }) {
   const { task, effect } = dependency;
   return (
@@ -312,13 +336,17 @@ function DependencyItem({
           className="hover:text-primary focus-visible:ring-ring/50 flex max-w-full min-w-0 items-baseline gap-2 rounded-sm underline-offset-4 outline-none hover:underline focus-visible:ring-3"
         >
           <TaskNumber number={task.number} className="shrink-0" />
+          {/* Sem texto entre os dois, o nome acessível sairia "T-12Projeto" (como no <h1>). */}{" "}
+          <span className="sr-only">·</span>{" "}
           <span className="font-medium break-words">
             {task.title}
             {task.archived ? (
-              <span className="text-muted-foreground font-normal">
+              <>
                 {" "}
-                (arquivada)
-              </span>
+                <span className="text-muted-foreground font-normal">
+                  (arquivada)
+                </span>
+              </>
             ) : null}
           </span>
         </Link>
@@ -336,7 +364,11 @@ function DependencyItem({
         </div>
       </div>
       {dependency.removable ? (
-        <RemoveDependencyButton taskId={taskId} dependency={dependency} />
+        <RemoveDependencyButton
+          taskId={taskId}
+          dependency={dependency}
+          onRemoving={onRemoving}
+        />
       ) : null}
     </li>
   );
@@ -362,17 +394,39 @@ export function DependencySection({
     items: dependencies.filter((dep) => dep.relation === group.relation),
   })).filter((group) => group.items.length > 0);
 
+  // O controle focado pode sumir com a página atualizada (item removido, botão sem opções): o foco vai
+  // para o título da seção em vez de cair no `body`.
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const removing = useRef(false);
+  const focusHeading = useCallback(() => headingRef.current?.focus(), []);
+  const setRemoving = useCallback((value: boolean) => {
+    removing.current = value;
+  }, []);
+  useEffect(() => {
+    if (!removing.current) return;
+    const active = document.activeElement;
+    if (active && active !== document.body && active.isConnected) return;
+    removing.current = false;
+    focusHeading();
+  }, [dependencies, focusHeading]);
+
   return (
     <section aria-labelledby="tarefa-dependencias" className="grid gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2
+          ref={headingRef}
           id="tarefa-dependencias"
-          className="font-display text-lg font-semibold"
+          tabIndex={-1}
+          className="font-display focus-visible:ring-ring/50 rounded-sm text-lg font-semibold outline-none focus-visible:ring-3"
         >
           Dependências
         </h2>
         {canAdd ? (
-          <AddDependencyButton taskId={taskId} options={options} />
+          <AddDependencyButton
+            taskId={taskId}
+            options={options}
+            onFocusLost={focusHeading}
+          />
         ) : null}
       </div>
       {groups.length === 0 ? (
@@ -410,6 +464,7 @@ export function DependencySection({
                       taskId={taskId}
                       projectId={projectId}
                       dependency={dep}
+                      onRemoving={setRemoving}
                     />
                   ))}
                 </ul>

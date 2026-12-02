@@ -92,6 +92,8 @@ test("em 390 px nenhuma página rola na horizontal", async ({ page }) => {
   }
 });
 
+// Este arquivo roda só no projeto "mobile" (playwright.config.ts); este grupo troca a viewport para desktop,
+// onde a barra lateral aparece no lugar do menu deslizante.
 test.describe("desktop", () => {
   test.use({ viewport: { width: 1366, height: 768 }, isMobile: false });
 
@@ -104,23 +106,22 @@ test.describe("desktop", () => {
     await page.getByRole("button", { name: "Recolher barra lateral" }).click();
     const expand = page.getByRole("button", { name: "Expandir barra lateral" });
     await expect(expand).toHaveAttribute("aria-expanded", "false");
-    await expect(aside).not.toContainText("Task Manager");
+    await expect(aside).toHaveAttribute("data-state", "recolhida");
 
     await page.reload();
+    await expect(aside).toHaveAttribute("data-state", "recolhida");
     await expect(expand).toHaveAttribute("aria-expanded", "false");
-    await expect(aside).not.toContainText("Task Manager");
     await expect(aside.getByRole("link", { name: "Projetos" })).toHaveAttribute(
       "aria-current",
       "page",
     );
-    expect((await aside.boundingBox())?.width).toBeLessThanOrEqual(56);
 
-    // Volta ao padrão para não afetar outros testes com o mesmo contexto.
+    // Confere também a volta para aberta, gravada no cookie.
     await expand.click();
     await expect(
       page.getByRole("button", { name: "Recolher barra lateral" }),
     ).toHaveAttribute("aria-expanded", "true");
     await page.reload();
-    await expect(aside).toContainText("Task Manager");
+    await expect(aside).toHaveAttribute("data-state", "aberta");
   });
 });

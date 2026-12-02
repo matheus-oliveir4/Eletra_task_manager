@@ -93,6 +93,29 @@ for (const theme of ["light", "dark"] as const) {
         });
       }
 
+      test.describe("barra lateral recolhida", () => {
+        test.beforeEach(async ({ context, baseURL }) => {
+          await context.addCookies([
+            { name: "eletra-barra", value: "recolhida", url: baseURL },
+          ]);
+        });
+
+        for (const [label, path] of [
+          ["/projetos", () => "/projetos"],
+          ["/projetos/[id]/tarefas", () => `/projetos/${projectId}/tarefas`],
+        ] as const) {
+          test(`${label} sem violações sérias`, async ({ page }) => {
+            await page.goto(path());
+            await expect(page.locator("main h1")).toBeVisible();
+            await expect(page.locator("#barra-lateral")).toHaveAttribute(
+              "data-state",
+              "recolhida",
+            );
+            expect(await seriousViolations(page, theme)).toEqual([]);
+          });
+        }
+      });
+
       // As listas dos seletores abrem num portal: o axe só as vê abertas.
       test("listas abertas de Prioridade e Responsável sem violações sérias", async ({
         page,

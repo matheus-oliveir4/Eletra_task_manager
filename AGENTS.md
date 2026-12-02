@@ -204,6 +204,7 @@ O loop de verificação deste projeto é: `npm run lint`, `npm run typecheck`, `
 
 ## Front-end e design
 
+- **Layout das telas de trabalho** (lista de tarefas, quadro, tarefa em página ou painel, listas de projetos): siga `docs/design/layout.md`. Em largura, densidade, cabeçalho, barra de ferramentas, painel lateral e quadro, ele prevalece sobre os itens abaixo; nas demais regras desta seção (tokens, acessibilidade, estados, metadados, revisão visual) valem os itens abaixo.
 - Siga o design system do projeto: use os tokens e os componentes existentes em vez de valores soltos (cores em hexadecimal, tamanhos arbitrários) ou componentes duplicados. Se faltar algo, crie no design system e reutilize.
 - Busque um visual intencional e coerente com a identidade do projeto, evitando a aparência de template genérico.
 - Projete mobile-first e confira os pontos de quebra principais (celular, tablet e desktop), sem rolagem horizontal.

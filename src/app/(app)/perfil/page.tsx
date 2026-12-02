@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { PageContainer } from "@/components/app-shell/page-container";
 import { ChangePasswordForm } from "@/components/profile/change-password-form";
 import { ProfileForm } from "@/components/profile/profile-form";
 import {
@@ -10,7 +11,6 @@ import {
 } from "@/components/ui/card";
 import { ROLE_LABELS } from "@/lib/roles";
 import { requireUser } from "@/server/auth/session";
-import { PageContainer } from "@/components/app-shell/page-container";
 
 export const metadata: Metadata = { title: "Meu perfil" };
 export const dynamic = "force-dynamic";

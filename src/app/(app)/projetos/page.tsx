@@ -1,6 +1,7 @@
 import { Plus } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { PageContainer } from "@/components/app-shell/page-container";
 import { ProjectsFilters } from "@/components/projects/projects-filters";
 import { ProjectsTable } from "@/components/projects/projects-table";
 import { Button } from "@/components/ui/button";
@@ -9,7 +10,6 @@ import { can } from "@/server/authz/policy";
 import { requireUser } from "@/server/auth/session";
 import { listProjects, PROJECT_LIST_LIMIT } from "@/server/projects/queries";
 import { listActiveSpacesWithFolders } from "@/server/spaces/queries";
-import { PageContainer } from "@/components/app-shell/page-container";
 
 export const metadata: Metadata = { title: "Projetos" };
 // O acesso é calculado a cada requisição (R4); nada desta página vai para cache.

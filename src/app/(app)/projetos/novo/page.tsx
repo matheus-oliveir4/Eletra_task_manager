@@ -1,5 +1,6 @@
 import { LayoutGrid } from "lucide-react";
 import type { Metadata } from "next";
+import { PageContainer } from "@/components/app-shell/page-container";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { NoPermission } from "@/components/feedback/no-permission";
 import { BackToProjects } from "@/components/projects/project-overview";
@@ -8,7 +9,6 @@ import { can } from "@/server/authz/policy";
 import { requireUser } from "@/server/auth/session";
 import { createProjectAction } from "@/server/projects/actions";
 import { listActiveSpacesWithFolders } from "@/server/spaces/queries";
-import { PageContainer } from "@/components/app-shell/page-container";
 
 export const metadata: Metadata = { title: "Novo projeto" };
 export const dynamic = "force-dynamic";

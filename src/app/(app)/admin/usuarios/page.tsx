@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { PageContainer } from "@/components/app-shell/page-container";
 import { NoPermission } from "@/components/feedback/no-permission";
 import { CreateUserDialog } from "@/components/users/user-form-dialog";
 import { UsersFilters } from "@/components/users/users-filters";
@@ -8,7 +9,6 @@ import { parseUserListFilters } from "@/lib/validation/user-list-filters";
 import { can, canManageRole } from "@/server/authz/policy";
 import { requireUser } from "@/server/auth/session";
 import { listUsers, USER_LIST_LIMIT } from "@/server/users/queries";
-import { PageContainer } from "@/components/app-shell/page-container";
 
 export const metadata: Metadata = { title: "Usuários" };
 export const dynamic = "force-dynamic";

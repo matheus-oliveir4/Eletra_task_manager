@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
+import { PageContainer } from "@/components/app-shell/page-container";
 import { ProjectPriorityBadge } from "@/components/projects/project-badges";
 import {
   ArchiveTaskButton,
@@ -38,7 +39,6 @@ import { updateTaskAction } from "@/server/tasks/actions";
 import { getTaskDetail } from "@/server/tasks/queries";
 import { getTaskTimeline } from "@/server/tasks/timeline";
 import { taskTitle } from "../task-title";
-import { PageContainer } from "@/components/app-shell/page-container";
 
 // D19: dinâmica, sem cache; quem recarrega vê as mudanças de outros integrantes (AC-06).
 export const dynamic = "force-dynamic";

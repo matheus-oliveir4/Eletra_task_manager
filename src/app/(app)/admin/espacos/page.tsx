@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 import { LayoutGrid } from "lucide-react";
+import { PageContainer } from "@/components/app-shell/page-container";
 import { NoPermission } from "@/components/feedback/no-permission";
 import { CreateEntityDialog } from "@/components/org/entity-dialogs";
 import { EntityTable } from "@/components/org/entity-table";
 import { can } from "@/server/authz/policy";
 import { requireUser } from "@/server/auth/session";
 import { listSpaces } from "@/server/spaces/queries";
-import { PageContainer } from "@/components/app-shell/page-container";
 
 export const metadata: Metadata = { title: "Espaços" };
 export const dynamic = "force-dynamic";

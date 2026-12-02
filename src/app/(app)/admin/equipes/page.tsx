@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 import { UsersRound } from "lucide-react";
+import { PageContainer } from "@/components/app-shell/page-container";
 import { NoPermission } from "@/components/feedback/no-permission";
 import { CreateEntityDialog } from "@/components/org/entity-dialogs";
 import { EntityTable } from "@/components/org/entity-table";
 import { can } from "@/server/authz/policy";
 import { requireUser } from "@/server/auth/session";
 import { listTeams } from "@/server/teams/queries";
-import { PageContainer } from "@/components/app-shell/page-container";
 
 export const metadata: Metadata = { title: "Equipes" };
 export const dynamic = "force-dynamic";

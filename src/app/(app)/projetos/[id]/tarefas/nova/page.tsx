@@ -1,6 +1,7 @@
 import { Layers } from "lucide-react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { PageContainer } from "@/components/app-shell/page-container";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { NoPermission } from "@/components/feedback/no-permission";
 import { BackLink } from "@/components/tasks/back-link";
@@ -12,7 +13,6 @@ import { orNotFound, routeIdOrNotFound } from "@/server/not-found";
 import { createTaskAction } from "@/server/tasks/actions";
 import { getTaskFormContext } from "@/server/tasks/queries";
 import { projectTitle } from "../../project-title";
-import { PageContainer } from "@/components/app-shell/page-container";
 
 export const dynamic = "force-dynamic";
 

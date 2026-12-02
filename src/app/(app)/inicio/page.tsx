@@ -1,6 +1,7 @@
 import { FolderKanban, UserRound, Users } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { PageContainer } from "@/components/app-shell/page-container";
 import {
   Card,
   CardDescription,
@@ -9,7 +10,6 @@ import {
 } from "@/components/ui/card";
 import { requireUser } from "@/server/auth/session";
 import { can } from "@/server/authz/policy";
-import { PageContainer } from "@/components/app-shell/page-container";
 
 export const metadata: Metadata = { title: "Início" };
 export const dynamic = "force-dynamic";

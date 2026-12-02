@@ -1,6 +1,7 @@
 import { Plus } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { PageContainer } from "@/components/app-shell/page-container";
 import { BackLink } from "@/components/tasks/back-link";
 import { BatchSelection } from "@/components/tasks/batch-selection";
 import { QuickCreate } from "@/components/tasks/quick-create";
@@ -12,7 +13,6 @@ import { requireUser } from "@/server/auth/session";
 import { orNotFound, routeIdOrNotFound } from "@/server/not-found";
 import { TASK_LIST_LIMIT, listTasks } from "@/server/tasks/queries";
 import { projectTitle } from "../project-title";
-import { PageContainer } from "@/components/app-shell/page-container";
 
 // D19: o acesso e as tarefas são lidos a cada requisição; nada desta página vai para cache.
 export const dynamic = "force-dynamic";

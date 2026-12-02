@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { PageContainer } from "@/components/app-shell/page-container";
 import { NoPermission } from "@/components/feedback/no-permission";
 import { EntityHeader } from "@/components/org/entity-header";
 import { FolderList } from "@/components/spaces/folder-list";
@@ -6,7 +7,6 @@ import { can } from "@/server/authz/policy";
 import { requireUser } from "@/server/auth/session";
 import { orNotFound, routeIdOrNotFound } from "@/server/not-found";
 import { getSpaceDetail } from "@/server/spaces/queries";
-import { PageContainer } from "@/components/app-shell/page-container";
 
 export const metadata: Metadata = { title: "Espaço" };
 export const dynamic = "force-dynamic";

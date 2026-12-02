@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { PageContainer } from "@/components/app-shell/page-container";
 import { NoPermission } from "@/components/feedback/no-permission";
 import {
   ArchivedBanner,
@@ -34,7 +35,6 @@ import { listCopyableFields, listFields } from "@/server/tasks/fields";
 import { listLabels } from "@/server/tasks/labels";
 import { listWorkflow } from "@/server/tasks/workflow";
 import { projectTitle } from "../project-title";
-import { PageContainer } from "@/components/app-shell/page-container";
 
 export const dynamic = "force-dynamic";
 

@@ -12,6 +12,7 @@ import { requireUser } from "@/server/auth/session";
 import { orNotFound, routeIdOrNotFound } from "@/server/not-found";
 import { TASK_LIST_LIMIT, listTasks } from "@/server/tasks/queries";
 import { projectTitle } from "../project-title";
+import { PageContainer } from "@/components/app-shell/page-container";
 
 // D19: o acesso e as tarefas são lidos a cada requisição; nada desta página vai para cache.
 export const dynamic = "force-dynamic";
@@ -50,7 +51,7 @@ export default async function TasksPage({ params, searchParams }: Props) {
   const canBatch = result.canBatch && !filters.archived;
 
   return (
-    <div className="grid gap-6">
+    <PageContainer variant="trabalho" className="grid gap-6">
       <header className="grid gap-3">
         <BackLink href={`/projetos/${projectId}`} label={result.project.name} />
         <div className="flex flex-wrap items-end justify-between gap-4">
@@ -113,6 +114,6 @@ export default async function TasksPage({ params, searchParams }: Props) {
           selectable={canBatch}
         />
       </BatchSelection>
-    </div>
+    </PageContainer>
   );
 }

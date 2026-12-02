@@ -6,6 +6,7 @@ import { can } from "@/server/authz/policy";
 import { requireUser } from "@/server/auth/session";
 import { orNotFound, routeIdOrNotFound } from "@/server/not-found";
 import { getTeamDetail } from "@/server/teams/queries";
+import { PageContainer } from "@/components/app-shell/page-container";
 
 export const metadata: Metadata = { title: "Equipe" };
 export const dynamic = "force-dynamic";
@@ -21,7 +22,7 @@ export default async function TeamPage({
   const team = await orNotFound(getTeamDetail(actor, teamId));
 
   return (
-    <div className="grid gap-8">
+    <PageContainer variant="leitura" className="grid gap-8">
       <EntityHeader
         kind="team"
         backLabel="Equipes"
@@ -51,6 +52,6 @@ export default async function TeamPage({
           candidates={team.candidates}
         />
       </section>
-    </div>
+    </PageContainer>
   );
 }

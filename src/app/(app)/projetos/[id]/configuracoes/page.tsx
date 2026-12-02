@@ -34,6 +34,7 @@ import { listCopyableFields, listFields } from "@/server/tasks/fields";
 import { listLabels } from "@/server/tasks/labels";
 import { listWorkflow } from "@/server/tasks/workflow";
 import { projectTitle } from "../project-title";
+import { PageContainer } from "@/components/app-shell/page-container";
 
 export const dynamic = "force-dynamic";
 
@@ -92,212 +93,223 @@ export default async function ProjectSettingsPage({ params }: Params) {
     ]);
 
   return (
-    <div className="grid max-w-3xl gap-8">
-      <header className="grid gap-3">
-        <Link
-          href={`/projetos/${project.id}`}
-          className="text-muted-foreground hover:text-foreground inline-flex w-fit items-center gap-1 text-sm underline-offset-4 hover:underline"
-        >
-          <ArrowLeft className="size-4" aria-hidden />
-          {project.name}
-        </Link>
-        <h1 className="font-display text-3xl font-semibold break-words">
-          Configurações
-        </h1>
-      </header>
-      {project.archived ? (
-        <ArchivedBanner archived={project.archived} timeZone={timeZone} />
-      ) : null}
-      {project.canUpdate ? (
-        <section aria-labelledby="config-dados" className="grid gap-4">
-          <h2 id="config-dados" className="font-display text-xl font-semibold">
-            Dados do projeto
-          </h2>
-          <ProjectForm
-            mode="edit"
-            action={updateProjectAction}
-            timeZone={timeZone}
-            spaces={spaces}
-            idPrefix="config-projeto"
-            initial={{
-              id: project.id,
-              version: project.version,
-              name: project.name,
-              description: project.description,
-              objective: project.objective,
-              scope: project.scope,
-              spaceId: project.space.id,
-              folderId: project.folder?.id ?? null,
-              plannedStart: project.plannedStart,
-              plannedEnd: project.plannedEnd,
-              priority: project.priority,
-              status: project.status,
-            }}
-          />
-        </section>
-      ) : null}
-      {workflow ? (
-        <>
-          <section aria-labelledby="config-status" className="grid gap-4">
-            <div className="grid gap-1">
-              <h2
-                id="config-status"
-                className="font-display text-xl font-semibold"
-              >
-                Status das tarefas
-              </h2>
-              <p className="text-muted-foreground text-sm">
-                Etapas por que as tarefas passam neste projeto, na ordem em que
-                aparecem.
-              </p>
-            </div>
-            <StatusSettings
-              projectId={project.id}
-              statuses={workflow.statuses}
-              timeZone={timeZone}
-              readOnly={workflowReadOnly}
-            />
-          </section>
-          <section aria-labelledby="config-listas" className="grid gap-4">
-            <div className="grid gap-1">
-              <h2
-                id="config-listas"
-                className="font-display text-xl font-semibold"
-              >
-                Listas
-              </h2>
-              <p className="text-muted-foreground text-sm">
-                Listas organizam as tarefas principais do projeto, como etapas
-                ou frentes de trabalho.
-              </p>
-            </div>
-            <ListSettings
-              projectId={project.id}
-              lists={workflow.lists}
-              timeZone={timeZone}
-              readOnly={workflowReadOnly}
-            />
-          </section>
-          {labels ? (
-            <section aria-labelledby="config-etiquetas" className="grid gap-4">
-              <div className="grid gap-1">
-                <h2
-                  id="config-etiquetas"
-                  className="font-display text-xl font-semibold"
-                >
-                  Etiquetas
-                </h2>
-                <p className="text-muted-foreground text-sm">
-                  Marcam tarefas por tema, cliente ou qualquer critério do
-                  projeto, e servem de filtro na lista.
-                </p>
-              </div>
-              <LabelSettings
-                projectId={project.id}
-                labels={labels}
-                timeZone={timeZone}
-                readOnly={workflowReadOnly}
-              />
-            </section>
-          ) : null}
-          {fields ? (
-            <section aria-labelledby="config-campos" className="grid gap-4">
-              <div className="grid gap-1">
-                <h2
-                  id="config-campos"
-                  className="font-display text-xl font-semibold"
-                >
-                  Campos personalizados
-                </h2>
-                <p className="text-muted-foreground text-sm">
-                  Informações próprias deste projeto que cada tarefa pode
-                  preencher, como fase, lote ou cliente.
-                </p>
-              </div>
-              <FieldSettings
-                projectId={project.id}
-                fields={fields}
-                copyable={copyable}
-                timeZone={timeZone}
-                readOnly={workflowReadOnly}
-              />
-            </section>
-          ) : null}
-        </>
-      ) : null}
-      {managerCandidates ? (
-        <section aria-labelledby="config-gestor-titulo" className="grid gap-4">
-          <h2
-            id="config-gestor-titulo"
-            className="font-display text-xl font-semibold"
+    <PageContainer variant="leitura">
+      <div className="grid max-w-3xl gap-8">
+        <header className="grid gap-3">
+          <Link
+            href={`/projetos/${project.id}`}
+            className="text-muted-foreground hover:text-foreground inline-flex w-fit items-center gap-1 text-sm underline-offset-4 hover:underline"
           >
-            Gestor
-          </h2>
-          <ManagerForm
-            projectId={project.id}
-            version={project.version}
-            currentManager={project.manager.name}
-            candidates={managerCandidates}
-            timeZone={timeZone}
-          />
-        </section>
-      ) : null}
-      {sharing ? (
-        <section
-          aria-labelledby="config-compartilhamento"
-          className="grid gap-4"
-        >
-          <div className="grid gap-1">
+            <ArrowLeft className="size-4" aria-hidden />
+            {project.name}
+          </Link>
+          <h1 className="font-display text-3xl font-semibold break-words">
+            Configurações
+          </h1>
+        </header>
+        {project.archived ? (
+          <ArchivedBanner archived={project.archived} timeZone={timeZone} />
+        ) : null}
+        {project.canUpdate ? (
+          <section aria-labelledby="config-dados" className="grid gap-4">
             <h2
-              id="config-compartilhamento"
+              id="config-dados"
               className="font-display text-xl font-semibold"
             >
-              Compartilhamento
+              Dados do projeto
             </h2>
-            <p className="text-muted-foreground text-sm">
-              Vale o maior nível que a pessoa recebe, direto ou por equipe. O
-              gestor e a administração têm acesso total.
-            </p>
-          </div>
-          <SharePanel
-            projectId={project.id}
-            sharing={sharing}
-            timeZone={timeZone}
-          />
-        </section>
-      ) : null}
-      {project.canArchive || project.canRestore ? (
-        <section aria-labelledby="config-arquivamento" className="grid gap-3">
-          <h2
-            id="config-arquivamento"
-            className="font-display text-xl font-semibold"
+            <ProjectForm
+              mode="edit"
+              action={updateProjectAction}
+              timeZone={timeZone}
+              spaces={spaces}
+              idPrefix="config-projeto"
+              initial={{
+                id: project.id,
+                version: project.version,
+                name: project.name,
+                description: project.description,
+                objective: project.objective,
+                scope: project.scope,
+                spaceId: project.space.id,
+                folderId: project.folder?.id ?? null,
+                plannedStart: project.plannedStart,
+                plannedEnd: project.plannedEnd,
+                priority: project.priority,
+                status: project.status,
+              }}
+            />
+          </section>
+        ) : null}
+        {workflow ? (
+          <>
+            <section aria-labelledby="config-status" className="grid gap-4">
+              <div className="grid gap-1">
+                <h2
+                  id="config-status"
+                  className="font-display text-xl font-semibold"
+                >
+                  Status das tarefas
+                </h2>
+                <p className="text-muted-foreground text-sm">
+                  Etapas por que as tarefas passam neste projeto, na ordem em
+                  que aparecem.
+                </p>
+              </div>
+              <StatusSettings
+                projectId={project.id}
+                statuses={workflow.statuses}
+                timeZone={timeZone}
+                readOnly={workflowReadOnly}
+              />
+            </section>
+            <section aria-labelledby="config-listas" className="grid gap-4">
+              <div className="grid gap-1">
+                <h2
+                  id="config-listas"
+                  className="font-display text-xl font-semibold"
+                >
+                  Listas
+                </h2>
+                <p className="text-muted-foreground text-sm">
+                  Listas organizam as tarefas principais do projeto, como etapas
+                  ou frentes de trabalho.
+                </p>
+              </div>
+              <ListSettings
+                projectId={project.id}
+                lists={workflow.lists}
+                timeZone={timeZone}
+                readOnly={workflowReadOnly}
+              />
+            </section>
+            {labels ? (
+              <section
+                aria-labelledby="config-etiquetas"
+                className="grid gap-4"
+              >
+                <div className="grid gap-1">
+                  <h2
+                    id="config-etiquetas"
+                    className="font-display text-xl font-semibold"
+                  >
+                    Etiquetas
+                  </h2>
+                  <p className="text-muted-foreground text-sm">
+                    Marcam tarefas por tema, cliente ou qualquer critério do
+                    projeto, e servem de filtro na lista.
+                  </p>
+                </div>
+                <LabelSettings
+                  projectId={project.id}
+                  labels={labels}
+                  timeZone={timeZone}
+                  readOnly={workflowReadOnly}
+                />
+              </section>
+            ) : null}
+            {fields ? (
+              <section aria-labelledby="config-campos" className="grid gap-4">
+                <div className="grid gap-1">
+                  <h2
+                    id="config-campos"
+                    className="font-display text-xl font-semibold"
+                  >
+                    Campos personalizados
+                  </h2>
+                  <p className="text-muted-foreground text-sm">
+                    Informações próprias deste projeto que cada tarefa pode
+                    preencher, como fase, lote ou cliente.
+                  </p>
+                </div>
+                <FieldSettings
+                  projectId={project.id}
+                  fields={fields}
+                  copyable={copyable}
+                  timeZone={timeZone}
+                  readOnly={workflowReadOnly}
+                />
+              </section>
+            ) : null}
+          </>
+        ) : null}
+        {managerCandidates ? (
+          <section
+            aria-labelledby="config-gestor-titulo"
+            className="grid gap-4"
           >
-            Arquivamento
-          </h2>
-          {project.archived ? (
-            <>
+            <h2
+              id="config-gestor-titulo"
+              className="font-display text-xl font-semibold"
+            >
+              Gestor
+            </h2>
+            <ManagerForm
+              projectId={project.id}
+              version={project.version}
+              currentManager={project.manager.name}
+              candidates={managerCandidates}
+              timeZone={timeZone}
+            />
+          </section>
+        ) : null}
+        {sharing ? (
+          <section
+            aria-labelledby="config-compartilhamento"
+            className="grid gap-4"
+          >
+            <div className="grid gap-1">
+              <h2
+                id="config-compartilhamento"
+                className="font-display text-xl font-semibold"
+              >
+                Compartilhamento
+              </h2>
               <p className="text-muted-foreground text-sm">
-                Restaurar devolve o projeto à lista padrão e libera a edição.
+                Vale o maior nível que a pessoa recebe, direto ou por equipe. O
+                gestor e a administração têm acesso total.
               </p>
-              <RestoreProjectButton
-                projectId={project.id}
-                version={project.version}
-              />
-            </>
-          ) : (
-            <>
-              <p className="text-muted-foreground text-sm">
-                Arquivar tira o projeto da lista padrão e o deixa somente
-                leitura. Nada é apagado, e é possível restaurar depois.
-              </p>
-              <ArchiveProjectButton
-                projectId={project.id}
-                version={project.version}
-              />
-            </>
-          )}
-        </section>
-      ) : null}
-    </div>
+            </div>
+            <SharePanel
+              projectId={project.id}
+              sharing={sharing}
+              timeZone={timeZone}
+            />
+          </section>
+        ) : null}
+        {project.canArchive || project.canRestore ? (
+          <section aria-labelledby="config-arquivamento" className="grid gap-3">
+            <h2
+              id="config-arquivamento"
+              className="font-display text-xl font-semibold"
+            >
+              Arquivamento
+            </h2>
+            {project.archived ? (
+              <>
+                <p className="text-muted-foreground text-sm">
+                  Restaurar devolve o projeto à lista padrão e libera a edição.
+                </p>
+                <RestoreProjectButton
+                  projectId={project.id}
+                  version={project.version}
+                />
+              </>
+            ) : (
+              <>
+                <p className="text-muted-foreground text-sm">
+                  Arquivar tira o projeto da lista padrão e o deixa somente
+                  leitura. Nada é apagado, e é possível restaurar depois.
+                </p>
+                <ArchiveProjectButton
+                  projectId={project.id}
+                  version={project.version}
+                />
+              </>
+            )}
+          </section>
+        ) : null}
+      </div>
+    </PageContainer>
   );
 }

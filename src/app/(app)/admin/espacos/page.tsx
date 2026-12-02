@@ -6,6 +6,7 @@ import { EntityTable } from "@/components/org/entity-table";
 import { can } from "@/server/authz/policy";
 import { requireUser } from "@/server/auth/session";
 import { listSpaces } from "@/server/spaces/queries";
+import { PageContainer } from "@/components/app-shell/page-container";
 
 export const metadata: Metadata = { title: "Espaços" };
 export const dynamic = "force-dynamic";
@@ -17,7 +18,7 @@ export default async function SpacesPage() {
   const timeZone = actor.organization.timezone;
 
   return (
-    <div className="grid gap-6">
+    <PageContainer variant="leitura" className="grid gap-6">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="grid gap-1">
           <h1 className="font-display text-3xl font-semibold">Espaços</h1>
@@ -47,6 +48,6 @@ export default async function SpacesPage() {
           description: "Crie o primeiro espaço com o botão Novo espaço.",
         }}
       />
-    </div>
+    </PageContainer>
   );
 }

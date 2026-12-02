@@ -65,21 +65,28 @@ memória).
 
 Testes primeiro:
 - `tests/unit/lib/ui-prefs.test.ts`: valores válidos, valor ausente ou inválido cai no padrão (`aberta`,
-  `confortavel`).
+  `confortavel`); cookie serializado com `path=/`, `SameSite=Lax` e `max-age` de um ano.
+- `tests/unit/server/ui-prefs.test.ts`: leitura com `next/headers` simulado.
 - `tests/unit/components/app-shell/app-shell.test.tsx`: `main` sem `max-w-6xl`; com `barra=recolhida` os itens têm
-  nome acessível e o botão "Expandir barra lateral" com `aria-pressed`.
+  nome acessível, "Task Manager" some e o botão "Expandir barra lateral" tem `aria-expanded="false"` e
+  `aria-controls` para a barra; clicar alterna o nome ("Recolher barra lateral" ↔ "Expandir barra lateral"), o
+  `aria-expanded` e grava o cookie. Botão com nome que muda não usa `aria-pressed` (padrão WAI-ARIA; a acessibilidade
+  vence o texto anterior deste plano).
 - `tests/unit/components/page-container.test.tsx`: `leitura` aplica `max-w-6xl`, `trabalho` não.
+- `tests/unit/page-width-scan.test.ts`: cada página de `(app)` usa a variante combinada.
 
-- [ ] `src/lib/ui-prefs.ts` e `src/server/ui-prefs.ts` (cookies com `path=/`, `sameSite=lax`, 1 ano; sem dado
-  pessoal).
-- [ ] `PageContainer`; aplicar `variant="leitura"` em perfil, admin, configurações do projeto, `projetos/novo`,
-  `tarefas/nova`; `variant="trabalho"` em `projetos`, `projetos/[id]`, `tarefas`, `tarefas/[numero]`, `inicio`.
-- [ ] `SidebarFrame` (cliente) com botão recolher/expandir; grava o cookie e alterna a classe; `prefers-reduced-motion`
-  sem animação de largura.
-- [ ] `SidebarNav` em modo só ícones: `Tooltip` com o nome e `aria-label` no link.
-- [ ] Verificação completa; E2E `responsive.spec.ts`: recolher, recarregar, continua recolhida; sem rolagem
+- [x] `src/lib/ui-prefs.ts` (puro) e `src/server/ui-prefs.ts` (`server-only`, `await cookies()`); escrita no
+  navegador por `document.cookie` (`path=/`, `SameSite=Lax`, 1 ano; sem dado pessoal), sem Server Action.
+- [x] `PageContainer`; `variant="leitura"` em perfil, todas as páginas de `admin/` (e os `loading.tsx` delas),
+  configurações do projeto, `projetos/novo`, `tarefas/nova`; `variant="trabalho"` em `projetos`, `projetos/[id]`,
+  `tarefas`, `tarefas/[numero]`, `inicio`. O `main` usa `px-4 md:px-6`.
+- [x] `SidebarFrame` (cliente) com botão recolher/expandir (`aria-expanded` + `aria-controls`); grava o cookie e
+  alterna a largura (`w-64` ↔ `w-14`); `motion-safe:` na transição de largura.
+- [x] `SidebarNav` com `collapsed`: só ícones, nome em `sr-only` no link e `Tooltip` à direita; `aria-current`
+  mantido.
+- [x] Verificação completa; E2E `responsive.spec.ts`: recolher, recarregar, continua recolhida; sem rolagem
   horizontal em 390 px.
-- [ ] Commit `feat: largura total nas telas de trabalho e barra lateral recolhível`.
+- [x] Commit `feat: largura total nas telas de trabalho e barra lateral recolhível`.
 
 ### Etapa 2: cabeçalho de uma linha, barra de ferramentas e chips de filtro (R2)
 

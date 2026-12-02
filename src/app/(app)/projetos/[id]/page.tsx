@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { PageContainer } from "@/components/app-shell/page-container";
 import { ProjectOverview } from "@/components/projects/project-overview";
 import { requireUser } from "@/server/auth/session";
 import { orNotFound, routeIdOrNotFound } from "@/server/not-found";
@@ -24,10 +25,12 @@ export default async function ProjectPage({ params }: Params) {
     ]),
   );
   return (
-    <ProjectOverview
-      project={project}
-      timeZone={actor.organization.timezone}
-      taskSummary={taskSummary}
-    />
+    <PageContainer variant="trabalho">
+      <ProjectOverview
+        project={project}
+        timeZone={actor.organization.timezone}
+        taskSummary={taskSummary}
+      />
+    </PageContainer>
   );
 }

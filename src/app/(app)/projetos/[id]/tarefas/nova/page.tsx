@@ -12,6 +12,7 @@ import { orNotFound, routeIdOrNotFound } from "@/server/not-found";
 import { createTaskAction } from "@/server/tasks/actions";
 import { getTaskFormContext } from "@/server/tasks/queries";
 import { projectTitle } from "../../project-title";
+import { PageContainer } from "@/components/app-shell/page-container";
 
 export const dynamic = "force-dynamic";
 
@@ -52,47 +53,49 @@ export default async function NewTaskPage({ params, searchParams }: Props) {
     : { href: `/projetos/${projectId}/tarefas`, label: "Tarefas" };
 
   return (
-    <div className="grid max-w-3xl gap-6">
-      <header className="grid gap-3">
-        <BackLink {...back} />
-        <h1 className="font-display text-3xl font-semibold">
-          {context.parent ? "Nova subtarefa" : "Nova tarefa"}
-        </h1>
-        <p className="text-muted-foreground">
-          {context.parent ? (
-            <>
-              Dentro de <TaskNumber number={context.parent.number} />{" "}
-              <span className="text-foreground">{context.parent.title}</span>,
-              no projeto {context.project.name}.
-            </>
-          ) : (
-            <>No projeto {context.project.name}.</>
-          )}
-        </p>
-      </header>
-      {context.blockedReason === "lastLevel" ? (
-        <EmptyState
-          icon={Layers}
-          title="Esta tarefa já está no último nível de subtarefas"
-          description="Crie a nova subtarefa dentro da tarefa principal acima dela."
-        />
-      ) : context.blockedReason === "archived" ? (
-        <EmptyState
-          icon={Layers}
-          title="Não é possível criar tarefas aqui"
-          description="O projeto ou a tarefa principal está arquivado. Restaure-o para criar tarefas."
-        />
-      ) : (
-        <TaskForm
-          mode="create"
-          action={createTaskAction}
-          projectId={projectId}
-          timeZone={actor.organization.timezone}
-          lists={context.lists}
-          members={context.members}
-          parentNumber={context.parent?.number}
-        />
-      )}
-    </div>
+    <PageContainer variant="leitura">
+      <div className="grid max-w-3xl gap-6">
+        <header className="grid gap-3">
+          <BackLink {...back} />
+          <h1 className="font-display text-3xl font-semibold">
+            {context.parent ? "Nova subtarefa" : "Nova tarefa"}
+          </h1>
+          <p className="text-muted-foreground">
+            {context.parent ? (
+              <>
+                Dentro de <TaskNumber number={context.parent.number} />{" "}
+                <span className="text-foreground">{context.parent.title}</span>,
+                no projeto {context.project.name}.
+              </>
+            ) : (
+              <>No projeto {context.project.name}.</>
+            )}
+          </p>
+        </header>
+        {context.blockedReason === "lastLevel" ? (
+          <EmptyState
+            icon={Layers}
+            title="Esta tarefa já está no último nível de subtarefas"
+            description="Crie a nova subtarefa dentro da tarefa principal acima dela."
+          />
+        ) : context.blockedReason === "archived" ? (
+          <EmptyState
+            icon={Layers}
+            title="Não é possível criar tarefas aqui"
+            description="O projeto ou a tarefa principal está arquivado. Restaure-o para criar tarefas."
+          />
+        ) : (
+          <TaskForm
+            mode="create"
+            action={createTaskAction}
+            projectId={projectId}
+            timeZone={actor.organization.timezone}
+            lists={context.lists}
+            members={context.members}
+            parentNumber={context.parent?.number}
+          />
+        )}
+      </div>
+    </PageContainer>
   );
 }

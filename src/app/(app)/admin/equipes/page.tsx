@@ -6,6 +6,7 @@ import { EntityTable } from "@/components/org/entity-table";
 import { can } from "@/server/authz/policy";
 import { requireUser } from "@/server/auth/session";
 import { listTeams } from "@/server/teams/queries";
+import { PageContainer } from "@/components/app-shell/page-container";
 
 export const metadata: Metadata = { title: "Equipes" };
 export const dynamic = "force-dynamic";
@@ -17,7 +18,7 @@ export default async function TeamsPage() {
   const timeZone = actor.organization.timezone;
 
   return (
-    <div className="grid gap-6">
+    <PageContainer variant="leitura" className="grid gap-6">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="grid gap-1">
           <h1 className="font-display text-3xl font-semibold">Equipes</h1>
@@ -47,6 +48,6 @@ export default async function TeamsPage() {
           description: "Crie a primeira equipe com o botão Nova equipe.",
         }}
       />
-    </div>
+    </PageContainer>
   );
 }

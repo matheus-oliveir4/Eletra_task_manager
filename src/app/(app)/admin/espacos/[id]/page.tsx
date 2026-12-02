@@ -6,6 +6,7 @@ import { can } from "@/server/authz/policy";
 import { requireUser } from "@/server/auth/session";
 import { orNotFound, routeIdOrNotFound } from "@/server/not-found";
 import { getSpaceDetail } from "@/server/spaces/queries";
+import { PageContainer } from "@/components/app-shell/page-container";
 
 export const metadata: Metadata = { title: "Espaço" };
 export const dynamic = "force-dynamic";
@@ -22,7 +23,7 @@ export default async function SpacePage({
   const timeZone = actor.organization.timezone;
 
   return (
-    <div className="grid gap-8">
+    <PageContainer variant="leitura" className="grid gap-8">
       <EntityHeader
         kind="space"
         backLabel="Espaços"
@@ -51,6 +52,6 @@ export default async function SpacePage({
           timeZone={timeZone}
         />
       </section>
-    </div>
+    </PageContainer>
   );
 }

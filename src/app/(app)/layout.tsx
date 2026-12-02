@@ -1,6 +1,7 @@
 import { AppShell } from "@/components/app-shell/app-shell";
 import { requireUser } from "@/server/auth/session";
 import { can } from "@/server/authz/policy";
+import { getUiPrefs } from "@/server/ui-prefs";
 
 export const dynamic = "force-dynamic";
 
@@ -9,12 +10,13 @@ export default async function AppLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const user = await requireUser();
+  const [user, prefs] = await Promise.all([requireUser(), getUiPrefs()]);
   return (
     <AppShell
       user={user}
       canManageUsers={can(user, "user.list")}
       canManageOrg={can(user, "team.manage")}
+      sidebar={prefs.barra}
     >
       {children}
     </AppShell>

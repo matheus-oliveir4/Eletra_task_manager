@@ -10,6 +10,7 @@ import {
 } from "@/components/ui/card";
 import { ROLE_LABELS } from "@/lib/roles";
 import { requireUser } from "@/server/auth/session";
+import { PageContainer } from "@/components/app-shell/page-container";
 
 export const metadata: Metadata = { title: "Meu perfil" };
 export const dynamic = "force-dynamic";
@@ -17,7 +18,7 @@ export const dynamic = "force-dynamic";
 export default async function ProfilePage() {
   const user = await requireUser();
   return (
-    <div className="grid gap-6">
+    <PageContainer variant="leitura" className="grid gap-6">
       <header className="grid gap-1">
         <h1 className="font-display text-3xl font-semibold">Meu perfil</h1>
         <p className="text-muted-foreground">
@@ -57,6 +58,6 @@ export default async function ProfilePage() {
           <ChangePasswordForm username={user.displayUsername} />
         </CardContent>
       </Card>
-    </div>
+    </PageContainer>
   );
 }

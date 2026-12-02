@@ -8,6 +8,7 @@ import { parseUserListFilters } from "@/lib/validation/user-list-filters";
 import { can, canManageRole } from "@/server/authz/policy";
 import { requireUser } from "@/server/auth/session";
 import { listUsers, USER_LIST_LIMIT } from "@/server/users/queries";
+import { PageContainer } from "@/components/app-shell/page-container";
 
 export const metadata: Metadata = { title: "Usuários" };
 export const dynamic = "force-dynamic";
@@ -30,7 +31,7 @@ export default async function UsersPage({
   const filtered = Boolean(filters.q || filters.role || filters.status);
 
   return (
-    <div className="grid gap-6">
+    <PageContainer variant="leitura" className="grid gap-6">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="grid gap-1">
           <h1 className="font-display text-3xl font-semibold">Usuários</h1>
@@ -56,6 +57,6 @@ export default async function UsersPage({
         timeZone={timeZone}
         filtered={filtered}
       />
-    </div>
+    </PageContainer>
   );
 }

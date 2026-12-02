@@ -425,6 +425,17 @@ exemplo, 03a: tarefas, subtarefas, checklists e status; 03b: dependências, camp
   testes, verificação completa verde. Próximo passo: revisão da Etapa 4 (servidor da 4.2 e telas da 4.3;
   perguntar à pessoa) e Etapa 5 (dependências), numa sessão nova.
 - 2026-12-01: a pessoa conferiu as telas da 4.3 publicadas ("tudo ok").
+- 2026-12-01: revisão única da Etapa 4 da 03b (um subagente, pedida pela pessoa), servidor da 4.2 e telas
+  da 4.3: servidor correto (Zod, autorização, D35, travas, AC-20, auditoria); três problemas importantes
+  corrigidos com teste antes: (1) foco perdido ao abrir a edição de campo e ao renomear opção (agora vai
+  para o controle e volta ao botão ao sair); (2) erro de grupo de caixas (copiar campos, seleção
+  múltipla) sem foco nem anúncio (`FieldsetError`) e erro da caixa de seleção sem `aria-describedby`;
+  (3) lacuna de testes de integração (matriz das 12 actions de configuração com inválida, sem permissão,
+  sem acesso e projeto arquivado; limites de opções e de cópia). Menores corrigidos: reenviar a mesma
+  seleção múltipla depois de reordenar as opções gravava mudança falsa; `IconActionForm` com
+  `aria-disabled`; `byPosition` único; avisos do `LabelPicker`. Menores 3 e 5 viraram pendências
+  (abaixo). Re-revisão aprovada. Commits `48603c9` a `HEAD`. Suíte: 1468 testes, verificação completa
+  verde. **Etapa 4 da 03b concluída.** Próximo passo: Etapa 5 (dependências), numa sessão nova.
 
 ## Lições e pendências
 
@@ -545,3 +556,15 @@ exemplo, 03a: tarefas, subtarefas, checklists e status; 03b: dependências, camp
   para um "+N" visual, use o texto com `aria-hidden` e a frase completa em `sr-only`.
 - Lição: as capturas do Playwright põem `caret-color: transparent` nos campos, e o Next acusa erro de
   hidratação no `next dev` ("1 Issue" no canto); não é defeito da aplicação.
+- Lição (revisão da Etapa 4 da 03b): controle que troca de modo (Editar → formulário) foca o primeiro
+  campo ao abrir e devolve o foco ao botão ao sair, como a checklist. Erro de um grupo de caixas de
+  seleção não tem campo com `aria-invalid` para receber o foco; use `FieldsetError` (anunciado e focado
+  por `useFocusFirstError`) e ligue-o ao `fieldset` por `aria-describedby`. Comparação "sem mudança não
+  grava" normaliza os dois lados (o gravado também), senão uma reordenação posterior vira mudança falsa.
+  Teste de integração de action cobre válida, inválida, sem permissão e projeto arquivado para **cada**
+  action, não só a primeira de cada grupo (matriz com snapshot provando que nada foi gravado).
+- Pendências da revisão da Etapa 4 da 03b (menores, aceitas): (1) a cópia de campos confere Administrar
+  na origem pelo nível direto (`fields.ts`, `adminProjectsOf` em `project-access.ts`), fora da política
+  central, para permitir copiar de projeto arquivado; o `archived` devolvido por `adminProjectsOf` não é
+  usado; (2) os filtros aceitam até 30 etiquetas e 10 campos e ignoram o resto sem aviso (a tela oferece
+  até 100 e 50), e uma etiqueta arquivada na URL conta como "filtrado" no estado vazio.

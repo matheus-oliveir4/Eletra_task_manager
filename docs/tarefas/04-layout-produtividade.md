@@ -1,0 +1,49 @@
+# Tarefa 04 — Layout de produtividade (lista, quadro, tarefa em painel e Ctrl+K)
+
+Documento de estado. Contrato: `docs/superpowers/specs/2026-12-01-layout-produtividade-design.md`. Plano:
+`docs/superpowers/plans/2026-12-01-layout-produtividade.md` (leia só o cabeçalho, o mapa de arquivos e a seção
+da etapa atual). Regras L1 a L9 no `AGENTS.md` ("Front-end e design" → "Layout das telas de trabalho"); checklist
+visual em `docs/design/layout.md`; referência visual em `docs/design/prototipos/` (leia o README, com as
+diferenças intencionais).
+
+## Objetivo
+
+Deixar as tarefas no primeiro quadro da tela, abrir a tarefa num painel lateral com abas, adicionar o quadro
+(Kanban) e a paleta Ctrl+K, sem mudar o schema do banco.
+
+## Como executar (pedido da pessoa em 2026-12-01)
+
+- Fluxo completo do `AGENTS.md` ("Execução com agentes"): a sessão principal orquestra; para cada etapa, um
+  implementador novo (`docs/agentes/implementador.md`), depois o revisor de conformidade e, com ela aprovada, o
+  revisor de qualidade. Toda etapa mexe em interface, então tem as duas revisões, com o modelo mais capaz.
+- Uma etapa por sessão. TDD e `frontend-design`. Sem migration, sem schema, sem action nova de escrita (toda
+  escrita com `version`); a única rota nova de servidor é `GET /api/busca` (Etapa 7).
+- Consultar a documentação do Next.js 16 (em `node_modules/next/dist/docs/`) sobre parallel e intercepting
+  routes antes da Etapa 5, e a do shadcn Tabs antes da Etapa 4.
+- Fechamento de cada etapa pelo orquestrador: verificação completa (e `test:e2e` quando muda fluxo de tela),
+  checklist de `docs/design/layout.md` com capturas comparadas ao protótipo (desktop e celular, claro e
+  escuro), push em `homologacao`, Preview `Ready`, validação na URL da branch, este arquivo atualizado. Depois
+  parar e perguntar se segue.
+- Parar e perguntar se algo exigir mudar schema, autenticação, autorização ou uma regra L1 a L9; se o plano
+  divergir do código; se o mesmo erro persistir após 3 tentativas; se `/tarefas/nova` for interceptada pelo
+  painel na Etapa 5.
+
+## Decisões
+
+- 2026-12-02 (pessoa): **D-L1** fechar a 03b antes de começar esta tarefa (a pessoa trabalha em duas máquinas e
+  as duas frentes mexem nos mesmos arquivos). **D-L2** busca do Ctrl+K por Route Handler `GET /api/busca`.
+  **D-L3** arrastar e "Mover para…" só entre colunas de status; `moveTaskToListAction` fica para a Fase 2.
+- 2026-12-03 (pessoa): exceção à D-L1. A Etapa 1, feita numa máquina que ainda não tinha a resposta de 2026-12-02,
+  foi rebaseada sobre a 03b (Etapas 5 e 6) e fica na `homologacao`. As Etapas 2 em diante seguem a D-L1: esperam
+  fechar a 03b, salvo nova decisão.
+
+## Estado
+
+- 2026-12-01: especificação aprovada pela pessoa com D-L1 a D-L3. D-L1 conferida: nenhuma etapa da 03b em
+  andamento. Próximo passo: Etapa 1 (largura, `PageContainer` e barra recolhível).
+
+## Lições e pendências
+
+(as lições de `docs/tarefas/03-tarefas.md` continuam valendo: foco ao trocar de modo, `useFormReset` nos campos
+com action, ids estáveis e pessoa pela matrícula nos E2E, `aria-label` só em elementos com papel, nome acessível
+com separador em `sr-only`)

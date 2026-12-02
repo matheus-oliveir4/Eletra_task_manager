@@ -1,7 +1,9 @@
 # Tarefa: layout de produtividade (lista, quadro e tarefa em painel)
 
 Pedido pela pessoa em 2026-12-01: trazer a praticidade do ClickUp para o Eletra e reduzir a rolagem nas telas de
-trabalho. **Decisões D-L1 a D-L3 tomadas pela pessoa em 2026-12-02 (ver abaixo); começa depois de fechar a 03b.** As regras de layout (L1 a L9) estão no `AGENTS.md`, seção "Front-end e
+trabalho. **Decisões D-L1 a D-L3 tomadas pela pessoa em 2026-12-02 (ver abaixo).** A Etapa 1 foi adiantada antes de
+fechar a 03b, com exceção à D-L1 aprovada pela pessoa em 2026-12-03; estado em `docs/tarefas/04-layout-produtividade.md`.
+As regras de layout (L1 a L9) estão no `AGENTS.md`, seção "Front-end e
 design" → "Layout das telas de trabalho"; checklist visual em `docs/design/layout.md`. Plano em `docs/superpowers/plans/2026-12-01-layout-produtividade.md`.
 Referência visual em `docs/design/prototipos/`.
 

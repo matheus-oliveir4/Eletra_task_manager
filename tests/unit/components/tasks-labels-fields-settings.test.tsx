@@ -650,3 +650,78 @@ describe("FieldSettings", () => {
     expect(boxes[0]).not.toBeChecked();
   });
 });
+
+describe("revisão da Etapa 4: foco, erros de grupo e envio em andamento", () => {
+  it("renomear opção foca o rótulo ao abrir e devolve o foco ao Renomear ao cancelar", async () => {
+    render(
+      <FieldSettings
+        projectId="p1"
+        fields={fields}
+        copyable={[]}
+        timeZone={timeZone}
+      />,
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: "Opções de Fase" }),
+    );
+    const dialog = await screen.findByRole("dialog");
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Renomear Piloto" }),
+    );
+    expect(within(dialog).getByLabelText("Rótulo de Piloto")).toHaveFocus();
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Cancelar" }),
+    );
+    await vi.waitFor(() =>
+      expect(
+        within(dialog).getByRole("button", { name: "Renomear Piloto" }),
+      ).toHaveFocus(),
+    );
+  });
+
+  it("copiar sem campo marcado: o erro do grupo é anunciado e recebe o foco", async () => {
+    actions.copyFieldsAction.mockResolvedValue({
+      status: "error",
+      message: "Revise os campos destacados.",
+      fieldErrors: { fieldIds: ["Escolha ao menos um campo."] },
+      values: { projectId: "p1", sourceProjectId: "p2", fieldIds: "" },
+    });
+    render(
+      <FieldSettings
+        projectId="p1"
+        fields={fields}
+        copyable={copyable}
+        timeZone={timeZone}
+      />,
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: "Copiar de outro projeto" }),
+    );
+    const dialog = await screen.findByRole("dialog");
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Copiar campos" }),
+    );
+    const error = await within(dialog).findByRole("alert");
+    expect(error).toHaveTextContent("Escolha ao menos um campo.");
+    await vi.waitFor(() => expect(error).toHaveFocus());
+    expect(
+      within(dialog).getByRole("group", { name: "Campos" }),
+    ).toHaveAccessibleDescription("Escolha ao menos um campo.");
+  });
+
+  it("arquivar em andamento usa aria-disabled e mantém o foco no botão", async () => {
+    actions.archiveLabelAction.mockReturnValue(new Promise(() => {}));
+    render(
+      <LabelSettings projectId="p1" labels={labels} timeZone={timeZone} />,
+    );
+    const button = screen.getByRole("button", { name: "Arquivar Cliente" });
+    await userEvent.click(button);
+    await vi.waitFor(() =>
+      expect(button).toHaveAttribute("aria-disabled", "true"),
+    );
+    expect(button).not.toBeDisabled();
+    expect(button).toHaveFocus();
+    await userEvent.click(button);
+    expect(actions.archiveLabelAction).toHaveBeenCalledTimes(1);
+  });
+});

@@ -427,3 +427,102 @@ describe("FieldValues", () => {
     ).toBeInTheDocument();
   });
 });
+
+describe("revisão da Etapa 4: foco e erros no detalhe", () => {
+  it("Editar foca o controle do campo; Cancelar devolve o foco ao Editar", async () => {
+    renderFields();
+    await userEvent.click(screen.getByRole("button", { name: "Editar Custo" }));
+    expect(screen.getByLabelText("Custo")).toHaveFocus();
+    await userEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+    await vi.waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: "Editar Custo" }),
+      ).toHaveFocus(),
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: "Editar Regiões" }),
+    );
+    expect(screen.getByRole("checkbox", { name: "Norte" })).toHaveFocus();
+  });
+
+  it("seleção múltipla: o erro do grupo é anunciado e recebe o foco", async () => {
+    actions.setTaskFieldValueAction.mockResolvedValue({
+      status: "error",
+      message: "Revise os campos destacados.",
+      fieldErrors: { value: ["Escolha uma opção da lista."] },
+      values: { value: "r1" },
+    });
+    renderFields();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Editar Regiões" }),
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: "Salvar Regiões" }),
+    );
+    const error = await screen.findByRole("alert");
+    expect(error).toHaveTextContent("Escolha uma opção da lista.");
+    await vi.waitFor(() => expect(error).toHaveFocus());
+    expect(
+      screen.getByRole("group", { name: "Regiões" }),
+    ).toHaveAccessibleDescription("Escolha uma opção da lista.");
+  });
+
+  it("caixa de seleção: o erro fica ligado à caixa", async () => {
+    actions.setTaskFieldValueAction.mockResolvedValue({
+      status: "error",
+      message: "Revise os campos destacados.",
+      fieldErrors: { value: ["Este campo foi desativado."] },
+      values: { value: "false" },
+    });
+    renderFields();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Editar Homologado" }),
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: "Salvar Homologado" }),
+    );
+    const box = await screen.findByRole("checkbox", { name: "Homologado" });
+    await vi.waitFor(() =>
+      expect(box).toHaveAccessibleDescription("Este campo foi desativado."),
+    );
+    expect(box).toHaveFocus();
+  });
+});
+
+describe("revisão da Etapa 4: avisos do LabelPicker", () => {
+  it("projeto sem etiquetas: quem aplica vê onde criá-las", () => {
+    render(
+      <LabelPicker
+        taskId="t1"
+        version={4}
+        labels={[]}
+        options={[]}
+        canEdit
+        timeZone={timeZone}
+      />,
+    );
+    expect(
+      screen.getByText(
+        "O projeto ainda não tem etiquetas. Quem administra cria nas configurações.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("o aviso de etiqueta arquivada só aparece quando há uma arquivada na escolha", async () => {
+    render(
+      <LabelPicker
+        taskId="t1"
+        version={4}
+        labels={[]}
+        options={options.filter((option) => !option.archived)}
+        canEdit
+        timeZone={timeZone}
+      />,
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: "Editar etiquetas" }),
+    );
+    await screen.findByRole("group", { name: "Etiquetas do projeto" });
+    expect(screen.queryByText(/Etiqueta arquivada pode ser tirada/)).toBeNull();
+  });
+});

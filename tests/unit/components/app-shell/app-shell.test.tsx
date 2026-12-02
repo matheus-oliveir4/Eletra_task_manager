@@ -1,5 +1,6 @@
 import { render, screen, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { AppShell } from "@/components/app-shell/app-shell";
 import type { CurrentUser } from "@/server/auth/session";
 
@@ -23,6 +24,10 @@ const user: CurrentUser = {
   version: 1,
   organization: { name: "Eletra", timezone: "America/Sao_Paulo" },
 };
+
+afterEach(() => {
+  document.cookie = "eletra-barra=; path=/; max-age=0";
+});
 
 describe("AppShell", () => {
   it("tem um único main#conteudo, navegação rotulada e o menu do usuário", () => {
@@ -77,5 +82,83 @@ describe("AppShell", () => {
       </AppShell>,
     );
     expect(screen.queryByRole("link", { name: "Usuários" })).toBeNull();
+  });
+
+  it("o main não limita a largura (cada página escolhe pelo PageContainer)", () => {
+    render(
+      <AppShell user={user} canManageUsers>
+        <p>x</p>
+      </AppShell>,
+    );
+    const main = screen.getByRole("main");
+    expect(main.className).not.toMatch(/max-w-/);
+    expect(main).toHaveClass("px-4", "md:px-6");
+  });
+
+  it("por padrão a barra está aberta, com o nome e o botão Recolher", () => {
+    render(
+      <AppShell user={user} canManageUsers>
+        <p>x</p>
+      </AppShell>,
+    );
+    const aside = screen.getByRole("complementary");
+    expect(aside).toHaveTextContent("Task Manager");
+    const toggle = within(aside).getByRole("button", {
+      name: "Recolher barra lateral",
+    });
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(toggle).toHaveAttribute("aria-controls", aside.id);
+    expect(aside.id).not.toBe("");
+  });
+
+  it("com barra=recolhida mostra só ícones, com nome acessível em cada item", () => {
+    render(
+      <AppShell user={user} canManageUsers canManageOrg sidebar="recolhida">
+        <p>x</p>
+      </AppShell>,
+    );
+    const aside = screen.getByRole("complementary");
+    expect(aside).not.toHaveTextContent("Task Manager");
+    expect(
+      within(aside).getByRole("img", { name: "Eletra" }),
+    ).toBeInTheDocument();
+    const nav = within(aside).getByRole("navigation", { name: "Principal" });
+    for (const name of ["Início", "Projetos", "Usuários", "Equipes", "Espaços"])
+      expect(within(nav).getByRole("link", { name })).toBeInTheDocument();
+    expect(within(nav).getByRole("link", { name: "Início" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    const toggle = within(aside).getByRole("button", {
+      name: "Expandir barra lateral",
+    });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(toggle).not.toHaveAttribute("aria-pressed");
+  });
+
+  it("clicar no botão alterna nome, aria-expanded e grava o cookie", async () => {
+    render(
+      <AppShell user={user} canManageUsers>
+        <p>x</p>
+      </AppShell>,
+    );
+    const aside = screen.getByRole("complementary");
+    await userEvent.click(
+      within(aside).getByRole("button", { name: "Recolher barra lateral" }),
+    );
+    const expand = within(aside).getByRole("button", {
+      name: "Expandir barra lateral",
+    });
+    expect(expand).toHaveAttribute("aria-expanded", "false");
+    expect(expand).toHaveFocus();
+    expect(aside).not.toHaveTextContent("Task Manager");
+    expect(document.cookie).toContain("eletra-barra=recolhida");
+
+    await userEvent.click(expand);
+    expect(
+      within(aside).getByRole("button", { name: "Recolher barra lateral" }),
+    ).toHaveAttribute("aria-expanded", "true");
+    expect(aside).toHaveTextContent("Task Manager");
+    expect(document.cookie).toContain("eletra-barra=aberta");
   });
 });

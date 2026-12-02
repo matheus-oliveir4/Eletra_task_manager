@@ -79,3 +79,48 @@ test("detalhe da tarefa no celular mostra status e pessoas antes do conteúdo", 
     .boundingBox();
   expect(status?.y).toBeLessThan(data?.y ?? 0);
 });
+
+test("em 390 px nenhuma página rola na horizontal", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const [, path] of PATHS) {
+    await page.goto(path());
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - window.innerWidth,
+    );
+    expect(overflow, path()).toBeLessThanOrEqual(0);
+  }
+});
+
+test.describe("desktop", () => {
+  test.use({ viewport: { width: 1366, height: 768 }, isMobile: false });
+
+  test("barra lateral recolhida continua recolhida depois de recarregar", async ({
+    page,
+  }) => {
+    await page.goto(`/projetos/${projectId}/tarefas`);
+    const aside = page.locator("#barra-lateral");
+    await expect(aside).toBeVisible();
+    await page.getByRole("button", { name: "Recolher barra lateral" }).click();
+    const expand = page.getByRole("button", { name: "Expandir barra lateral" });
+    await expect(expand).toHaveAttribute("aria-expanded", "false");
+    await expect(aside).not.toContainText("Task Manager");
+
+    await page.reload();
+    await expect(expand).toHaveAttribute("aria-expanded", "false");
+    await expect(aside).not.toContainText("Task Manager");
+    await expect(aside.getByRole("link", { name: "Projetos" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    expect((await aside.boundingBox())?.width).toBeLessThanOrEqual(56);
+
+    // Volta ao padrão para não afetar outros testes com o mesmo contexto.
+    await expand.click();
+    await expect(
+      page.getByRole("button", { name: "Recolher barra lateral" }),
+    ).toHaveAttribute("aria-expanded", "true");
+    await page.reload();
+    await expect(aside).toContainText("Task Manager");
+  });
+});

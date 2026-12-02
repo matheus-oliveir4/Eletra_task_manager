@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MobileNav } from "@/components/app-shell/mobile-nav";
 import { navItemsFor } from "@/components/app-shell/nav-items";
 import { SidebarNav } from "@/components/app-shell/sidebar-nav";
+import { TooltipProvider } from "@/components/ui/tooltip";
 
 // next/image exige StaticImageData que o Vitest não gera para PNGs (mesmo contorno de logo.test.tsx).
 vi.mock("next/image", () => ({
@@ -115,6 +116,36 @@ describe("SidebarNav", () => {
     render(<SidebarNav canManageUsers onNavigate={onNavigate} />);
     await userEvent.click(screen.getByRole("link", { name: "Usuários" }));
     expect(onNavigate).toHaveBeenCalled();
+  });
+});
+
+describe("SidebarNav recolhida (só ícones)", () => {
+  it("cada link tem nome acessível, ícone decorativo e aria-current", () => {
+    pathname = "/projetos/p1";
+    render(
+      <TooltipProvider>
+        <SidebarNav canManageUsers collapsed />
+      </TooltipProvider>,
+    );
+    const link = screen.getByRole("link", { name: "Projetos" });
+    expect(link).toHaveAttribute("aria-current", "page");
+    expect(link.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
+    expect(screen.getByRole("link", { name: "Início" })).not.toHaveAttribute(
+      "aria-current",
+    );
+  });
+
+  it("mostra o nome num tooltip ao receber foco", async () => {
+    render(
+      <TooltipProvider>
+        <SidebarNav canManageUsers collapsed />
+      </TooltipProvider>,
+    );
+    await userEvent.tab();
+    expect(screen.getByRole("link", { name: "Início" })).toHaveFocus();
+    expect(
+      await screen.findByRole("tooltip", { name: "Início" }),
+    ).toBeInTheDocument();
   });
 });
 

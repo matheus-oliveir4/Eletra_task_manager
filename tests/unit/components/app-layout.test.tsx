@@ -6,19 +6,24 @@ const requireUser = vi.fn();
 vi.mock("@/server/auth/session", () => ({
   requireUser: () => requireUser(),
 }));
+const getUiPrefs = vi.fn();
+vi.mock("@/server/ui-prefs", () => ({ getUiPrefs: () => getUiPrefs() }));
 vi.mock("@/components/app-shell/app-shell", () => ({
   AppShell: ({
     canManageUsers,
     canManageOrg,
+    sidebar,
     children,
   }: {
     canManageUsers: boolean;
     canManageOrg: boolean;
+    sidebar?: string;
     children: React.ReactNode;
   }) => (
     <div
       data-can-manage={String(canManageUsers)}
       data-can-manage-org={String(canManageOrg)}
+      data-sidebar={String(sidebar)}
     >
       {children}
     </div>
@@ -35,6 +40,8 @@ const user = (role: string) => ({
 
 beforeEach(() => {
   requireUser.mockReset();
+  getUiPrefs.mockReset();
+  getUiPrefs.mockResolvedValue({ barra: "aberta", densidade: "confortavel" });
 });
 
 describe("(app)/layout", () => {
@@ -67,4 +74,19 @@ describe("(app)/layout", () => {
       expected,
     );
   });
+
+  it.each(["aberta", "recolhida"])(
+    "passa ao AppShell o estado da barra lido do cookie (%s)",
+    async (barra) => {
+      requireUser.mockResolvedValue(user("MEMBER"));
+      getUiPrefs.mockResolvedValue({ barra, densidade: "confortavel" });
+      const { container } = render(
+        await AppLayout({ children: <p>conteúdo</p> }),
+      );
+      expect(container.firstElementChild).toHaveAttribute(
+        "data-sidebar",
+        barra,
+      );
+    },
+  );
 });

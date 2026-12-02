@@ -402,6 +402,28 @@ exemplo, 03a: tarefas, subtarefas, checklists e status; 03b: dependências, camp
   preservados. Túnel fechado (o `ssh` sobrou na porta 16544 e foi encerrado). Verificação completa verde
   (1416 testes, build, format). Push liberado. A Etapa 8 da 03b não precisa mais aplicar migration, só
   conferir o Preview e validar com a pessoa. Próximo passo: telas da 4.3, numa sessão nova.
+- 2026-12-01 (03b, Etapa 4 concluída: telas da 4.3, com a skill `frontend-design`): configurações com as
+  seções Etiquetas (`LabelSettings`: criar, editar nome e cor, reordenar, arquivar e restaurar) e Campos
+  personalizados (`FieldSettings`: criar com opções uma por linha só nos tipos de seleção, renomear,
+  diálogo de opções com adicionar, renomear, arquivar, restaurar e reordenar, desativar e reativar, e
+  "Copiar de outro projeto" com origem e caixas de seleção; `listCopyableFields` só para quem configura);
+  detalhe com `LabelPicker` no painel lateral e a seção Campos (`FieldValues`: valor formatado por tipo,
+  edição de um campo por vez, inativo só leitura); lista com até três etiquetas por linha e "+N" (tabela e
+  cartões), filtros de etiqueta (qualquer das marcadas) e de campo (seleção e caixa de seleção), e filtro
+  por etiqueta ou campo contando como "filtrado". Peças novas: `LabelChip`/`LabelChips`, `IconActionForm`
+  (também usado em `ListSettings`), `FIELD_TYPE_ICONS`, `ReorderButtons` com `extra` (o `fieldId` das
+  opções), `formatFieldNumber` e `fieldNumberInput`. Desvios do plano: (1) o `LabelPicker` usa busca e
+  caixas de seleção reais dentro do Popover, não itens do `Command` (o cmdk marca `aria-selected` no item
+  em destaque, o que o leitor de tela leria como escolhido); (2) seleção múltipla do valor do campo
+  inline, com caixas de seleção, sem Popover. Achados da conferência visual corrigidos: a linha do tempo
+  mostrava o número sem separador de milhar ("1250,75"; agora "1.250,75", com teste) e, no celular, o
+  botão Editar de cada campo ficava numa linha própria (sem teste: só CSS). Conferência visual com uma spec
+  Playwright temporária (não versionada): configurações, detalhe (com a escolha de etiquetas aberta e a
+  edição de campo) e lista, desktop e celular, nos dois temas, com axe sem violação séria e sem rolagem
+  horizontal no celular. O erro de hidratação que apareceu ali (`caret-color: transparent` nos campos)
+  vem do Playwright ao tirar a captura, não da aplicação. Commits `c115a9d` a `6211822`. Suíte: 1453
+  testes, verificação completa verde. Próximo passo: revisão da Etapa 4 (servidor da 4.2 e telas da 4.3;
+  perguntar à pessoa) e Etapa 5 (dependências), numa sessão nova.
 
 ## Lições e pendências
 
@@ -516,3 +538,9 @@ exemplo, 03a: tarefas, subtarefas, checklists e status; 03b: dependências, camp
   `required` dos seletores não tem a checagem do navegador (o servidor valida); a checagem do axe com a
   lista do Select aberta desliga só `aria-hidden-focus` (o Radix deixa o resto da página com `aria-hidden` e
   prende o foco na lista).
+- Lição (telas da 4.3): numa página com rótulos repetidos (o "Cor" de status e de etiqueta nas
+  configurações), o E2E escolhe o campo pelo id (`#etiqueta-nova-cor`), não por `getByLabel(...).first()`,
+  que pega o primeiro da página. `aria-label` em `span` sem papel é proibido no ARIA 1.2 (o axe acusa);
+  para um "+N" visual, use o texto com `aria-hidden` e a frase completa em `sr-only`.
+- Lição: as capturas do Playwright põem `caret-color: transparent` nos campos, e o Next acusa erro de
+  hidratação no `next dev` ("1 Issue" no canto); não é defeito da aplicação.

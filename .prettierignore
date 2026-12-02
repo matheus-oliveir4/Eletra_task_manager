@@ -6,4 +6,5 @@ playwright-report/
 test-results/
 package-lock.json
 **/*.md
-docs/design/prototipos/*.html
+# Protótipo de referência (HTML à mão; não reformatar)
+docs/design/prototipos/

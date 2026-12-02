@@ -14,6 +14,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { ConflictAlert } from "@/components/forms/conflict-alert";
 import { Field } from "@/components/forms/field";
+import { FieldsetError } from "@/components/forms/fieldset-error";
 import { FormMessage } from "@/components/forms/form-message";
 import { SelectField } from "@/components/forms/select-field";
 import { SubmitButton } from "@/components/forms/submit-button";
@@ -265,6 +266,12 @@ function RenameOptionForm({
   const formRef = useRef<HTMLFormElement>(null);
   const failure = state.status === "error" ? state : null;
   useFocusFirstError(formRef, failure);
+  // O botão Renomear sai do DOM ao abrir: o foco vai para o rótulo.
+  useEffect(() => {
+    formRef.current
+      ?.querySelector<HTMLInputElement>('input[name="label"]')
+      ?.focus();
+  }, []);
   useEffect(() => {
     if (state.status === "success") {
       toast.success(state.message);
@@ -325,8 +332,21 @@ function OptionManager({
   field: ProjectField;
   timeZone: string;
 }) {
-  const [renamingId, setRenaming] = useState<string | null>(null);
-  const stopRenaming = useCallback(() => setRenaming(null), []);
+  const [renamingId, setRenamingId] = useState<string | null>(null);
+  const renaming = useRef<string | null>(null);
+  const renameTriggers = useRef(new Map<string, HTMLButtonElement>());
+  const startRenaming = (id: string) => {
+    renaming.current = id;
+    setRenamingId(id);
+  };
+  // Ao sair, o foco volta ao Renomear da opção (o mesmo padrão da checklist).
+  const stopRenaming = useCallback(() => {
+    const id = renaming.current;
+    renaming.current = null;
+    setRenamingId(null);
+    if (id)
+      requestAnimationFrame(() => renameTriggers.current.get(id)?.focus());
+  }, []);
   const ids = field.options.map((option) => option.id);
   return (
     <div className="grid gap-4">
@@ -370,10 +390,15 @@ function OptionManager({
                       name={option.label}
                     />
                     <Button
+                      ref={(element) => {
+                        if (element)
+                          renameTriggers.current.set(option.id, element);
+                        else renameTriggers.current.delete(option.id);
+                      }}
                       variant="ghost"
                       size="icon"
                       aria-label={`Renomear ${option.label}`}
-                      onClick={() => setRenaming(option.id)}
+                      onClick={() => startRenaming(option.id)}
                     >
                       <Pencil className="size-4" aria-hidden />
                     </Button>
@@ -499,9 +524,7 @@ function CopyFieldsForm({
           })}
         </ul>
         {errors?.fieldIds ? (
-          <p id="copiar-campos-erro" className="text-destructive text-sm">
-            {errors.fieldIds[0]}
-          </p>
+          <FieldsetError id="copiar-campos-erro" message={errors.fieldIds[0]} />
         ) : null}
       </fieldset>
       <SubmitButton className="justify-self-start" pendingLabel="Copiando…">

@@ -131,9 +131,11 @@ function LabelForm({
           </ul>
         )}
       </fieldset>
-      <p className="text-muted-foreground text-xs">
-        Etiqueta arquivada pode ser tirada, mas não volta depois.
-      </p>
+      {options.some((option) => option.archived) ? (
+        <p className="text-muted-foreground text-xs">
+          Etiqueta arquivada pode ser tirada, mas não volta depois.
+        </p>
+      ) : null}
       <span className="flex flex-wrap gap-2">
         <SubmitButton size="sm" pendingLabel="Aplicando…">
           Aplicar etiquetas
@@ -204,6 +206,12 @@ export function LabelPicker({
             />
           </PopoverContent>
         </Popover>
+      ) : null}
+      {canEdit && options.length === 0 ? (
+        <p className="text-muted-foreground text-xs">
+          O projeto ainda não tem etiquetas. Quem administra cria nas
+          configurações.
+        </p>
       ) : null}
     </div>
   );

@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { ConflictAlert } from "@/components/forms/conflict-alert";
 import { Field } from "@/components/forms/field";
+import { FieldsetError } from "@/components/forms/fieldset-error";
 import { FormMessage } from "@/components/forms/form-message";
 import { SelectField } from "@/components/forms/select-field";
 import { SubmitButton } from "@/components/forms/submit-button";
@@ -201,9 +202,7 @@ function ValueControl({
             })}
           </ul>
           {errors?.length ? (
-            <p id={`${id}-erro`} className="text-destructive text-sm">
-              {errors[0]}
-            </p>
+            <FieldsetError id={`${id}-erro`} message={errors[0]} />
           ) : null}
         </fieldset>
       );
@@ -221,11 +220,14 @@ function ValueControl({
               checked={checked}
               onCheckedChange={(next) => setChecked(next === true)}
               aria-invalid={errors?.length ? true : undefined}
+              aria-describedby={errors?.length ? `${id}-erro` : undefined}
             />
             {field.name}
           </label>
           {errors?.length ? (
-            <p className="text-destructive text-sm">{errors[0]}</p>
+            <p id={`${id}-erro`} className="text-destructive text-sm">
+              {errors[0]}
+            </p>
           ) : null}
         </div>
       );
@@ -249,6 +251,14 @@ function FieldEditor({
   const formRef = useRef<HTMLFormElement>(null);
   const failure = state.status === "error" ? state : null;
   useFocusFirstError(formRef, failure);
+  // O botão Editar sai do DOM ao abrir: o foco vai para o controle do campo.
+  useEffect(() => {
+    formRef.current
+      ?.querySelector<HTMLElement>(
+        'textarea, input:not([type="hidden"]), [role="combobox"], [role="checkbox"]',
+      )
+      ?.focus();
+  }, []);
   useEffect(() => {
     if (state.status === "success") {
       toast.success(state.message);

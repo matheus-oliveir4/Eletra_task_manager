@@ -24,6 +24,7 @@ import {
 import { getTaskAccess, visibleTasksWhere } from "@/server/authz/task-access";
 import { db } from "@/server/db";
 import { storedFieldValue } from "@/server/tasks/fields";
+import { byPosition } from "@/server/tasks/workflow";
 
 export const TASK_LIST_LIMIT = 200;
 
@@ -39,8 +40,6 @@ export type FilterField = {
   type: CustomFieldType;
   options: Array<{ id: string; label: string }>;
 };
-
-const byPosition = [{ position: "asc" as const }, { id: "asc" as const }];
 
 const FILTERABLE_TYPES: CustomFieldType[] = [
   "SINGLE_SELECT",

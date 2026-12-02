@@ -43,7 +43,12 @@ export function IconActionForm({
         type="submit"
         variant="ghost"
         size="icon"
-        disabled={pending}
+        // `disabled` tiraria o foco do botão durante o envio; o clique repetido é ignorado.
+        className="aria-disabled:opacity-50"
+        aria-disabled={pending || undefined}
+        onClick={(event) => {
+          if (pending) event.preventDefault();
+        }}
         aria-label={label}
         title={label}
       >

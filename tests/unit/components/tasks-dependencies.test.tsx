@@ -149,8 +149,13 @@ describe("DependencySection (D23)", () => {
     const items = within(waits).getAllByRole("listitem");
     expect(items).toHaveLength(2);
     expect(
-      within(items[0]).getByRole("link", { name: /Projeto elétrico/ }),
+      within(items[0]).getByRole("link", { name: "T-12 · Projeto elétrico" }),
     ).toHaveAttribute("href", "/projetos/p1/tarefas/12");
+    expect(
+      within(items[1]).getByRole("link", {
+        name: "T-13 · Compra de cabos (arquivada)",
+      }),
+    ).toBeInTheDocument();
     expect(items[0]).toHaveTextContent("T-12");
     expect(items[0]).toHaveTextContent("Em andamento");
     expect(items[0]).toHaveTextContent("Impede iniciar");
@@ -297,6 +302,12 @@ describe("DependencySection (D23)", () => {
     expect(
       screen.queryByRole("button", { name: "Adicionar dependência" }),
     ).toBeNull();
+    // O botão sumiu: o foco vai para o título da seção, não para o body.
+    await vi.waitFor(() =>
+      expect(
+        screen.getByRole("heading", { name: "Dependências" }),
+      ).toHaveFocus(),
+    );
   });
 
   it("contrato: relacionada não tem direção nem efeito", async () => {
@@ -406,6 +417,36 @@ describe("DependencySection (D23)", () => {
       expect(toast.success).toHaveBeenCalledWith("Dependência removida."),
     );
   });
+
+  it("remover leva o foco ao título da seção quando o item some", async () => {
+    actions.removeDependencyAction.mockResolvedValue(
+      ok("Dependência removida."),
+    );
+    const { rerender } = renderSection();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Remover dependência com T-12" }),
+    );
+    const confirm = await screen.findByRole("alertdialog");
+    await userEvent.click(
+      within(confirm).getByRole("button", { name: "Remover" }),
+    );
+    await vi.waitFor(() => expect(toast.success).toHaveBeenCalled());
+    // A página atualizada chega sem a dependência removida.
+    rerender(
+      <DependencySection
+        taskId="t1"
+        projectId="p1"
+        dependencies={deps.slice(1)}
+        options={options}
+        canAdd
+      />,
+    );
+    await vi.waitFor(() =>
+      expect(
+        screen.getByRole("heading", { name: "Dependências" }),
+      ).toHaveFocus(),
+    );
+  });
 });
 
 describe("WaitingNotice (D23)", () => {
@@ -435,6 +476,8 @@ describe("WaitingNotice (D23)", () => {
     const notice = screen.getByRole("region", {
       name: "Aguardando dependência",
     });
+    // Conteúdo estático: não é anunciado como alerta a cada carga.
+    expect(screen.queryByRole("alert")).toBeNull();
     expect(notice).toHaveTextContent(
       "Não pode começar enquanto T-12 não for concluída ou cancelada.",
     );

@@ -424,6 +424,7 @@ exemplo, 03a: tarefas, subtarefas, checklists e status; 03b: dependências, camp
   vem do Playwright ao tirar a captura, não da aplicação. Commits `c115a9d` a `6211822`. Suíte: 1453
   testes, verificação completa verde. Próximo passo: revisão da Etapa 4 (servidor da 4.2 e telas da 4.3;
   perguntar à pessoa) e Etapa 5 (dependências), numa sessão nova.
+- 2026-12-01: a pessoa conferiu as telas da 4.3 publicadas ("tudo ok").
 
 ## Lições e pendências
 

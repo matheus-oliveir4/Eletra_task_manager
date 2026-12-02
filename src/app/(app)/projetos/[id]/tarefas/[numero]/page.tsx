@@ -11,6 +11,10 @@ import {
 import { BackLink } from "@/components/tasks/back-link";
 import { BlockButton, BlockNotice } from "@/components/tasks/block-panel";
 import { Checklist } from "@/components/tasks/checklist";
+import {
+  DependencySection,
+  WaitingNotice,
+} from "@/components/tasks/dependency-section";
 import { FieldValues } from "@/components/tasks/field-values";
 import { LabelPicker } from "@/components/tasks/label-picker";
 import { StatusBadge } from "@/components/tasks/status-badge";
@@ -139,7 +143,11 @@ export default async function TaskPage({ params }: Params) {
             {parent ? (
               <span className="text-muted-foreground text-sm">Subtarefa</span>
             ) : null}
-            <TaskFlags overdue={task.overdue} blocked={task.blocked} />
+            <TaskFlags
+              overdue={task.overdue}
+              blocked={task.blocked}
+              waiting={task.dependencies.some((dep) => dep.pending)}
+            />
           </div>
         </div>
       </header>
@@ -177,6 +185,8 @@ export default async function TaskPage({ params }: Params) {
           timeZone={timeZone}
         />
       ) : null}
+
+      <WaitingNotice dependencies={task.dependencies} />
 
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
         {/* No celular, status e pessoas vêm antes do conteúdo; no desktop, na coluna lateral. */}
@@ -348,6 +358,14 @@ export default async function TaskPage({ params }: Params) {
             subtasks={task.subtasks}
             progress={task.progress}
             canCreate={task.can.createSubtask}
+          />
+
+          <DependencySection
+            taskId={task.id}
+            projectId={projectId}
+            dependencies={task.dependencies}
+            options={task.dependencyOptions}
+            canAdd={task.can.dependencies}
           />
 
           <section aria-labelledby="tarefa-historico" className="grid gap-4">

@@ -1,4 +1,4 @@
-import { AlarmClock, OctagonAlert } from "lucide-react";
+import { AlarmClock, Hourglass, OctagonAlert } from "lucide-react";
 import { cn } from "cn";
 import { Badge } from "@/components/ui/badge";
 import { formatTaskNumber } from "@/lib/tasks";
@@ -48,19 +48,32 @@ export function BlockedBadge() {
   );
 }
 
-/** Atrasada e bloqueada juntas, quando houver. */
+/** D23: alguma predecessora ainda não terminou. Neutro: é espera, não problema. */
+export function WaitingBadge() {
+  return (
+    <Badge variant="outline" className="bg-muted text-foreground">
+      <Hourglass className="size-3.5" aria-hidden />
+      Aguardando
+    </Badge>
+  );
+}
+
+/** Atrasada, bloqueada e aguardando juntas, quando houver. */
 export function TaskFlags({
   overdue,
   blocked,
+  waiting = false,
 }: {
   overdue: boolean;
   blocked: boolean;
+  waiting?: boolean;
 }) {
-  if (!overdue && !blocked) return null;
+  if (!overdue && !blocked && !waiting) return null;
   return (
     <span className="inline-flex flex-wrap gap-1.5">
       {overdue ? <OverdueBadge /> : null}
       {blocked ? <BlockedBadge /> : null}
+      {waiting ? <WaitingBadge /> : null}
     </span>
   );
 }

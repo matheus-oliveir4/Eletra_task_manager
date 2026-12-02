@@ -13,6 +13,9 @@ export type DependencyEffect = (typeof DEPENDENCY_EFFECTS)[number];
 /** D20: limite por tarefa, contando as duas pontas. */
 export const MAX_TASK_DEPENDENCIES = 50;
 
+/** Tarefas oferecidas na escolha de dependência (as mais recentes, quando o projeto tem mais). */
+export const MAX_DEPENDENCY_OPTIONS = 1000;
+
 export const DEPENDENCY_EFFECT_LABELS: Record<DependencyEffect, string> = {
   ALERT: "Só avisa",
   BLOCK_START: "Impede iniciar",
@@ -104,6 +107,36 @@ export function blockingEffects(
 ): DependencyEffect[] {
   if (to === "CANCELED" || to === "NOT_STARTED" || from === to) return [];
   return to === "DONE" ? ["BLOCK_START", "BLOCK_FINISH"] : ["BLOCK_START"];
+}
+
+const NOTICE_PREFIX: Partial<Record<DependencyEffect, string>> = {
+  BLOCK_START: "Não pode começar",
+  BLOCK_FINISH: "Não pode ser concluída",
+};
+
+/**
+ * D23: frases do aviso no topo do detalhe, uma por efeito impeditivo, a partir das predecessoras
+ * pendentes ("Não pode começar enquanto T-12 e T-15 não forem concluídas ou canceladas."). `ALERT` não
+ * impede nada e fica só na seção de dependências.
+ */
+export function waitingNotice(
+  pending: ReadonlyArray<{ number: number; effect: DependencyEffect | null }>,
+): string[] {
+  return (["BLOCK_START", "BLOCK_FINISH"] as const).flatMap((effect) => {
+    const numbers = [
+      ...new Set(
+        pending.filter((dep) => dep.effect === effect).map((dep) => dep.number),
+      ),
+    ].sort((a, b) => a - b);
+    if (numbers.length === 0) return [];
+    const rest =
+      numbers.length === 1
+        ? "não for concluída ou cancelada"
+        : "não forem concluídas ou canceladas";
+    return [
+      `${NOTICE_PREFIX[effect]} enquanto ${listFormat.format(numbers.map(formatTaskNumber))} ${rest}.`,
+    ];
+  });
 }
 
 /** O efeito que impede a mudança, dadas as predecessoras pendentes, ou `null`. */

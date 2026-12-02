@@ -246,6 +246,8 @@ export type TaskListFilters = {
   dueFrom?: string;
   dueTo?: string;
   blocked: boolean;
+  /** D23: com predecessora `BLOCKS` pendente, de qualquer efeito. */
+  waiting: boolean;
   overdue: boolean;
   archived: boolean;
   groupBy: TaskGroupBy;
@@ -317,6 +319,7 @@ export function parseTaskListFilters(
     ...(dueFrom.success ? { dueFrom: dueFrom.data } : {}),
     ...(dueTo.success ? { dueTo: dueTo.data } : {}),
     blocked: input.bloqueadas === "1",
+    waiting: input.aguardando === "1",
     overdue: input.atrasadas === "1",
     archived: input.arquivadas === "1",
     groupBy: input.agrupar === "status" ? "status" : "list",

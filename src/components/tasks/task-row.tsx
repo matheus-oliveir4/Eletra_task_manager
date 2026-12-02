@@ -112,7 +112,11 @@ export function TaskTableRows({
         <TableCell>
           <div className="grid justify-items-start gap-1">
             <Due row={row} />
-            <TaskFlags overdue={row.overdue} blocked={row.blocked} />
+            <TaskFlags
+              overdue={row.overdue}
+              blocked={row.blocked}
+              waiting={row.waiting}
+            />
           </div>
         </TableCell>
       </TableRow>
@@ -167,7 +171,11 @@ export function TaskCard({
       <div className="flex flex-wrap items-center gap-2">
         <StatusBadge name={row.status.name} color={row.status.color} />
         <ProjectPriorityBadge priority={row.priority} />
-        <TaskFlags overdue={row.overdue} blocked={row.blocked} />
+        <TaskFlags
+          overdue={row.overdue}
+          blocked={row.blocked}
+          waiting={row.waiting}
+        />
       </div>
       <LabelChips
         labels={row.labels}

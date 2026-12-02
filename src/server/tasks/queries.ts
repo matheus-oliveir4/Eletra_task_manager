@@ -5,6 +5,11 @@ import { dateOnlyToDate, dateToDateOnly } from "@/lib/dates";
 import type { ProjectPermission } from "@/lib/permission-levels";
 import type { ProjectPriority } from "@/lib/projects";
 import {
+  MAX_DEPENDENCY_OPTIONS,
+  isPendingPredecessor,
+  type DependencyEffect,
+} from "@/lib/task-dependencies";
+import {
   MAX_TASK_DEPTH,
   isOverdue,
   parseTaskNumber,
@@ -78,6 +83,8 @@ export type TaskRow = {
   dueDate: string | null;
   overdue: boolean;
   blocked: boolean;
+  /** D23: com predecessora `BLOCKS` pendente (de qualquer efeito). */
+  waiting: boolean;
   archived: boolean;
   labels: LabelChip[];
   subtasks: TaskRow[];
@@ -110,6 +117,17 @@ const statusSelect = {
   select: { id: true, name: true, color: true, category: true },
 } as const;
 
+const NOT_FINISHED: StatusCategory[] = ["NOT_STARTED", "IN_PROGRESS"];
+
+/** D22 e D23: a predecessora `BLOCKS` ainda segura a tarefa (ativa, não concluída nem cancelada). */
+const pendingWaitWhere = {
+  kind: "BLOCKS",
+  predecessor: {
+    archivedAt: null,
+    status: { category: { in: NOT_FINISHED } },
+  },
+} satisfies Prisma.TaskDependencyWhereInput;
+
 const rowSelect = {
   id: true,
   number: true,
@@ -124,6 +142,7 @@ const rowSelect = {
   status: statusSelect,
   assignee: { select: { id: true, name: true } },
   labelAssignments: { select: { label: labelChipSelect } },
+  predecessorLinks: { where: pendingWaitWhere, select: { id: true }, take: 1 },
 } satisfies Prisma.TaskSelect;
 
 type RowData = Prisma.TaskGetPayload<{ select: typeof rowSelect }>;
@@ -155,13 +174,12 @@ function toRow(task: RowData, today: string): TaskRow {
     dueDate,
     overdue: isOverdue(dueDate, task.status.category, today),
     blocked: Boolean(task.blockedAt),
+    waiting: task.predecessorLinks.length > 0,
     archived: Boolean(task.archivedAt),
     labels: sortedChips(task.labelAssignments.map((row) => row.label)),
     subtasks: [],
   };
 }
-
-const NOT_FINISHED: StatusCategory[] = ["NOT_STARTED", "IN_PROGRESS"];
 
 function filterWhere(
   actor: Actor,
@@ -180,6 +198,8 @@ function filterWhere(
   if (filters.dueTo)
     where.push({ dueDate: { lte: dateOnlyToDate(filters.dueTo) } });
   if (filters.blocked) where.push({ blockedAt: { not: null } });
+  if (filters.waiting)
+    where.push({ predecessorLinks: { some: pendingWaitWhere } });
   if (filters.overdue)
     where.push({
       dueDate: { lt: dateOnlyToDate(today) },
@@ -461,6 +481,45 @@ export type ChecklistEntry = {
   version: number;
 };
 
+/** Dependência vista do lado da tarefa do detalhe (D23). */
+export type TaskDependencyEntry = {
+  id: string;
+  version: number;
+  /** "waits": a outra é predecessora; "releases": a outra é sucessora. */
+  relation: "waits" | "releases" | "related";
+  effect: DependencyEffect | null;
+  /** Só em "waits": a outra ainda segura esta (ativa, não concluída nem cancelada). */
+  pending: boolean;
+  /** Mostra o remover; a action volta a conferir. */
+  removable: boolean;
+  task: {
+    id: string;
+    number: number;
+    title: string;
+    status: TaskStatusRef;
+    archived: boolean;
+  };
+};
+
+/** Tarefa que pode ser ligada: ativa, do projeto, fora da família e ainda sem ligação. */
+export type DependencyOption = { id: string; number: number; title: string };
+
+const RELATION_ORDER: TaskDependencyEntry["relation"][] = [
+  "waits",
+  "releases",
+  "related",
+];
+
+const dependencyEndSelect = {
+  select: {
+    id: true,
+    number: true,
+    title: true,
+    archivedAt: true,
+    status: statusSelect,
+  },
+} as const;
+
 export type TaskDetail = {
   id: string;
   number: number;
@@ -501,6 +560,10 @@ export type TaskDetail = {
   /** Etiquetas ativas do projeto e as arquivadas já aplicadas; vazia para quem não aplica. */
   labelOptions: TaskLabel[];
   fields: TaskFieldEntry[];
+  /** Aguarda, depois Libera e Relacionadas; em cada grupo, por número. */
+  dependencies: TaskDependencyEntry[];
+  /** Vazia para quem não liga tarefas. */
+  dependencyOptions: DependencyOption[];
   project: { id: string; name: string; archived: boolean };
   permission: ProjectPermission;
   statuses: TaskStatusRef[];
@@ -519,6 +582,8 @@ export type TaskDetail = {
     restore: boolean;
     labels: boolean;
     fields: boolean;
+    /** Adicionar dependência; remover segue `removable` de cada uma. */
+    dependencies: boolean;
   };
 };
 
@@ -556,6 +621,7 @@ export async function getTaskDetail(
         select: {
           number: true,
           title: true,
+          parentId: true,
           parent: { select: { number: true, title: true } },
         },
       },
@@ -584,49 +650,140 @@ export async function getTaskDetail(
   const archivedWhere: Prisma.TaskWhereInput = task.archivedAt
     ? {}
     : { archivedAt: null };
-  const [descendants, statuses, lists, members, projectLabels, projectFields] =
-    await Promise.all([
-      db.task.findMany({
-        where: {
-          AND: [
-            visibleTasksWhere(actor),
-            {
-              OR: [{ parentId: task.id }, { parent: { parentId: task.id } }],
-            },
-            archivedWhere,
-          ],
+  const visible = visibleTasksWhere(actor);
+  const [
+    descendants,
+    statuses,
+    lists,
+    members,
+    projectLabels,
+    projectFields,
+    links,
+  ] = await Promise.all([
+    db.task.findMany({
+      where: {
+        AND: [
+          visibleTasksWhere(actor),
+          {
+            OR: [{ parentId: task.id }, { parent: { parentId: task.id } }],
+          },
+          archivedWhere,
+        ],
+      },
+      orderBy: taskOrder,
+      select: { ...rowSelect, estimateMinutes: true },
+    }),
+    db.taskStatus.findMany({
+      where: { projectId: project.id },
+      orderBy: [{ position: "asc" }, { id: "asc" }],
+      ...statusSelect,
+    }),
+    db.taskList.findMany({
+      where: {
+        projectId: project.id,
+        OR: [
+          { archivedAt: null },
+          ...(task.listId ? [{ id: task.listId }] : []),
+        ],
+      },
+      orderBy: [{ position: "asc" }, { id: "asc" }],
+      select: { id: true, name: true },
+    }),
+    membersOf(project),
+    db.taskLabel.findMany({
+      where: { projectId: project.id, archivedAt: null },
+      orderBy: byPosition,
+      select: { id: true, name: true, color: true },
+    }),
+    db.customField.findMany({
+      where: { projectId: project.id },
+      orderBy: byPosition,
+      include: { fieldOptions: { orderBy: byPosition } },
+    }),
+    // D34: a outra ponta passa pelo escopo, como toda leitura de tarefa.
+    db.taskDependency.findMany({
+      where: {
+        OR: [
+          { successorId: task.id, predecessor: visible },
+          { predecessorId: task.id, successor: visible },
+        ],
+      },
+      select: {
+        id: true,
+        version: true,
+        kind: true,
+        effect: true,
+        predecessorId: true,
+        predecessor: dependencyEndSelect,
+        successor: dependencyEndSelect,
+      },
+    }),
+  ]);
+
+  // Remover vale pela ponta ativa: com esta arquivada e a outra ativa, ainda dá para desfazer (removeDependency).
+  const canRemoveLinks = can(actor, "task.dependencies", {
+    ...target,
+    taskArchived: false,
+  });
+  const dependencies: TaskDependencyEntry[] = links
+    .map((link) => {
+      const releases = link.predecessorId === task.id;
+      const other = releases ? link.successor : link.predecessor;
+      const relation: TaskDependencyEntry["relation"] =
+        link.kind === "RELATED" ? "related" : releases ? "releases" : "waits";
+      const archived = Boolean(other.archivedAt);
+      return {
+        id: link.id,
+        version: link.version,
+        relation,
+        effect: link.effect,
+        pending:
+          relation === "waits" &&
+          isPendingPredecessor({ archived, category: other.status.category }),
+        removable: canRemoveLinks && !(task.archivedAt && archived),
+        task: {
+          id: other.id,
+          number: other.number,
+          title: other.title,
+          status: other.status,
+          archived,
         },
-        orderBy: taskOrder,
-        select: { ...rowSelect, estimateMinutes: true },
-      }),
-      db.taskStatus.findMany({
-        where: { projectId: project.id },
-        orderBy: [{ position: "asc" }, { id: "asc" }],
-        ...statusSelect,
-      }),
-      db.taskList.findMany({
-        where: {
-          projectId: project.id,
-          OR: [
-            { archivedAt: null },
-            ...(task.listId ? [{ id: task.listId }] : []),
-          ],
-        },
-        orderBy: [{ position: "asc" }, { id: "asc" }],
-        select: { id: true, name: true },
-      }),
-      membersOf(project),
-      db.taskLabel.findMany({
-        where: { projectId: project.id, archivedAt: null },
-        orderBy: byPosition,
-        select: { id: true, name: true, color: true },
-      }),
-      db.customField.findMany({
-        where: { projectId: project.id },
-        orderBy: byPosition,
-        include: { fieldOptions: { orderBy: byPosition } },
-      }),
-    ]);
+      };
+    })
+    .sort(
+      (a, b) =>
+        RELATION_ORDER.indexOf(a.relation) -
+          RELATION_ORDER.indexOf(b.relation) || a.task.number - b.task.number,
+    );
+
+  const canLink = can(actor, "task.dependencies", target);
+  // D21 e D20: fora a própria, a família (principal, principal da principal e descendentes) e as já ligadas.
+  const excluded = [
+    task.id,
+    task.parentId,
+    task.parent?.parentId,
+    ...descendants.map((row) => row.id),
+    ...dependencies.map((dep) => dep.task.id),
+  ].filter((id): id is string => Boolean(id));
+  const dependencyOptions = canLink
+    ? (
+        await db.task.findMany({
+          where: {
+            AND: [
+              visible,
+              {
+                projectId: project.id,
+                archivedAt: null,
+                id: { notIn: excluded },
+              },
+            ],
+          },
+          orderBy: { number: "desc" },
+          take: MAX_DEPENDENCY_OPTIONS,
+          select: { id: true, number: true, title: true },
+        })
+      ).reverse()
+    : [];
 
   const memberIds = new Set(members.map((member) => member.id));
   const person = (user: Ref): TaskPerson => ({
@@ -751,6 +908,8 @@ export async function getTaskDetail(
     labels,
     labelOptions,
     fields,
+    dependencies,
+    dependencyOptions,
     project: {
       id: project.id,
       name: project.name,
@@ -777,6 +936,7 @@ export async function getTaskDetail(
       restore: can(actor, "task.restore", target),
       labels: canLabels,
       fields: can(actor, "task.fields", target),
+      dependencies: canLink,
     },
   };
 }

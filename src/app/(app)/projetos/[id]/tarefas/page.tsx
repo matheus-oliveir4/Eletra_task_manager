@@ -38,6 +38,7 @@ export default async function TasksPage({ params, searchParams }: Props) {
     filters.dueFrom ||
     filters.dueTo ||
     filters.blocked ||
+    filters.waiting ||
     filters.overdue ||
     filters.labelIds?.length ||
     filters.fieldFilters?.length,

@@ -225,6 +225,12 @@ export function TaskFilters({
           label="Bloqueadas"
         />
         <Check
+          id="filtro-tarefas-aguardando"
+          name="aguardando"
+          checked={filters.waiting}
+          label="Aguardando dependência"
+        />
+        <Check
           id="filtro-tarefas-arquivadas"
           name="arquivadas"
           checked={filters.archived}

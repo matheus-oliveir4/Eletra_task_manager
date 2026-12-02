@@ -1243,3 +1243,433 @@ describe("leituras: lista e detalhe", () => {
     expect(viewed.labels).toHaveLength(1);
   });
 });
+
+describe("matriz das actions de configuração (válida, inválida, sem permissão, arquivado)", () => {
+  /** Etiqueta ativa e arquivada, campo de seleção com opção ativa e arquivada e outro campo. */
+  async function configured(w: World) {
+    const la = await label(w, "Ativa");
+    const created = await label(w, "Velha");
+    actAs(w.manager);
+    expect(
+      await archiveLabelAction(
+        IDLE,
+        form({ projectId: w.project.id, labelId: created.id, version: 1 }),
+      ),
+    ).toMatchObject({ status: "success" });
+    const f = await field(w, "Fase", "SINGLE_SELECT", "A\nB");
+    const g = await field(w, "Nota", "TEXT");
+    expect(
+      await archiveOptionAction(
+        IDLE,
+        form({
+          projectId: w.project.id,
+          fieldId: f.id,
+          optionId: f.fieldOptions[1].id,
+          version: 1,
+        }),
+      ),
+    ).toMatchObject({ status: "success" });
+    const lb = await db.taskLabel.findUniqueOrThrow({
+      where: { id: created.id },
+    });
+    const [o1, o2] = await db.customFieldOption.findMany({
+      where: { fieldId: f.id },
+      orderBy: { position: "asc" },
+    });
+    return { la, lb, f, g, o1, o2 };
+  }
+
+  /** As mesmas peças gravadas direto num projeto arquivado (a tela não deixa criá-las lá). */
+  async function configuredArchived(w: World) {
+    const base = {
+      organizationId: w.organizationId,
+      projectId: w.archived.id,
+      createdById: w.manager.id,
+    };
+    const la = await db.taskLabel.create({
+      data: {
+        ...base,
+        name: "Ativa",
+        nameKey: "ativa",
+        color: "INFO",
+        position: 1,
+      },
+    });
+    const lb = await db.taskLabel.create({
+      data: {
+        ...base,
+        name: "Velha",
+        nameKey: "velha",
+        color: "INFO",
+        position: 2,
+        archivedAt: new Date(),
+      },
+    });
+    const f = await db.customField.create({
+      data: {
+        ...base,
+        name: "Fase",
+        nameKey: "fase",
+        type: "SINGLE_SELECT",
+        position: 1,
+      },
+    });
+    const g = await db.customField.create({
+      data: {
+        ...base,
+        name: "Nota",
+        nameKey: "nota",
+        type: "TEXT",
+        position: 2,
+      },
+    });
+    const option = (text: string, position: number, archived = false) =>
+      db.customFieldOption.create({
+        data: {
+          organizationId: w.organizationId,
+          fieldId: f.id,
+          label: text,
+          labelKey: text.toLowerCase(),
+          position,
+          archivedAt: archived ? new Date() : null,
+        },
+      });
+    return {
+      la,
+      lb,
+      f,
+      g,
+      o1: await option("A", 1),
+      o2: await option("B", 2, true),
+    };
+  }
+
+  type Pieces = Awaited<ReturnType<typeof configuredArchived>>;
+  type Call = (projectId: string, p: Pieces) => Promise<unknown>;
+  const ACTIONS: [string, Call][] = [
+    [
+      "updateLabel",
+      (projectId, p) =>
+        updateLabelAction(
+          IDLE,
+          form({
+            projectId,
+            labelId: p.la.id,
+            version: p.la.version,
+            name: "Nova",
+            color: "DANGER",
+          }),
+        ),
+    ],
+    [
+      "archiveLabel",
+      (projectId, p) =>
+        archiveLabelAction(
+          IDLE,
+          form({ projectId, labelId: p.la.id, version: p.la.version }),
+        ),
+    ],
+    [
+      "restoreLabel",
+      (projectId, p) =>
+        restoreLabelAction(
+          IDLE,
+          form({ projectId, labelId: p.lb.id, version: p.lb.version }),
+        ),
+    ],
+    [
+      "reorderLabels",
+      (projectId, p) =>
+        reorderLabelsAction(
+          IDLE,
+          form({
+            projectId,
+            expected: `${p.la.id},${p.lb.id}`,
+            order: `${p.lb.id},${p.la.id}`,
+          }),
+        ),
+    ],
+    [
+      "updateField",
+      (projectId, p) =>
+        updateFieldAction(
+          IDLE,
+          form({
+            projectId,
+            fieldId: p.f.id,
+            version: p.f.version,
+            name: "Etapa",
+          }),
+        ),
+    ],
+    [
+      "setFieldActive",
+      (projectId, p) =>
+        setFieldActiveAction(
+          IDLE,
+          form({
+            projectId,
+            fieldId: p.f.id,
+            version: p.f.version,
+            active: "false",
+          }),
+        ),
+    ],
+    [
+      "reorderFields",
+      (projectId, p) =>
+        reorderFieldsAction(
+          IDLE,
+          form({
+            projectId,
+            expected: `${p.f.id},${p.g.id}`,
+            order: `${p.g.id},${p.f.id}`,
+          }),
+        ),
+    ],
+    [
+      "addOption",
+      (projectId, p) =>
+        addOptionAction(IDLE, form({ projectId, fieldId: p.f.id, label: "C" })),
+    ],
+    [
+      "updateOption",
+      (projectId, p) =>
+        updateOptionAction(
+          IDLE,
+          form({
+            projectId,
+            fieldId: p.f.id,
+            optionId: p.o1.id,
+            version: p.o1.version,
+            label: "A2",
+          }),
+        ),
+    ],
+    [
+      "archiveOption",
+      (projectId, p) =>
+        archiveOptionAction(
+          IDLE,
+          form({
+            projectId,
+            fieldId: p.f.id,
+            optionId: p.o1.id,
+            version: p.o1.version,
+          }),
+        ),
+    ],
+    [
+      "restoreOption",
+      (projectId, p) =>
+        restoreOptionAction(
+          IDLE,
+          form({
+            projectId,
+            fieldId: p.f.id,
+            optionId: p.o2.id,
+            version: p.o2.version,
+          }),
+        ),
+    ],
+    [
+      "reorderOptions",
+      (projectId, p) =>
+        reorderOptionsAction(
+          IDLE,
+          form({
+            projectId,
+            fieldId: p.f.id,
+            expected: `${p.o1.id},${p.o2.id}`,
+            order: `${p.o2.id},${p.o1.id}`,
+          }),
+        ),
+    ],
+  ];
+
+  /** Tudo o que as actions poderiam mudar, para provar que as recusas não gravam nada. */
+  const snapshot = async () =>
+    JSON.stringify([
+      await db.taskLabel.findMany({ orderBy: { id: "asc" } }),
+      await db.customField.findMany({ orderBy: { id: "asc" } }),
+      await db.customFieldOption.findMany({ orderBy: { id: "asc" } }),
+    ]);
+
+  it("Editar e Ver recebem sem permissão; sem acesso, inexistente; entrada inválida volta com os campos; nada é gravado", async () => {
+    const w = await world();
+    const p = await configured(w);
+    const before = await snapshot();
+    vi.mocked(revalidatePath).mockClear();
+    for (const [name, call] of ACTIONS) {
+      for (const user of [w.editor, w.viewer]) {
+        actAs(user);
+        expect(
+          await call(w.project.id, p),
+          `${name} (${user.name})`,
+        ).toMatchObject({ status: "error", message: FORBIDDEN_MESSAGE });
+      }
+      actAs(w.outsider);
+      expect(await call(w.project.id, p), `${name} (sem acesso)`).toMatchObject(
+        { status: "error", message: NOT_FOUND_MESSAGE },
+      );
+      actAs(w.manager);
+      expect(await call("", p), `${name} (inválida)`).toMatchObject({
+        status: "error",
+        message: "Revise os campos destacados.",
+        fieldErrors: { projectId: [expect.any(String)] },
+      });
+    }
+    expect(await snapshot()).toBe(before);
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
+
+  it("projeto arquivado é só leitura em toda action de configuração", async () => {
+    const w = await world();
+    const p = await configuredArchived(w);
+    const before = await snapshot();
+    actAs(w.manager);
+    for (const [name, call] of ACTIONS)
+      expect(await call(w.archived.id, p), name).toMatchObject({
+        status: "error",
+        message: PROJECT_ARCHIVED,
+      });
+    expect(await snapshot()).toBe(before);
+  });
+
+  it("com quem administra, cada action da matriz grava (entrada válida)", async () => {
+    for (const [name, call] of ACTIONS) {
+      const w = await world();
+      const p = await configured(w);
+      actAs(w.manager);
+      expect(await call(w.project.id, p), name).toMatchObject({
+        status: "success",
+      });
+    }
+  });
+
+  it("addOption recusa a 101ª opção (D26)", async () => {
+    const w = await world();
+    const f = await field(w, "Fase", "SINGLE_SELECT");
+    await db.customFieldOption.createMany({
+      data: Array.from({ length: 100 }, (_, i) => ({
+        organizationId: w.organizationId,
+        fieldId: f.id,
+        label: `O${i}`,
+        labelKey: `o${i}`,
+        position: i + 1,
+      })),
+    });
+    expect(
+      await addOptionAction(
+        IDLE,
+        form({ projectId: w.project.id, fieldId: f.id, label: "Mais uma" }),
+      ),
+    ).toMatchObject({
+      status: "error",
+      message: "O campo chegou ao limite de 100 opções.",
+    });
+    expect(await db.customFieldOption.count({ where: { fieldId: f.id } })).toBe(
+      100,
+    );
+  });
+
+  it("copyFieldsAction: nenhum campo, mais de 50 e o próprio projeto são entrada inválida", async () => {
+    const w = await world();
+    const ids = (n: number) =>
+      Array.from(
+        { length: n },
+        (_, i) => `c${String(i).padStart(24, "0")}`,
+      ).join(",");
+    const copy = (values: Record<string, string>) =>
+      copyFieldsAction(
+        IDLE,
+        form({
+          projectId: w.project.id,
+          sourceProjectId: w.other.id,
+          ...values,
+        }),
+      );
+    expect(await copy({ fieldIds: "" })).toMatchObject({
+      status: "error",
+      fieldErrors: { fieldIds: ["Escolha ao menos um campo."] },
+    });
+    expect(await copy({ fieldIds: ids(51) })).toMatchObject({
+      status: "error",
+      fieldErrors: { fieldIds: ["Escolha no máximo 50 campos."] },
+    });
+    expect(
+      await copy({ sourceProjectId: w.project.id, fieldIds: ids(1) }),
+    ).toMatchObject({
+      status: "error",
+      fieldErrors: { sourceProjectId: ["Escolha outro projeto."] },
+    });
+    expect(await db.customField.count()).toBe(0);
+  });
+
+  it("etiquetas e valores de tarefa em projeto arquivado são só leitura", async () => {
+    const w = await world();
+    const task = await createTask({
+      projectId: w.archived.id,
+      createdById: w.manager.id,
+    });
+    const f = await db.customField.create({
+      data: {
+        organizationId: w.organizationId,
+        projectId: w.archived.id,
+        createdById: w.manager.id,
+        name: "Nota",
+        nameKey: "nota",
+        type: "TEXT",
+        position: 1,
+      },
+    });
+    actAs(w.manager);
+    expect(
+      await setTaskLabelsAction(
+        IDLE,
+        form({ taskId: task.id, version: task.version, labelIds: "" }),
+      ),
+    ).toMatchObject({ status: "error", message: PROJECT_ARCHIVED });
+    expect(
+      await setTaskFieldValueAction(
+        IDLE,
+        form({
+          taskId: task.id,
+          version: task.version,
+          fieldId: f.id,
+          value: "x",
+        }),
+      ),
+    ).toMatchObject({ status: "error", message: PROJECT_ARCHIVED });
+    expect(await versionOf(task.id)).toBe(task.version);
+  });
+});
+
+describe("seleção múltipla e reordenação das opções", () => {
+  it("reenviar a mesma escolha depois de reordenar as opções não grava nem audita (D27)", async () => {
+    const w = await world();
+    const f = await field(w, "Regiões", "MULTI_SELECT", "Norte\nSul\nLeste");
+    const [norte, sul, leste] = f.fieldOptions;
+    expect(await setValue(w, f.id, `${norte.id},${sul.id}`)).toMatchObject({
+      status: "success",
+    });
+    expect(
+      await reorderOptionsAction(
+        IDLE,
+        form({
+          projectId: w.project.id,
+          fieldId: f.id,
+          expected: [norte, sul, leste].map((o) => o.id).join(","),
+          order: [sul, norte, leste].map((o) => o.id).join(","),
+        }),
+      ),
+    ).toMatchObject({ status: "success" });
+    const version = await versionOf(w.task.id);
+    const audits = (await auditOf("task.fieldValue")).length;
+    expect(await setValue(w, f.id, `${sul.id},${norte.id}`)).toMatchObject({
+      status: "success",
+    });
+    expect(await versionOf(w.task.id)).toBe(version);
+    expect(await auditOf("task.fieldValue")).toHaveLength(audits);
+  });
+});

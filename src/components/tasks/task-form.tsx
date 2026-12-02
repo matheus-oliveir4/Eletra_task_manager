@@ -1,7 +1,7 @@
 "use client";
 
 import { unstable_rethrow } from "next/navigation";
-import { useActionState, useEffect, useRef } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { ConflictAlert } from "@/components/forms/conflict-alert";
 import { Field } from "@/components/forms/field";
@@ -11,6 +11,7 @@ import { SelectField } from "@/components/forms/select-field";
 import { SubmitButton } from "@/components/forms/submit-button";
 import { TextareaField } from "@/components/forms/textarea-field";
 import { useFocusFirstError } from "@/components/forms/use-focus-first-error";
+import { DateImpactDialog } from "@/components/tasks/date-impact-dialog";
 import { IDLE_STATE, type FormState } from "@/lib/form-state";
 import {
   PROJECT_PRIORITIES,
@@ -120,7 +121,11 @@ export function TaskForm({
     IDLE_STATE,
   );
   const formRef = useRef<HTMLFormElement>(null);
+  const confirmRef = useRef<HTMLInputElement>(null);
   const failure = state.status === "error" ? state : null;
+  const impact = state.status === "needs_confirmation" ? state : null;
+  // A resposta cujo diálogo a pessoa já fechou; outra resposta abre de novo.
+  const [dismissed, setDismissed] = useState<FormState | null>(null);
   useFocusFirstError(formRef, failure);
   useEffect(() => {
     if (state.status === "success") toast.success(state.message);
@@ -128,11 +133,20 @@ export function TaskForm({
 
   const defaults: Values = {
     ...startingValues(lists, initial),
-    ...failure?.values,
+    ...(failure ?? impact)?.values,
   };
   // Remonta os campos quando os valores de partida mudam (erro devolvido ou versão nova após salvar).
   const fieldsKey = JSON.stringify([initial?.version, defaults]);
   const prefix = mode === "create" ? "tarefa-nova" : "tarefa";
+
+  /** Reenvia o formulário com a confirmação (D24); o FormData é montado na hora do envio. */
+  function confirmImpact() {
+    setDismissed(impact);
+    if (!confirmRef.current) return;
+    confirmRef.current.value = "true";
+    formRef.current?.requestSubmit();
+    confirmRef.current.value = "";
+  }
 
   return (
     <form ref={formRef} action={formAction} className="grid gap-6" noValidate>
@@ -149,6 +163,12 @@ export function TaskForm({
         <>
           <input type="hidden" name="taskId" value={initial.id} />
           <input type="hidden" name="version" value={initial.version} />
+          <input
+            ref={confirmRef}
+            type="hidden"
+            name="confirmImpact"
+            defaultValue=""
+          />
         </>
       ) : (
         <>
@@ -174,6 +194,16 @@ export function TaskForm({
             : "Criar tarefa"
           : "Salvar alterações"}
       </SubmitButton>
+      {mode === "edit" ? (
+        <DateImpactDialog
+          impact={impact && dismissed !== impact ? impact : null}
+          onCancel={() => setDismissed(impact)}
+          onConfirm={confirmImpact}
+          onClosed={() =>
+            document.getElementById(`${prefix}-vencimento`)?.focus()
+          }
+        />
+      ) : null}
     </form>
   );
 }

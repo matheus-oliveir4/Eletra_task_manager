@@ -2,6 +2,10 @@ import { formatFieldNumber } from "@/lib/custom-fields";
 import { formatDateOnly } from "@/lib/dates";
 import { PROJECT_PRIORITY_LABELS, type ProjectPriority } from "@/lib/projects";
 import {
+  DEPENDENCY_EFFECT_LABELS,
+  type DependencyEffect,
+} from "@/lib/task-dependencies";
+import {
   TASK_TYPE_LABELS,
   formatTaskNumber,
   minutesToHours,
@@ -137,6 +141,34 @@ function fieldValueText(type: unknown, value: unknown): string {
   return value;
 }
 
+/** Dependência criada ou removida, do ponto de vista da tarefa da linha do tempo (D33). */
+function describeDependency(added: boolean, snapshot: Snapshot): string[] {
+  const other = snapshot?.otherNumber;
+  if (typeof other !== "number") return ["Dependências alteradas"];
+  const number = formatTaskNumber(other);
+  const effect = DEPENDENCY_EFFECT_LABELS[snapshot?.effect as DependencyEffect];
+  switch (snapshot?.relation) {
+    case "waits":
+      return [
+        added
+          ? `Passou a aguardar ${number}${effect ? ` (${effect})` : ""}`
+          : `Deixou de aguardar ${number}`,
+      ];
+    case "releases":
+      return [
+        added
+          ? `Passou a liberar ${number}${effect ? ` (${effect})` : ""}`
+          : `Deixou de liberar ${number}`,
+      ];
+    default:
+      return [
+        added
+          ? `Relacionada a ${number}`
+          : `Deixou de ser relacionada a ${number}`,
+      ];
+  }
+}
+
 /**
  * Frases da linha do tempo para uma entrada de auditoria da tarefa (D16). Ações desconhecidas viram
  * "Tarefa alterada", para a linha do tempo nunca quebrar com uma ação nova.
@@ -213,6 +245,12 @@ export function describeTaskChange(
         : ["Item da checklist convertido em subtarefa"];
     case "task.labels":
       return describeLabels(before, after);
+    case "task.dependency.add":
+    case "task.dependency.remove":
+      return describeDependency(
+        action === "task.dependency.add",
+        action === "task.dependency.add" ? after : before,
+      );
     case "task.fieldValue":
       return [
         arrow(

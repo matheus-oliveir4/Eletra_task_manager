@@ -130,6 +130,11 @@ export const updateTaskSchema = withDateOrder(
     taskId: idSchema,
     version: versionSchema,
     listId: optionalId,
+    /** D24: confirma o vencimento depois do início de sucessoras. */
+    confirmImpact: z
+      .enum(["", "true"])
+      .optional()
+      .transform((value) => value === "true"),
   }),
 );
 export type UpdateTaskInput = z.infer<typeof updateTaskSchema>;

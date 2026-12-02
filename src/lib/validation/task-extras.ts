@@ -1,6 +1,11 @@
 import { z } from "zod";
 import { CUSTOM_FIELD_TYPES, isSelectType } from "@/lib/custom-fields";
 import { nameKey } from "@/lib/projects";
+import {
+  DEPENDENCY_EFFECTS,
+  DEPENDENCY_KINDS,
+  type DependencyEffect,
+} from "@/lib/task-dependencies";
 import { STATUS_COLORS } from "@/lib/tasks";
 import { idSchema, versionSchema } from "@/lib/validation/common";
 import { idListSchema, isSameOrderSet } from "@/lib/validation/workflow";
@@ -219,3 +224,56 @@ export const taskFieldValueSchema = z.object({
   value: z.string().max(2000, "Valor longo demais.").default(""),
 });
 export type TaskFieldValueInput = z.infer<typeof taskFieldValueSchema>;
+
+/** "Aguarda" (a outra é a predecessora) ou "Libera" (a outra é a sucessora). */
+export const DEPENDENCY_DIRECTIONS = ["waits", "releases"] as const;
+export type DependencyDirection = (typeof DEPENDENCY_DIRECTIONS)[number];
+
+const OTHER_TASK_REQUIRED = "Escolha a tarefa.";
+
+/** D20: `BLOCKS` exige efeito; `RELATED` não tem efeito nem direção. */
+export const addDependencySchema = z
+  .object({
+    taskId: idSchema,
+    otherTaskId: z
+      .string(OTHER_TASK_REQUIRED)
+      .min(1, OTHER_TASK_REQUIRED)
+      .max(64, OTHER_TASK_REQUIRED),
+    kind: z.enum(DEPENDENCY_KINDS, "Escolha o tipo."),
+    direction: z
+      .enum(DEPENDENCY_DIRECTIONS, "Escolha a direção.")
+      .default("waits"),
+    effect: z
+      .union([z.literal(""), z.enum(DEPENDENCY_EFFECTS)], "Escolha o efeito.")
+      .optional(),
+  })
+  .superRefine((data, ctx) => {
+    if (data.otherTaskId === data.taskId)
+      ctx.addIssue({
+        code: "custom",
+        path: ["otherTaskId"],
+        message: "Escolha outra tarefa.",
+      });
+    if (data.kind === "BLOCKS" && !data.effect)
+      ctx.addIssue({
+        code: "custom",
+        path: ["effect"],
+        message: "Escolha o efeito.",
+      });
+  })
+  .transform((data) => ({
+    taskId: data.taskId,
+    otherTaskId: data.otherTaskId,
+    kind: data.kind,
+    direction: data.kind === "BLOCKS" ? data.direction : ("waits" as const),
+    effect: data.kind === "BLOCKS" ? (data.effect as DependencyEffect) : null,
+  }));
+export type AddDependencyInput = z.infer<typeof addDependencySchema>;
+
+/** `taskId` é a tarefa da página (uma das duas pontas). */
+export const removeDependencySchema = z.object({
+  taskId: idSchema,
+  dependencyId: idSchema,
+  version: versionSchema,
+});
+export type RemoveDependencyInput = z.infer<typeof removeDependencySchema>;

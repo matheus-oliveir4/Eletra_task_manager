@@ -23,6 +23,8 @@ import {
   updateTaskSchema,
 } from "@/lib/validation/tasks";
 import {
+  addDependencySchema,
+  removeDependencySchema,
   taskFieldValueSchema,
   taskLabelsSchema,
 } from "@/lib/validation/task-extras";
@@ -41,6 +43,7 @@ import {
   toggleChecklistItem,
   updateChecklistItem,
 } from "@/server/tasks/checklist";
+import { addDependency, removeDependency } from "@/server/tasks/dependencies";
 import { setTaskFieldValue } from "@/server/tasks/fields";
 import { setTaskLabels } from "@/server/tasks/labels";
 import {
@@ -125,11 +128,27 @@ export async function quickCreateTaskAction(
   );
 }
 
+/** D24: sem confirmação, o vencimento que passa do início de sucessoras volta para a tela confirmar. */
 export async function updateTaskAction(
   _prev: FormState,
   formData: FormData,
 ): Promise<FormState> {
-  return run(formData, updateTaskSchema, updateTask, () => "Tarefa salva.");
+  const actor = await requireUser();
+  const values = formValues(formData);
+  const parsed = updateTaskSchema.safeParse(values);
+  if (!parsed.success) return validationError(parsed.error, values);
+  try {
+    const result = await updateTask(actor, parsed.data);
+    if ("affected" in result) return { ...result, values };
+    revalidateTasks(result.projectId);
+    return {
+      status: "success",
+      message: "Tarefa salva.",
+      data: { number: result.number },
+    };
+  } catch (error) {
+    return toErrorState(error, values);
+  }
 }
 
 export async function assignTaskAction(
@@ -303,6 +322,30 @@ export async function setTaskLabelsAction(
     taskLabelsSchema,
     setTaskLabels,
     () => "Etiquetas salvas.",
+  );
+}
+
+export async function addDependencyAction(
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  return run(
+    formData,
+    addDependencySchema,
+    addDependency,
+    () => "Dependência adicionada.",
+  );
+}
+
+export async function removeDependencyAction(
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  return run(
+    formData,
+    removeDependencySchema,
+    removeDependency,
+    () => "Dependência removida.",
   );
 }
 

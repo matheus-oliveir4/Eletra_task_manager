@@ -29,6 +29,11 @@ import { db } from "@/server/db";
 import type { Prisma } from "@/generated/prisma/client";
 import { DomainError } from "@/server/errors";
 import {
+  assertDependenciesAllow,
+  dateImpact,
+  type DateImpact,
+} from "@/server/tasks/dependencies";
+import {
   NO_PROJECT_ACCESS_MESSAGE,
   PROJECT_ARCHIVED_MESSAGE,
   TASK_ARCHIVED_MESSAGE,
@@ -313,10 +318,14 @@ export async function writableTask(
   return access;
 }
 
+/**
+ * Sem mudança não grava. Vencimento novo depois do início de sucessoras pede confirmação (D24): sem
+ * `confirmImpact`, devolve as afetadas e não grava nada.
+ */
 export async function updateTask(
   actor: Actor,
   input: UpdateTaskInput,
-): Promise<TaskRef> {
+): Promise<TaskRef | DateImpact> {
   const access = await writableTask(
     actor,
     input.taskId,
@@ -345,8 +354,13 @@ export async function updateTask(
   );
   if (!changes) return refOf(task);
 
-  await db.$transaction(async (tx) => {
+  const impact = await db.$transaction(async (tx) => {
     await lockTask(tx, task.id);
+    // Com o projeto travado, nenhuma dependência nova aparece até gravar.
+    if (!input.confirmImpact) {
+      const found = await dateImpact(tx, task, input.dueDate);
+      if (found) return found;
+    }
     const result = await tx.task.updateMany({
       where: { id: task.id, version: input.version, archivedAt: null },
       data: { ...data, version: { increment: 1 } },
@@ -362,8 +376,9 @@ export async function updateTask(
       before: changes.before,
       after: changes.after,
     });
+    return null;
   });
-  return refOf(task);
+  return impact ?? refOf(task);
 }
 
 /** D4: o novo responsável precisa ter acesso; se colaborava, sai da lista de colaboradores. */
@@ -531,7 +546,7 @@ export async function changeTaskStatus(
     await lockTask(tx, task.id);
     const status = await tx.taskStatus.findFirst({
       where: { id: input.statusId, projectId: task.projectId },
-      select: { id: true, name: true },
+      select: { id: true, name: true, category: true },
     });
     if (!status)
       throw new DomainError(
@@ -544,6 +559,13 @@ export async function changeTaskStatus(
       data: { statusId: status.id, version: { increment: 1 } },
     });
     if (result.count === 0) throw await conflictError(tx, "task", task.id);
+    // Depois da versão conferida, o status lido antes da transação é o atual; a recusa desfaz a escrita.
+    await assertDependenciesAllow(
+      tx,
+      task.id,
+      task.status.category,
+      status.category,
+    );
     await recordAudit(tx, {
       organizationId: actor.organizationId,
       actorId: actor.id,

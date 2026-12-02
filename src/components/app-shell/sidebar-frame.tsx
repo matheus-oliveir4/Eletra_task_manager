@@ -73,13 +73,15 @@ export function SidebarFrame({
               <Button
                 type="button"
                 variant="ghost"
-                size="icon-lg"
+                size="icon"
                 aria-label={toggleLabel}
                 aria-expanded={!collapsed}
                 aria-controls={SIDEBAR_ID}
                 onClick={toggle}
+                // 40 px como os links da barra (nenhum tamanho do Button tem 40 px). As cores seguem os links;
+                // o `aria-expanded` do ghost deixaria fundo fixo com a barra aberta, e o hover tem de vencê-lo.
                 className={cn(
-                  "text-sidebar-foreground size-10",
+                  "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground dark:hover:bg-sidebar-accent aria-expanded:text-sidebar-foreground aria-expanded:hover:bg-sidebar-accent aria-expanded:hover:text-sidebar-accent-foreground size-10 aria-expanded:bg-transparent",
                   collapsed ? "justify-self-center" : "justify-self-start",
                 )}
               >

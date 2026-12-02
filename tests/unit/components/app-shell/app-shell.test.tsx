@@ -161,4 +161,25 @@ describe("AppShell", () => {
     expect(aside).toHaveTextContent("Task Manager");
     expect(document.cookie).toContain("eletra-barra=aberta");
   });
+
+  it("o botão da barra usa as cores da barra, sem fundo fixo quando aberta", () => {
+    render(
+      <AppShell user={user} canManageUsers>
+        <p>x</p>
+      </AppShell>,
+    );
+    const toggle = screen.getByRole("button", {
+      name: "Recolher barra lateral",
+    });
+    expect(toggle).toHaveClass(
+      "size-10",
+      "text-sidebar-foreground",
+      "hover:bg-sidebar-accent",
+      "hover:text-sidebar-accent-foreground",
+      "aria-expanded:bg-transparent",
+    );
+    expect(toggle.className).not.toMatch(
+      /(^|\s)(aria-expanded:bg-muted|hover:bg-muted|size-9)(\s|$)/,
+    );
+  });
 });

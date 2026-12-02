@@ -1,8 +1,8 @@
 # Tarefa: layout de produtividade (lista, quadro e tarefa em painel)
 
 Pedido pela pessoa em 2026-12-01: trazer a praticidade do ClickUp para o Eletra e reduzir a rolagem nas telas de
-trabalho. **Aguarda aprovação da pessoa.** Regras de layout em `docs/design/layout.md` (prevalecem sobre a seção
-"Front-end e design" do `AGENTS.md` nesse aspecto). Plano em `docs/superpowers/plans/2026-12-01-layout-produtividade.md`.
+trabalho. **Aguarda aprovação da pessoa.** As regras de layout (L1 a L9) estão no `AGENTS.md`, seção "Front-end e
+design" → "Layout das telas de trabalho"; checklist visual em `docs/design/layout.md`. Plano em `docs/superpowers/plans/2026-12-01-layout-produtividade.md`.
 Referência visual em `docs/design/prototipos/`.
 
 ## Objetivo
@@ -14,7 +14,7 @@ quadro (Kanban), sem mudar o schema do banco.
 
 ## Requisitos
 
-- **R1. Largura e barra lateral (L1):** `PageContainer` com variantes `trabalho` (largura total) e `leitura`
+- **R1. Largura e barra lateral (AGENTS.md L1):** `PageContainer` com variantes `trabalho` (largura total) e `leitura`
   (`max-w-6xl`); `AppShell` sem `max-w` fixo no `main`. Barra lateral recolhível (256 px ↔ 56 px), estado em cookie
   `eletra-barra` lido no servidor; recolhida, cada item mostra só o ícone com `Tooltip` e nome acessível.
 - **R2. Cabeçalho e barra de ferramentas (L2, L3):** na página de tarefas, trilha + título + "Nova tarefa" numa linha,

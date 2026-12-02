@@ -3,7 +3,8 @@
 Material de referência para a tarefa de layout de produtividade
 (`docs/superpowers/specs/2026-12-01-layout-produtividade-design.md`). **Não é código para copiar.** Mostra o
 comportamento, a densidade e a disposição esperados; a implementação usa os componentes e tokens do projeto
-(`src/components/ui/`, `src/app/globals.css`) e segue `docs/design/layout.md`.
+(`src/components/ui/`, `src/app/globals.css`) e segue as regras L1 a L9 do `AGENTS.md` ("Layout das telas de
+trabalho"). A coluna "Regra" abaixo aponta para elas.
 
 ## `sprint-lista-quadro.html`
 

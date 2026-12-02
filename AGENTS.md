@@ -204,7 +204,6 @@ O loop de verificação deste projeto é: `npm run lint`, `npm run typecheck`, `
 
 ## Front-end e design
 
-- **Layout das telas de trabalho** (lista de tarefas, quadro, tarefa em página ou painel, listas de projetos): siga `docs/design/layout.md`. Em largura, densidade, cabeçalho, barra de ferramentas, painel lateral e quadro, ele prevalece sobre os itens abaixo; nas demais regras desta seção (tokens, acessibilidade, estados, metadados, revisão visual) valem os itens abaixo.
 - Siga o design system do projeto: use os tokens e os componentes existentes em vez de valores soltos (cores em hexadecimal, tamanhos arbitrários) ou componentes duplicados. Se faltar algo, crie no design system e reutilize.
 - Busque um visual intencional e coerente com a identidade do projeto, evitando a aparência de template genérico.
 - Projete mobile-first e confira os pontos de quebra principais (celular, tablet e desktop), sem rolagem horizontal.
@@ -213,6 +212,23 @@ O loop de verificação deste projeto é: `npm run lint`, `npm run typecheck`, `
 - Use `next/image` para imagens e `next/font` para fontes; evite mudança de layout durante o carregamento.
 - Cada página tem título e metadados próprios (Metadata API do Next.js).
 - Antes de considerar uma tarefa de interface pronta, abra a tela no navegador, confira em desktop e mobile (e nos dois temas, se houver), compare com o design de referência e anexe capturas de tela ao resumo.
+
+### Layout das telas de trabalho
+
+Referência de experiência: ClickUp (lista de sprint, quadro e tarefa em painel lateral). Protótipo navegável, capturas e diferenças intencionais em `docs/design/prototipos/`; checklist de revisão visual em `docs/design/layout.md`. As regras abaixo valem para toda tela nova ou alterada.
+
+- **Telas de trabalho:** lista de tarefas, quadro, tarefa (página e painel), "Meu trabalho" e listas de projetos. **Telas de leitura e formulário:** login, perfil, administração, configurações, criação de projeto ou tarefa.
+- **Princípio:** nas telas de trabalho, o conteúdo principal (as tarefas) aparece no primeiro quadro da tela, sem rolar. Controles de uso eventual ficam recolhidos (popover, aba, painel), nunca empilhados acima do conteúdo.
+- **L1. Largura:** telas de trabalho usam a largura total (sem `max-w-*` no conteúdo, `px-4 md:px-6`); telas de leitura e formulário usam `max-w-6xl mx-auto` (componente `PageContainer`, variantes `trabalho` e `leitura`). A barra lateral é recolhível: 256 px aberta, 56 px recolhida (só ícones, com `Tooltip` e nome acessível); o estado fica no cookie `eletra-barra`, lido no servidor para não piscar.
+- **L2. Cabeçalho:** nas telas de trabalho, trilha, título e ação principal numa linha só, sem parágrafo de descrição (descrição só no estado vazio).
+- **L3. Barra de ferramentas:** uma linha (quebra no celular) com abas de visualização, busca, botão Filtro, agrupamento e densidade. Filtros num `Popover`; os ativos viram chips removíveis abaixo da barra, com "Limpar filtros". Filtros continuam em formulário GET, com endereço compartilhável. Criação rápida no rodapé de cada grupo (lista) ou coluna (quadro), não acima da tabela.
+- **L4. Densidade:** uma tarefa ocupa uma linha (número, título, contadores e etiquetas; título com reticências e texto completo no `title` e no nome acessível). Duas densidades: confortável (40 px) e compacta (32 px), no cookie `eletra-densidade`. Grupos recolhíveis com quantidade e progresso. Primeira coluna fixa (`sticky left-0`) quando a tabela rola na horizontal.
+- **L5. Painel lateral:** clicar numa tarefa na lista ou no quadro abre um `Sheet` à direita (`sm:max-w-xl`) por rota interceptada; o endereço é o da tarefa, então o link é compartilhável e recarregar abre a página inteira. O painel tem anterior, próxima, "Abrir em página inteira" e fechar; Esc fecha e devolve o foco à linha. Página e painel usam o mesmo componente (`TaskDetail`).
+- **L6. Tarefa em abas:** cabeçalho fixo (número, título, status, prioridade) e abas Detalhes, Subtarefas, Checklist e Atividade, com a aba no endereço (`?aba=`). Detalhes em lista "rótulo à esquerda, valor à direita", com edição no lugar dos campos que já têm action própria; campos vazios recolhidos atrás de "Mostrar N campos vazios".
+- **L7. Quadro (Kanban):** mesma página e mesma consulta da lista, com `?visao=quadro`; colunas pelo agrupamento (status por padrão). Toda ação de arrastar tem alternativa sem arrastar (menu "Mover para…", WCAG 2.5.7). Recusa do servidor (conflito de `version`, regra de fluxo) devolve o cartão e mostra o aviso do `sonner`.
+- **L8. Navegação rápida:** `Ctrl+K`/`⌘K` abre a paleta global (`CommandDialog`) com tarefas e projetos que a pessoa pode ver e ações rápidas; a busca roda no servidor com a permissão aplicada. Atalhos não disparam dentro de campos de texto.
+- **L9. Celular:** abaixo de `md`, a lista vira cartões (`TaskCard`), o painel ocupa a tela inteira e o quadro rola na horizontal com uma coluna por tela; a página nunca rola na horizontal, só a tabela e o quadro dentro do próprio contêiner.
+- **Conflitos:** se uma destas regras conflitar com acessibilidade WCAG 2.2 AA, a acessibilidade vence; registre o caso em `docs/design/layout.md`. Mudança nestas regras exige aprovação da pessoa e é feita aqui, não em outro arquivo.
 
 ## Branches e homologação antes da produção
 

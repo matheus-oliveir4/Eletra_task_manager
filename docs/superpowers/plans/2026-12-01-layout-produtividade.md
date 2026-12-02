@@ -9,7 +9,8 @@
 sem mudar o schema.
 
 **Especificação:** `docs/superpowers/specs/2026-12-01-layout-produtividade-design.md`.
-**Regras de layout (prevalecem sobre "Front-end e design" do `AGENTS.md`):** `docs/design/layout.md`.
+**Regras de layout:** `AGENTS.md`, seção "Front-end e design" → "Layout das telas de trabalho" (L1 a L9).
+**Checklist visual:** `docs/design/layout.md`.
 **Referência visual:** `docs/design/prototipos/sprint-lista-quadro.html` e `docs/design/prototipos/capturas/`
 (leia o README da pasta, com as diferenças intencionais). O protótipo é referência de comportamento e densidade;
 cores, fontes e componentes vêm do design system do projeto. Ao fechar cada etapa, compare a tela com a captura
@@ -55,7 +56,8 @@ memória).
 | `src/server/search.ts` | novo: consulta com escopo de acesso |
 | `src/lib/validation/search.ts` | novo: Zod da busca |
 | `src/components/app-shell/command-palette.tsx` | novo, cliente: `CommandDialog`, atalho, resultados |
-| `docs/design/layout.md` | regras; atualizar se alguma decisão mudar |
+| `AGENTS.md` (L1 a L9) | regras; só muda com aprovação da pessoa |
+| `docs/design/layout.md` | checklist visual e registro de exceções |
 
 ---
 
@@ -197,7 +199,7 @@ Testes primeiro:
 
 - [ ] Axe em lista, quadro, painel e paleta, claro e escuro (critério 9).
 - [ ] Capturas 1366×768 e 390×844, claro e escuro, de lista, quadro e painel, anexadas ao resumo.
-- [ ] Atualizar `docs/design/layout.md` com qualquer desvio aprovado e `docs/tarefas/04-layout-produtividade.md`
+- [ ] Registrar em `docs/design/layout.md` qualquer exceção aprovada (as regras do `AGENTS.md` só mudam com aprovação) e `docs/tarefas/04-layout-produtividade.md`
   com lições das revisões.
 - [ ] Push em `homologacao`, Preview `Ready`, validação na URL da branch.
 

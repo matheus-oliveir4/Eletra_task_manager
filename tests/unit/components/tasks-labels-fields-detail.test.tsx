@@ -503,7 +503,7 @@ describe("revisão da Etapa 4: avisos do LabelPicker", () => {
     );
     expect(
       screen.getByText(
-        "O projeto ainda não tem etiquetas. Quem administra cria nas configurações.",
+        "Nenhuma etiqueta ativa no projeto. Quem administra cria ou restaura nas configurações.",
       ),
     ).toBeInTheDocument();
   });

@@ -209,8 +209,8 @@ export function LabelPicker({
       ) : null}
       {canEdit && options.length === 0 ? (
         <p className="text-muted-foreground text-xs">
-          O projeto ainda não tem etiquetas. Quem administra cria nas
-          configurações.
+          Nenhuma etiqueta ativa no projeto. Quem administra cria ou restaura
+          nas configurações.
         </p>
       ) : null}
     </div>

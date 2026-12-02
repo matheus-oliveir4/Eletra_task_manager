@@ -162,6 +162,7 @@ export async function createTask(options: {
   parentId?: string;
   assigneeId?: string;
   statusName?: string;
+  startDate?: string;
   dueDate?: string;
   archived?: boolean;
 }) {
@@ -199,6 +200,7 @@ export async function createTask(options: {
       title: options.title ?? `Tarefa ${taskSeq}`,
       statusId: status.id,
       assigneeId: options.assigneeId ?? null,
+      startDate: options.startDate ? new Date(options.startDate) : null,
       dueDate: options.dueDate ? new Date(options.dueDate) : null,
       archivedAt: options.archived ? new Date() : null,
       createdById: options.createdById,

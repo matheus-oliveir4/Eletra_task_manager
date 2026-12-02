@@ -222,6 +222,34 @@ describe("describeTaskChange", () => {
     expect(change("MULTI_SELECT", "X, Z", "Y")).toEqual(["Campo: X, Z → Y"]);
   });
 
+  it("dependência criada e removida, do ponto de vista de cada tarefa (D33)", () => {
+    const added = (relation: string, effect: string | null) =>
+      describeTaskChange("task.dependency.add", null, {
+        relation,
+        otherNumber: 12,
+        effect,
+      });
+    const removed = (relation: string) =>
+      describeTaskChange(
+        "task.dependency.remove",
+        { relation, otherNumber: 15, effect: "ALERT" },
+        null,
+      );
+    expect(added("waits", "BLOCK_START")).toEqual([
+      "Passou a aguardar T-12 (Impede iniciar)",
+    ]);
+    expect(added("releases", "BLOCK_FINISH")).toEqual([
+      "Passou a liberar T-12 (Impede concluir)",
+    ]);
+    expect(added("related", null)).toEqual(["Relacionada a T-12"]);
+    expect(removed("waits")).toEqual(["Deixou de aguardar T-15"]);
+    expect(removed("releases")).toEqual(["Deixou de liberar T-15"]);
+    expect(removed("related")).toEqual(["Deixou de ser relacionada a T-15"]);
+    expect(describeTaskChange("task.dependency.add", null, null)).toEqual([
+      "Dependências alteradas",
+    ]);
+  });
+
   it("ação desconhecida não quebra a linha do tempo", () => {
     expect(describeTaskChange("task.algo", null, null)).toEqual([
       "Tarefa alterada",

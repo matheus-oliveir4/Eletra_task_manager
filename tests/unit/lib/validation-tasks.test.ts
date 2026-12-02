@@ -243,6 +243,19 @@ describe("updateTaskSchema", () => {
     expect(updateTaskSchema.parse({ ...base, listId: "" }).listId).toBeNull();
   });
 
+  it("confirmImpact é opcional e só 'true' confirma (D24)", () => {
+    expect(updateTaskSchema.parse(base).confirmImpact).toBe(false);
+    expect(
+      updateTaskSchema.parse({ ...base, confirmImpact: "true" }).confirmImpact,
+    ).toBe(true);
+    expect(
+      updateTaskSchema.parse({ ...base, confirmImpact: "" }).confirmImpact,
+    ).toBe(false);
+    expect(
+      updateTaskSchema.safeParse({ ...base, confirmImpact: "sim" }).success,
+    ).toBe(false);
+  });
+
   it.each(["0", "abc", ""])("recusa a versão %j", (version) => {
     expect(updateTaskSchema.safeParse({ ...base, version }).success).toBe(
       false,

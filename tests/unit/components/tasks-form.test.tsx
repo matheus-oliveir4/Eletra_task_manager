@@ -222,6 +222,99 @@ describe("TaskForm", () => {
     );
     expect(screen.getByLabelText("Título")).toHaveValue("Meu título");
   });
+
+  it("D24: mostra as sucessoras afetadas; Voltar mantém o digitado e Salvar mesmo assim confirma", async () => {
+    const values = (data: FormData) =>
+      Object.fromEntries(
+        [...data].filter(
+          (entry): entry is [string, string] => typeof entry[1] === "string",
+        ),
+      );
+    actions.updateTaskAction.mockImplementation(
+      async (_prev: unknown, data: FormData) =>
+        data.get("confirmImpact") === "true"
+          ? { status: "success", message: "Tarefa salva." }
+          : {
+              status: "needs_confirmation",
+              message:
+                "O novo vencimento passa do início de 1 tarefa que aguarda T-3.",
+              affected: [
+                {
+                  number: 8,
+                  title: "Compra de cabos",
+                  startDate: "2026-12-10",
+                },
+              ],
+              values: values(data),
+            },
+    );
+    render(
+      <TaskForm
+        mode="edit"
+        action={actions.updateTaskAction}
+        projectId="p1"
+        timeZone={timeZone}
+        lists={lists}
+        initial={{
+          id: "t3",
+          version: 2,
+          title: "Projeto elétrico",
+          description: null,
+          type: "ACTIVITY",
+          acceptanceCriteria: null,
+          priority: "MEDIUM",
+          listId: "l1",
+          startDate: null,
+          dueDate: "2026-12-05",
+          estimateMinutes: null,
+        }}
+      />,
+    );
+    const due = screen.getByLabelText("Vencimento (opcional)");
+    await userEvent.clear(due);
+    await userEvent.type(due, "2026-12-15");
+    const save = screen.getByRole("button", { name: "Salvar alterações" });
+    await userEvent.click(save);
+
+    const dialog = await screen.findByRole("alertdialog", {
+      name: "Confirmar o novo vencimento",
+    });
+    expect(dialog).toHaveTextContent(
+      "O novo vencimento passa do início de 1 tarefa que aguarda T-3.",
+    );
+    expect(dialog).toHaveTextContent("T-8 · Compra de cabos");
+    expect(dialog).toHaveTextContent("início em 10/12/2026");
+    expect(dialog).toHaveTextContent("Nenhuma tarefa será reagendada.");
+    expect(sentData(actions.updateTaskAction).get("confirmImpact")).toBe("");
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Voltar e ajustar" }),
+    );
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(screen.getByLabelText("Vencimento (opcional)")).toHaveValue(
+      "2026-12-15",
+    );
+    await vi.waitFor(() =>
+      expect(screen.getByLabelText("Vencimento (opcional)")).toHaveFocus(),
+    );
+
+    await userEvent.click(save);
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Salvar mesmo assim" }),
+    );
+    await vi.waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith("Tarefa salva."),
+    );
+    const last = actions.updateTaskAction.mock.calls.at(-1)![1] as FormData;
+    expect(keysOf(last)).toEqual(shapeKeys(updateTaskSchema));
+    expect(updateTaskSchema.parse(values(last))).toMatchObject({
+      taskId: "t3",
+      version: 2,
+      dueDate: "2026-12-15",
+      confirmImpact: true,
+    });
+    expect(actions.updateTaskAction).toHaveBeenCalledTimes(3);
+  });
 });
 
 describe("QuickCreate", () => {

@@ -14,6 +14,8 @@ import {
   updateFieldSchema,
   updateLabelSchema,
   updateOptionSchema,
+  addDependencySchema,
+  removeDependencySchema,
 } from "@/lib/validation/task-extras";
 
 const errorPaths = (result: {
@@ -321,5 +323,72 @@ describe("etiquetas e valores da tarefa", () => {
         }),
       ),
     ).toEqual(["value"]);
+  });
+});
+
+describe("dependências (D20)", () => {
+  const base = {
+    taskId: "t1",
+    otherTaskId: "t2",
+    kind: "BLOCKS",
+    direction: "waits",
+    effect: "BLOCK_START",
+  };
+
+  it("aceita BLOCKS com efeito e direção", () => {
+    expect(addDependencySchema.parse(base)).toEqual(base);
+    expect(
+      addDependencySchema.parse({ ...base, direction: "releases" }).direction,
+    ).toBe("releases");
+  });
+
+  it("RELATED não tem efeito nem direção", () => {
+    expect(
+      addDependencySchema.parse({ ...base, kind: "RELATED", effect: "" }),
+    ).toEqual({ ...base, kind: "RELATED", direction: "waits", effect: null });
+    expect(
+      addDependencySchema.parse({
+        ...base,
+        kind: "RELATED",
+        direction: "releases",
+      }),
+    ).toMatchObject({ direction: "waits", effect: null });
+  });
+
+  it("BLOCKS sem efeito é recusado no campo do efeito", () => {
+    const result = addDependencySchema.safeParse({ ...base, effect: "" });
+    expect(errorPaths(result)).toEqual(["effect"]);
+    expect(messages(result)).toEqual(["Escolha o efeito."]);
+  });
+
+  it("recusa a própria tarefa, tarefa vazia, tipo, efeito e direção inválidos", () => {
+    expect(
+      errorPaths(addDependencySchema.safeParse({ ...base, otherTaskId: "t1" })),
+    ).toEqual(["otherTaskId"]);
+    expect(
+      messages(addDependencySchema.safeParse({ ...base, otherTaskId: "" })),
+    ).toEqual(["Escolha a tarefa."]);
+    for (const [key, value] of [
+      ["kind", "DEPENDS"],
+      ["effect", "STOP"],
+      ["direction", "both"],
+    ])
+      expect(
+        errorPaths(addDependencySchema.safeParse({ ...base, [key]: value })),
+      ).toEqual([key]);
+  });
+
+  it("remover pede a dependência, a tarefa da página e a versão", () => {
+    expect(
+      removeDependencySchema.parse({
+        taskId: "t1",
+        dependencyId: "d1",
+        version: "2",
+      }),
+    ).toEqual({ taskId: "t1", dependencyId: "d1", version: 2 });
+    expect(
+      removeDependencySchema.safeParse({ taskId: "t1", dependencyId: "d1" })
+        .success,
+    ).toBe(false);
   });
 });

@@ -360,6 +360,19 @@ exemplo, 03a: tarefas, subtarefas, checklists e status; 03b: dependências, camp
   visual com spec temporária (não versionada): diálogo e barra, desktop e celular, dois temas, axe sem
   violação séria, sem rolagem horizontal. Commits `cb9beec` a `29047bd`. Suíte: 1576 testes, verificação completa verde. Próximo passo: revisão única da
   Etapa 6 (perguntar à pessoa) e Etapa 7 (E2E `tasks-03b.spec.ts`, axe e verificação), numa sessão nova.
+- 2026-12-03: revisão única da Etapa 6 da 03b (um subagente, pedida pela pessoa): conforme D30 e D31, desvios
+  declarados justificados; servidor, autorização e travas aprovados. Dois importantes corrigidos com teste
+  antes: (1) o foco caía no `body` depois de aplicar, arquivar, fechar o resumo e limpar a seleção (agora vai
+  para o resumo, para o título da barra ou para o título do primeiro grupo da lista, que ganhou
+  `tabIndex={-1}`); (2) lote só com falhas não revalidava, e a tela ficava com versões velhas, repetindo o
+  conflito (agora revalida se algo mudou ou falhou). Menores corrigidos: duplicar lê a lista da original sob
+  a trava (teste de corrida) e explica a principal arquivada; limite do título único (`TASK_TITLE_MAX`);
+  a cascata do lote conta só subtarefas ativas; o gatilho de arquivar mostra "Arquivando…" e ignora o
+  clique durante o envio; acima de 100 tarefas a barra avisa e não envia; o diálogo de duplicar diz que o
+  responsável só vai se ainda tiver acesso. Re-revisão aprovada. Commits `3a1f903` a `611480c`. Suíte: 1582
+  testes, verificação completa verde, push feito. **Etapa 6 da 03b concluída.** Próximo passo: Etapa 7 da
+  03b (E2E `tasks-03b.spec.ts`, telas novas no axe e no celular, limpeza da `ALLOWED` e verificação), numa
+  sessão nova.
 
 ## Lições e pendências
 
@@ -544,3 +557,17 @@ exemplo, 03a: tarefas, subtarefas, checklists e status; 03b: dependências, camp
   prende as dos testes seguintes); devolva `{ status: "idle" }`. Região viva (`role="status"`) fica sempre
   montada e vazia vira `sr-only`, não `display: none`. No `Checkbox`, classes de estado precisam da
   variante `dark:` própria, porque `dark:bg-input/30` vence no tema escuro.
+- Lição (revisão da Etapa 6 da 03b): quando a resposta de uma action desmonta o controle que tinha o foco
+  (seleção limpa, barra que some), leve o foco antes de desmontar a algo que fica (resumo com
+  `tabIndex={-1}`, título da barra ou do grupo); confira com `toHaveFocus` em cada saída, inclusive
+  "Limpar" e "Fechar". Uma action que não revalida quando só há falhas deixa a tela com versões velhas: a
+  pessoa repete o mesmo conflito sem saída. Valor que a transação usa (lista da original) é lido depois da
+  trava, não da leitura de acesso feita antes dela.
+- Pendências da revisão da Etapa 6 da 03b (menores, aceitas): (1) o lote lê o acesso duas ou três vezes
+  por tarefa (`applyTo`, `patchTask`, `updateTask`); com 100 tarefas, cerca de 300 leituras; passar a tarefa
+  conferida ao serviço; (2) a página envia `options` ao `BatchSelection` mesmo sem lote, e
+  `SelectGroupCheckbox` recebe as linhas completas (bastam `{ id, version }`); (3) sem teste de falha
+  parcial "sem permissão" por tarefa (com permissão por projeto, não ocorre); (4) o resumo focado fica
+  dentro do `role="status"`: um leitor de tela pode lê-lo duas vezes (inferido; conferir na validação);
+  (5) o `SubmitButton` usa `disabled` no botão focado durante o envio, contra a lição de `aria-disabled`
+  (componente anterior à 03b; rever à parte).

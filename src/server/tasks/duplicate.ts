@@ -1,6 +1,7 @@
 import "server-only";
 import { dateToDateOnly } from "@/lib/dates";
 import type { DuplicateTaskInput } from "@/lib/validation/task-extras";
+import { TASK_TITLE_MAX } from "@/lib/validation/tasks";
 import type { Actor } from "@/server/authz/policy";
 import {
   lockProjectRow,
@@ -24,11 +25,14 @@ import {
 } from "@/server/tasks/shared";
 
 const COPY_SUFFIX = " (cópia)";
-const TITLE_MAX = 200;
+const PARENT_ARCHIVED_MESSAGE =
+  "A tarefa principal está arquivada. Restaure-a para duplicar a subtarefa.";
 
 /** Título da cópia: o original com " (cópia)", encurtado para caber no limite do título. */
 export function copyTitle(title: string): string {
-  return title.slice(0, TITLE_MAX - COPY_SUFFIX.length).trimEnd() + COPY_SUFFIX;
+  return (
+    title.slice(0, TASK_TITLE_MAX - COPY_SUFFIX.length).trimEnd() + COPY_SUFFIX
+  );
 }
 
 /**
@@ -133,14 +137,15 @@ export async function duplicateTask(
     if (!locked) throw notFound();
     if (locked.archivedAt) throw invalidState(PROJECT_ARCHIVED_MESSAGE);
     const parent = task.parentId ? await lockParent(tx, task.parentId) : null;
-    if (parent?.archivedAt) throw invalidState(TASK_ARCHIVED_MESSAGE);
+    if (parent?.archivedAt) throw invalidState(PARENT_ARCHIVED_MESSAGE);
     const ids = await lockSubtree(tx, task.id, input.includeSubtasks);
-    if (task.listId) await lockActiveList(tx, task.listId);
-
     const sources = await tx.task.findMany({ where: { id: { in: ids } } });
-    const list = task.listId
+    // A lista vem da original já travada: lida antes da trava, poderia ser a de antes de uma mudança.
+    const listId = sources.find((source) => source.id === task.id)?.listId;
+    if (listId) await lockActiveList(tx, listId);
+    const list = listId
       ? await tx.taskList.findUniqueOrThrow({
-          where: { id: task.listId },
+          where: { id: listId },
           select: { id: true, name: true },
         })
       : null;

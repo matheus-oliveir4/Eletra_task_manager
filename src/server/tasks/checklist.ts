@@ -8,6 +8,7 @@ import type {
   UpdateChecklistItemInput,
 } from "@/lib/validation/tasks";
 import type { Prisma } from "@/generated/prisma/client";
+import { TASK_TITLE_MAX } from "@/lib/validation/tasks";
 import { MAX_ORDERED_ITEMS } from "@/lib/validation/workflow";
 import {
   conflictError,
@@ -27,7 +28,7 @@ import {
 import { invalidState, notFound } from "@/server/tasks/shared";
 
 /** O título da tarefa vai até 200 caracteres; o item, até 500 (D14 converte o texto em título). */
-const MAX_TITLE_LENGTH = 200;
+const MAX_TITLE_LENGTH = TASK_TITLE_MAX;
 const TITLE_TOO_LONG_MESSAGE =
   "O título de uma tarefa tem no máximo 200 caracteres. Encurte o item antes de transformá-lo.";
 

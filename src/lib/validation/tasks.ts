@@ -44,11 +44,17 @@ const estimateSchema = z
     return minutes;
   });
 
+/** Limite do título da tarefa (o duplicar encurta o título da cópia para caber o sufixo). */
+export const TASK_TITLE_MAX = 200;
+
 const titleSchema = z
   .string("Informe o título.")
   .trim()
   .min(1, "Informe o título.")
-  .max(200, "O título deve ter no máximo 200 caracteres.");
+  .max(
+    TASK_TITLE_MAX,
+    `O título deve ter no máximo ${TASK_TITLE_MAX} caracteres.`,
+  );
 
 const taskFieldsObject = z.object({
   title: titleSchema,

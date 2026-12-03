@@ -1,5 +1,6 @@
 import "server-only";
-import { dateOnlyToDate } from "@/lib/dates";
+import { dateOnlyToDate, dateToDateOnly } from "@/lib/dates";
+import type { ProjectPriority } from "@/lib/projects";
 import { MAX_TASK_DEPTH, formatTaskNumber } from "@/lib/tasks";
 import type {
   ArchiveTaskInput,
@@ -60,7 +61,7 @@ export const refOf = (task: TaskRef): TaskRef => ({
 type ProjectRef = { id: string; organizationId: string; managerId: string };
 
 /** D4: responsável ou colaborador precisa ser usuário ativo com acesso ao projeto, conferido agora. */
-async function assertProjectMember(
+export async function assertProjectMember(
   project: ProjectRef,
   userId: string,
   field: string,
@@ -115,7 +116,7 @@ export async function lockActiveList(
 }
 
 /** Lista ativa do projeto; a lista atual de uma tarefa é aceita mesmo se nada mudar. */
-async function activeListOf(projectId: string, listId: string | null) {
+export async function activeListOf(projectId: string, listId: string | null) {
   const list = listId
     ? await db.taskList.findFirst({
         where: { id: listId, projectId, archivedAt: null },
@@ -383,6 +384,42 @@ export async function updateTask(
     return null;
   });
   return impact ?? refOf(task);
+}
+
+/**
+ * Lote (D31): muda só a prioridade ou a lista, com os demais campos como estão na versão vista (a mesma
+ * conferida por `writableTask`). Não muda datas, então nunca pede a confirmação de D24.
+ */
+export async function patchTask(
+  actor: Actor,
+  input: {
+    taskId: string;
+    version: number;
+    priority?: ProjectPriority;
+    listId?: string;
+  },
+): Promise<TaskRef> {
+  const { task } = await writableTask(
+    actor,
+    input.taskId,
+    "task.update",
+    input.version,
+  );
+  await updateTask(actor, {
+    taskId: task.id,
+    version: input.version,
+    title: task.title,
+    description: task.description,
+    type: task.type,
+    acceptanceCriteria: task.acceptanceCriteria,
+    priority: input.priority ?? task.priority,
+    startDate: dateToDateOnly(task.startDate),
+    dueDate: dateToDateOnly(task.dueDate),
+    estimate: task.estimateMinutes,
+    listId: input.listId ?? task.listId,
+    confirmImpact: true,
+  });
+  return refOf(task);
 }
 
 /** D4: o novo responsável precisa ter acesso; se colaborava, sai da lista de colaboradores. */

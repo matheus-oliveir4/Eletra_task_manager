@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { z } from "zod";
 import type { FormState } from "@/lib/form-state";
+import { batchSummary, type BatchResult } from "@/lib/task-batch";
 import { formatTaskNumber } from "@/lib/tasks";
 import {
   archiveTaskSchema,
@@ -24,6 +25,7 @@ import {
 } from "@/lib/validation/tasks";
 import {
   addDependencySchema,
+  batchSchema,
   duplicateTaskSchema,
   removeDependencySchema,
   taskFieldValueSchema,
@@ -45,6 +47,7 @@ import {
   updateChecklistItem,
 } from "@/server/tasks/checklist";
 import { addDependency, removeDependency } from "@/server/tasks/dependencies";
+import { batchUpdate } from "@/server/tasks/batch";
 import { duplicateTask } from "@/server/tasks/duplicate";
 import { setTaskFieldValue } from "@/server/tasks/fields";
 import { setTaskLabels } from "@/server/tasks/labels";
@@ -381,4 +384,25 @@ export async function duplicateTaskAction(
   }
   // Fora do try: o redirect lança NEXT_REDIRECT.
   redirect(`/projetos/${copy.projectId}/tarefas/${copy.number}`);
+}
+
+/**
+ * D31: sucesso mesmo com falhas parciais; `data` traz as contagens e, para cada falha, o número e o
+ * motivo. Revalida só se alguma tarefa mudou.
+ */
+export async function batchUpdateAction(
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState<BatchResult>> {
+  const actor = await requireUser();
+  const values = formValues(formData);
+  const parsed = batchSchema.safeParse(values);
+  if (!parsed.success) return validationError(parsed.error, values);
+  try {
+    const { projectId, ...result } = await batchUpdate(actor, parsed.data);
+    if (result.updated > 0) revalidateTasks(projectId);
+    return { status: "success", message: batchSummary(result), data: result };
+  } catch (error) {
+    return toErrorState(error, values);
+  }
 }

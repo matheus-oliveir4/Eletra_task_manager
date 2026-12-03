@@ -29,7 +29,7 @@ import {
 } from "@/server/tasks/workflow";
 
 const LIMIT_MESSAGE = `O projeto chegou ao limite de ${MAX_LABELS} etiquetas.`;
-const LABEL_UNAVAILABLE =
+export const LABEL_UNAVAILABLE =
   "Escolha etiquetas ativas deste projeto. Atualize a página e tente de novo.";
 
 const duplicateLabel = () =>

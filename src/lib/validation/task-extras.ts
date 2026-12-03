@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { CUSTOM_FIELD_TYPES, isSelectType } from "@/lib/custom-fields";
-import { nameKey } from "@/lib/projects";
+import { PROJECT_PRIORITIES, nameKey } from "@/lib/projects";
 import {
   DEPENDENCY_EFFECTS,
   DEPENDENCY_KINDS,
@@ -290,3 +290,102 @@ export const duplicateTaskSchema = z.object({
   includeSubtasks: checkboxSchema,
 });
 export type DuplicateTaskInput = z.infer<typeof duplicateTaskSchema>;
+
+/** D31: até 100 tarefas por lote. */
+export const MAX_BATCH = 100;
+
+export const BATCH_ACTIONS = [
+  "status",
+  "assignee",
+  "priority",
+  "list",
+  "addLabels",
+  "removeLabels",
+  "archive",
+] as const;
+export type BatchAction = (typeof BATCH_ACTIONS)[number];
+
+const BATCH_ITEM = /^([^:,\s]{1,64}):(\d{1,10})$/;
+
+/** "id:versão,id:versão": cada tarefa com a versão vista na tela (AC-20). */
+const batchItemsSchema = z
+  .string("Selecione ao menos uma tarefa.")
+  .max(MAX_BATCH * 2 * 80, `Selecione no máximo ${MAX_BATCH} tarefas.`)
+  .transform((value, ctx) => {
+    const parts = value.split(",").filter(Boolean);
+    const items: { taskId: string; version: number }[] = [];
+    for (const part of parts) {
+      const match = BATCH_ITEM.exec(part.trim());
+      const version = versionSchema.safeParse(match?.[2]);
+      if (!match || !version.success) {
+        ctx.addIssue({ code: "custom", message: "Seleção inválida." });
+        return z.NEVER;
+      }
+      items.push({ taskId: match[1], version: version.data });
+    }
+    return items;
+  })
+  .pipe(
+    z
+      .array(z.object({ taskId: idSchema, version: z.number() }))
+      .min(1, "Selecione ao menos uma tarefa.")
+      .max(MAX_BATCH, `Selecione no máximo ${MAX_BATCH} tarefas.`)
+      .refine(
+        (items) =>
+          new Set(items.map((item) => item.taskId)).size === items.length,
+        "Há tarefas repetidas.",
+      ),
+  );
+
+const requiredId = (message: string) =>
+  z.string(message).min(1, message).max(64, message);
+
+const batchLabelIds = optionalIdList(
+  MAX_TASK_LABELS,
+  `Escolha no máximo ${MAX_TASK_LABELS} etiquetas.`,
+).refine((ids) => ids.length > 0, "Escolha ao menos uma etiqueta.");
+
+const batchBase = { projectId: idSchema, items: batchItemsSchema };
+
+/** D31: uma ação por lote; o valor depende da ação. Lote não muda datas. */
+export const batchSchema = z.discriminatedUnion(
+  "action",
+  [
+    z.object({
+      ...batchBase,
+      action: z.literal("status"),
+      statusId: requiredId("Escolha um status."),
+    }),
+    z.object({
+      ...batchBase,
+      action: z.literal("assignee"),
+      assigneeId: z
+        .union([z.literal("").transform(() => null), idSchema])
+        .optional()
+        .transform((value) => value ?? null),
+    }),
+    z.object({
+      ...batchBase,
+      action: z.literal("priority"),
+      priority: z.enum(PROJECT_PRIORITIES, "Escolha uma prioridade válida."),
+    }),
+    z.object({
+      ...batchBase,
+      action: z.literal("list"),
+      listId: requiredId("Escolha uma lista."),
+    }),
+    z.object({
+      ...batchBase,
+      action: z.literal("addLabels"),
+      labelIds: batchLabelIds,
+    }),
+    z.object({
+      ...batchBase,
+      action: z.literal("removeLabels"),
+      labelIds: batchLabelIds,
+    }),
+    z.object({ ...batchBase, action: z.literal("archive") }),
+  ],
+  { error: "Escolha uma ação." },
+);
+export type BatchInput = z.infer<typeof batchSchema>;

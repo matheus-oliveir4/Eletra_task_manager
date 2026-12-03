@@ -10,6 +10,8 @@ Leia-o e siga-o na ordem, sem pular etapas. O `AGENTS.md` prevalece sobre ele.
 
 No Claude Code:
 
+- o `AGENTS.md` já está no contexto (o `CLAUDE.md` o importa): não o leia de novo no passo 1.1; leia só se
+  ele não aparecer no contexto;
 - delegue cada papel com a ferramenta de agentes (`Agent`), um subagente novo por papel, com o roteiro do
   papel em `docs/agentes/` preenchido no prompt;
 - modelos: implementador `sonnet`; revisores `opus`;

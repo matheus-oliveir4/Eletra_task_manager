@@ -7,10 +7,14 @@ Siga na ordem, sem pular etapas. O `AGENTS.md` prevalece sobre este roteiro.
 
 ## 1. Contexto
 
-1. Leia `AGENTS.md` inteiro.
-2. Leia o documento da tarefa longa em andamento em `docs/tarefas/` (hoje `docs/tarefas/03-tarefas.md`; projetos, homologação e Fundação, com suas lições, em `docs/tarefas/02-projetos-e-acesso.md`, `docs/tarefas/01-homologacao.md` e `docs/tarefas/00-fundacao.md`):
+1. Leia `AGENTS.md` inteiro (no Claude Code, se ele já veio carregado pelo `CLAUDE.md`, não leia de novo).
+2. Leia o documento da tarefa longa em andamento em `docs/tarefas/` (hoje `docs/tarefas/03-tarefas.md`):
    tabela de tarefas, "Como retomar" (próximo passo, comando de push, lições das revisões), decisões e
-   pendências.
+   pendências. Das tarefas fechadas, leia só as seções de lições e decisões, não o arquivo inteiro:
+   `docs/tarefas/02-projetos-e-acesso.md` ("Decisões" e "Lições e pendências") e `docs/tarefas/00-fundacao.md`
+   ("Como retomar" e "Decisões durante a execução"); `docs/tarefas/01-homologacao.md` só se a tarefa tocar
+   deploy, banco ou homologação. Os arquivos `*-historico.md` não são lidos ao retomar: consulte-os só quando
+   precisar do detalhe de uma etapa antiga.
 3. Confirme o estado real, sem presumir que nada mudou:
    - `git status --short --branch` e `git log --oneline -5`;
    - o último commit listado no documento deve ser o `HEAD` ou um ancestral dele;
@@ -53,6 +57,10 @@ sessão separada.
   um comando por vez:
   `npm test *> "$env:TEMP\test.log"; "EXIT=$LASTEXITCODE"; Get-Content "$env:TEMP\test.log" -Tail 40`.
 - Leia só a seção da tarefa no plano, pelo intervalo de linhas; o plano tem milhares de linhas.
+- Código: localize com `grep -n` e leia o trecho que importa, pelo intervalo de linhas. Leia o arquivo inteiro
+  quando for alterá-lo em vários pontos ou precisar entender o fluxo completo, mas não leia o mesmo arquivo
+  inteiro de novo se ele não mudou desde a última leitura. Economizar leitura nunca justifica supor como o
+  código funciona: na dúvida, leia.
 - Uma tarefa por sessão. Ao fechar uma tarefa, a próxima começa numa sessão nova.
 
 Fluxo:
@@ -81,7 +89,10 @@ Fluxo:
 2. Revise o diff final por cima (`git diff <base>..HEAD --stat` e os arquivos sensíveis).
 3. Publique: `git push origin homologacao`.
 4. Atualize o documento de estado: linha da tabela (situação, contagem de testes, commits), "Próximo passo",
-   lições novas das revisões, decisões e pendências. Commit `docs:` e push.
+   lições novas das revisões, decisões e pendências. Quando uma entrega for validada pela pessoa, mova as
+   entradas de "Estado" dela, sem alterar o texto, para `docs/tarefas/<NN>-<nome>-historico.md` e deixe no
+   lugar um resumo com o que as próximas etapas reaproveitam (arquivos, funções, padrões, decisões, migrations
+   aplicadas). Lições, decisões e pendências nunca vão para o histórico. Commit `docs:` e push.
 5. Entregue à pessoa: o que mudou, o que a revisão encontrou de mais sério, a verificação feita, o que ela deve
    conferir no navegador (telas) e as pendências.
 6. **Pare** e pergunte se deve seguir para a próxima tarefa.

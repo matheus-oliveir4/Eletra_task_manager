@@ -49,4 +49,20 @@ describe("Checkbox em formulário", () => {
     expect(new FormData(form()).get("finance")).toBe("on");
     expect(onCheckedChange.mock.calls).toEqual([[true]]);
   });
+
+  it("estado misto mostra um traço, não o visto de marcado", () => {
+    render(
+      <>
+        <Checkbox aria-label="misto" checked="indeterminate" />
+        <Checkbox aria-label="marcado" checked />
+      </>,
+    );
+    const mixed = screen.getByRole("checkbox", { name: "misto" });
+    expect(mixed.getAttribute("aria-checked")).toBe("mixed");
+    expect(mixed.querySelector("[data-icon='mixed']")).not.toBeNull();
+    expect(mixed.querySelector("[data-icon='checked']")).toBeNull();
+    const checked = screen.getByRole("checkbox", { name: "marcado" });
+    expect(checked.querySelector("[data-icon='checked']")).not.toBeNull();
+    expect(checked.querySelector("[data-icon='mixed']")).toBeNull();
+  });
 });

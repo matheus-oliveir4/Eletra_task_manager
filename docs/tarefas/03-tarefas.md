@@ -619,10 +619,10 @@ exemplo, 03a: tarefas, subtarefas, checklists e status; 03b: dependências, camp
 - Pendência (agravada em 2026-12-02): AC-02 e AC-19 de `projects.spec.ts` falham localmente até isolados.
   No AC-19 o toast "Projeto restaurado." aparece, mas a página continua mostrando "Projeto arquivado" além
   dos 5 s. Investigar numa sessão própria (atualização da página depois da action de restaurar).
-- Pendências da revisão da Etapa 5 da 03b: (1) **decisão da pessoa:** mudar a categoria de um status
-  (`updateStatus`) ou remover um status movendo as tarefas para outra categoria (`removeStatus`), em
-  `src/server/tasks/workflow.ts`, pode iniciar ou concluir sucessoras com predecessora pendente, sem passar
-  por D22; registrar como exceção de configuração ou conferir nessas operações; (2) a escolha de tarefa
+- Decisão (2026-12-03): mudar a categoria de um status (`updateStatus`) ou remover um status movendo as
+  tarefas para outra categoria (`removeStatus`), em `src/server/tasks/workflow.ts`, fica como exceção de
+  configuração de D22: não confere dependências (ação de administração e rara). Registrado na spec.
+- Pendências da revisão da Etapa 5 da 03b: (2) a escolha de tarefa
   oferece só as 1.000 mais recentes e vai inteira na página de quem edita; com projetos maiores, trocar por
   busca no servidor; (3) a rede de segurança P2002 de `addDependency` não tem teste (com a trava, nunca
   roda); (4) o diálogo de impacto de datas aparece antes da conferência de versão: numa corrida, a pessoa

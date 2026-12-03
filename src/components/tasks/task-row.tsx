@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { cn } from "cn";
 import { ProjectPriorityBadge } from "@/components/projects/project-badges";
+import { SelectTaskCheckbox } from "@/components/tasks/batch-selection";
 import { LabelChips } from "@/components/tasks/label-chip";
 import { StatusBadge } from "@/components/tasks/status-badge";
 import { TaskFlags, TaskNumber } from "@/components/tasks/task-badges";
@@ -64,14 +65,23 @@ function Due({ row }: { row: TaskRow }) {
 export function TaskTableRows({
   row,
   projectId,
+  selectable = false,
 }: {
   row: TaskRow;
   projectId: string;
+  selectable?: boolean;
 }) {
   const [expanded, setExpanded] = useState(false);
   return (
     <>
       <TableRow data-depth={row.depth}>
+        {selectable ? (
+          <TableCell className="w-10 align-top">
+            <div className="flex h-7 items-center">
+              <SelectTaskCheckbox row={row} />
+            </div>
+          </TableCell>
+        ) : null}
         <TableCell className="max-w-md whitespace-normal">
           <div className={cn("flex items-start gap-1", INDENT[row.depth])}>
             <Toggle
@@ -126,6 +136,7 @@ export function TaskTableRows({
               key={subtask.id}
               row={subtask}
               projectId={projectId}
+              selectable={selectable}
             />
           ))
         : null}
@@ -138,11 +149,13 @@ export function TaskCard({
   row,
   projectId,
   nested = false,
+  selectable = false,
 }: {
   row: TaskRow;
   projectId: string;
   /** Subtarefa aberta dentro de outro cartão: só um recuo com borda. */
   nested?: boolean;
+  selectable?: boolean;
 }) {
   const [expanded, setExpanded] = useState(false);
   return (
@@ -153,6 +166,11 @@ export function TaskCard({
       )}
     >
       <div className="flex items-start gap-1">
+        {selectable ? (
+          <div className="flex h-7 items-center pe-2">
+            <SelectTaskCheckbox row={row} />
+          </div>
+        ) : null}
         <div className="grid min-w-0 flex-1 gap-0.5">
           <TaskNumber number={row.number} />
           <Link
@@ -203,6 +221,7 @@ export function TaskCard({
               row={subtask}
               projectId={projectId}
               nested
+              selectable={selectable}
             />
           ))}
         </ul>

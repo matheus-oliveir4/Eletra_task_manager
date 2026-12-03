@@ -2,6 +2,7 @@ import { Plus } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { BackLink } from "@/components/tasks/back-link";
+import { BatchSelection } from "@/components/tasks/batch-selection";
 import { QuickCreate } from "@/components/tasks/quick-create";
 import { TaskFilters } from "@/components/tasks/task-filters";
 import { TaskTable } from "@/components/tasks/task-table";
@@ -45,6 +46,8 @@ export default async function TasksPage({ params, searchParams }: Props) {
   );
   const canCreate =
     result.canCreate && !filters.archived && result.lists.length > 0;
+  // D31: lote só nas tarefas ativas (a lista de arquivadas é só leitura).
+  const canBatch = result.canBatch && !filters.archived;
 
   return (
     <div className="grid gap-6">
@@ -90,13 +93,26 @@ export default async function TasksPage({ params, searchParams }: Props) {
           para ver as demais.
         </p>
       ) : null}
-      <TaskTable
+      <BatchSelection
         projectId={projectId}
-        groups={result.groups}
-        filtered={filtered}
-        archived={filters.archived}
-        canCreate={canCreate}
-      />
+        enabled={canBatch}
+        options={{
+          statuses: result.statuses,
+          lists: result.lists,
+          members: result.members,
+          labels: result.labels,
+        }}
+        timeZone={actor.organization.timezone}
+      >
+        <TaskTable
+          projectId={projectId}
+          groups={result.groups}
+          filtered={filtered}
+          archived={filters.archived}
+          canCreate={canCreate}
+          selectable={canBatch}
+        />
+      </BatchSelection>
     </div>
   );
 }

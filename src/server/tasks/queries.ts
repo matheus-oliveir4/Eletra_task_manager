@@ -77,6 +77,8 @@ export type TaskRow = {
   number: number;
   title: string;
   depth: number;
+  /** A versão vista na tela, para o lote (D31, AC-20). */
+  version: number;
   status: TaskStatusRef;
   priority: ProjectPriority;
   assignee: Ref | null;
@@ -111,6 +113,8 @@ export type TaskListResult = {
   labels: LabelChip[];
   filterFields: FilterField[];
   canCreate: boolean;
+  /** D31: seleção e ações em lote (Editar, projeto ativo). */
+  canBatch: boolean;
 };
 
 const statusSelect = {
@@ -133,6 +137,7 @@ const rowSelect = {
   number: true,
   title: true,
   depth: true,
+  version: true,
   parentId: true,
   listId: true,
   priority: true,
@@ -168,6 +173,7 @@ function toRow(task: RowData, today: string): TaskRow {
     number: task.number,
     title: task.title,
     depth: task.depth,
+    version: task.version,
     status: task.status,
     priority: task.priority,
     assignee: task.assignee,
@@ -444,6 +450,12 @@ export async function listTasks(
     labels: filterOptions.labels,
     filterFields: filterOptions.fields,
     canCreate: can(actor, "task.create", {
+      permission,
+      archived,
+      taskArchived: false,
+      involved: false,
+    }),
+    canBatch: can(actor, "task.batch", {
       permission,
       archived,
       taskArchived: false,

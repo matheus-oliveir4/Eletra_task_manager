@@ -10,7 +10,9 @@ import { revalidatePath } from "next/cache";
 import { requireUser, type CurrentUser } from "@/server/auth/session";
 import { db } from "@/server/db";
 import { FORBIDDEN_MESSAGE, NOT_FOUND_MESSAGE } from "@/server/errors";
+import { parseTaskListFilters } from "@/lib/validation/tasks";
 import { batchUpdateAction, restoreTaskAction } from "@/server/tasks/actions";
+import { listTasks } from "@/server/tasks/queries";
 import {
   createOrganization,
   createProject,
@@ -467,6 +469,36 @@ describe("batchUpdateAction (D31)", () => {
       ),
     ).toMatchObject({ status: "success" });
     expect((await reload(subsub)).archivedAt).toBeNull();
+  });
+
+  it("a lista oferece o lote só a quem edita o projeto ativo, com a versão de cada tarefa", async () => {
+    const w = await world();
+    await db.task.update({
+      where: { id: w.a.id },
+      data: { version: 4 },
+    });
+    const list = (user: TestUser) =>
+      listTasks(
+        {
+          id: user.id,
+          role: user.role,
+          status: user.status,
+          organizationId: user.organizationId,
+        },
+        w.project.id,
+        parseTaskListFilters({}),
+      );
+    const result = await list(w.editor);
+    expect(result.canBatch).toBe(true);
+    const rows = result.groups.flatMap((group) => group.rows);
+    expect(rows.find((row) => row.id === w.a.id)?.version).toBe(4);
+    expect((await list(w.viewer)).canBatch).toBe(false);
+    expect((await list(w.guest)).canBatch).toBe(false);
+    await db.project.update({
+      where: { id: w.project.id },
+      data: { archivedAt: new Date() },
+    });
+    expect((await list(w.editor)).canBatch).toBe(false);
   });
 
   it("recusa o lote sem permissão, sem acesso, em projeto arquivado e com entrada inválida, sem gravar", async () => {

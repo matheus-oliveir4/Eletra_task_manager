@@ -100,6 +100,7 @@ function row(extra: Partial<TaskRow> = {}): TaskRow {
     number: 12,
     title: "Trocar disjuntor",
     depth: 0,
+    version: 1,
     status: todo,
     priority: "HIGH",
     assignee: { id: "u2", name: "Ana" },
@@ -126,6 +127,7 @@ function listResult(extra: Partial<TaskListResult> = {}): TaskListResult {
     labels: [],
     filterFields: [],
     canCreate: true,
+    canBatch: false,
     ...extra,
   };
 }

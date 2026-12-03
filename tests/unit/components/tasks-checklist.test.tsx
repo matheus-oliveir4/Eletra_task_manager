@@ -415,6 +415,7 @@ describe("SubtaskSection", () => {
             number: 13,
             title: "Medir",
             depth: 1,
+            version: 1,
             status: {
               id: "s1",
               name: "Concluído",

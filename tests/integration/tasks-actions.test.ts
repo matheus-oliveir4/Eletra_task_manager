@@ -1177,6 +1177,7 @@ describe("getTaskDetail", () => {
       labels: false,
       fields: false,
       dependencies: false,
+      duplicate: false,
     });
 
     const grandchild = await getTaskDetail(

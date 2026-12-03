@@ -181,6 +181,8 @@ export function describeTaskChange(
 ): string[] {
   switch (action) {
     case "task.create":
+      if (typeof after?.duplicatedFrom === "number")
+        return [`Duplicada de ${formatTaskNumber(after.duplicatedFrom)}`];
       if (typeof after?.fromChecklistOf === "number")
         return [
           `Subtarefa criada a partir da checklist de ${formatTaskNumber(after.fromChecklistOf)}`,

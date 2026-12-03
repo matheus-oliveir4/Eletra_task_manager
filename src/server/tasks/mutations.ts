@@ -104,7 +104,10 @@ async function lockListIfActive(
   return rows.length > 0;
 }
 
-async function lockActiveList(tx: Prisma.TransactionClient, listId: string) {
+export async function lockActiveList(
+  tx: Prisma.TransactionClient,
+  listId: string,
+) {
   if (!(await lockListIfActive(tx, listId)))
     throw new DomainError("INVALID_STATE", LIST_INVALID_MESSAGE, {
       field: "listId",
@@ -126,7 +129,7 @@ async function activeListOf(projectId: string, listId: string | null) {
   return list;
 }
 
-type TaskFields = Pick<
+export type TaskFields = Pick<
   CreateTaskInput,
   | "title"
   | "description"
@@ -307,7 +310,8 @@ export async function writableTask(
     | "task.convertItem"
     | "task.archive"
     | "task.labels"
-    | "task.fields",
+    | "task.fields"
+    | "task.duplicate",
   version?: number,
 ) {
   const access = await getTaskAccessById(actor, taskId);
@@ -677,7 +681,10 @@ export async function unblockTask(
 }
 
 /** Trava a principal (FOR SHARE) para conferir que continua ativa até o fim da transação. */
-async function lockParent(tx: Prisma.TransactionClient, parentId: string) {
+export async function lockParent(
+  tx: Prisma.TransactionClient,
+  parentId: string,
+) {
   const [parent] = await tx.$queryRaw<
     { number: number; archivedAt: Date | null }[]
   >`SELECT "number", "archivedAt" FROM "task" WHERE "id" = ${parentId} FOR SHARE`;

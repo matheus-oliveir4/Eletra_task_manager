@@ -277,3 +277,16 @@ export const removeDependencySchema = z.object({
   version: versionSchema,
 });
 export type RemoveDependencyInput = z.infer<typeof removeDependencySchema>;
+
+/** Caixa de seleção ("on" marcada, ausente desmarcada) ou booleano das chamadas diretas. */
+const checkboxSchema = z
+  .union([z.boolean(), z.literal("on")], "Valor inválido.")
+  .optional()
+  .transform((value) => value === true || value === "on");
+
+/** D30: duplicar a tarefa, com a subárvore se marcado. */
+export const duplicateTaskSchema = z.object({
+  taskId: idSchema,
+  includeSubtasks: checkboxSchema,
+});
+export type DuplicateTaskInput = z.infer<typeof duplicateTaskSchema>;

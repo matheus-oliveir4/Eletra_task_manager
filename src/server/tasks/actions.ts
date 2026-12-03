@@ -24,6 +24,7 @@ import {
 } from "@/lib/validation/tasks";
 import {
   addDependencySchema,
+  duplicateTaskSchema,
   removeDependencySchema,
   taskFieldValueSchema,
   taskLabelsSchema,
@@ -44,6 +45,7 @@ import {
   updateChecklistItem,
 } from "@/server/tasks/checklist";
 import { addDependency, removeDependency } from "@/server/tasks/dependencies";
+import { duplicateTask } from "@/server/tasks/duplicate";
 import { setTaskFieldValue } from "@/server/tasks/fields";
 import { setTaskLabels } from "@/server/tasks/labels";
 import {
@@ -359,4 +361,24 @@ export async function setTaskFieldValueAction(
     setTaskFieldValue,
     () => "Campo salvo.",
   );
+}
+
+/** D30: em caso de sucesso abre a cópia. */
+export async function duplicateTaskAction(
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const actor = await requireUser();
+  const values = formValues(formData);
+  const parsed = duplicateTaskSchema.safeParse(values);
+  if (!parsed.success) return validationError(parsed.error, values);
+  let copy: TaskRef;
+  try {
+    copy = await duplicateTask(actor, parsed.data);
+    revalidateTasks(copy.projectId);
+  } catch (error) {
+    return toErrorState(error, values);
+  }
+  // Fora do try: o redirect lança NEXT_REDIRECT.
+  redirect(`/projetos/${copy.projectId}/tarefas/${copy.number}`);
 }

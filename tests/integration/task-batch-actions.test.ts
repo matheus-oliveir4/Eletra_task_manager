@@ -511,6 +511,27 @@ describe("batchUpdateAction (D31)", () => {
     expect((await reload(subsub)).archivedAt).toBeNull();
   });
 
+  it("subtarefa já arquivada antes do lote não conta na cascata da principal", async () => {
+    const w = await world();
+    const before = new Date("2026-11-01T12:00:00.000Z");
+    const sub = await w.task({ parentId: w.a.id, archived: true });
+    await db.task.update({
+      where: { id: sub.id },
+      data: { archivedAt: before },
+    });
+
+    const state = await batch(w, [w.a, sub], { action: "archive" });
+
+    expect(state).toMatchObject({
+      message: "1 tarefa alterada, 1 com falha.",
+      data: {
+        updated: 1,
+        failed: [{ number: sub.number, reason: TASK_ARCHIVED }],
+      },
+    });
+    expect((await reload(sub)).archivedAt).toEqual(before);
+  });
+
   it("a lista oferece o lote só a quem edita o projeto ativo, com a versão de cada tarefa", async () => {
     const w = await world();
     await db.task.update({

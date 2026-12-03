@@ -465,6 +465,24 @@ exemplo, 03a: tarefas, subtarefas, checklists e status; 03b: dependências, camp
   concluída.**
 - 2026-12-03: a pessoa decidiu manter a configuração de status como exceção de D22 (registrado na
   especificação). Próximo passo: Etapa 6 da 03b (duplicar e lote), numa sessão nova.
+- 2026-12-03 (03b, Etapa 6 concluída, falta a revisão): duplicar (D30) em `src/server/tasks/duplicate.ts`
+  (`duplicateTask`, `copyTitle`): trava projeto, principal (FOR SHARE), a subárvore ativa (FOR SHARE, por
+  nível e número) e a lista; copia por `insertTask` com `origin: { duplicatedFrom }` ("Duplicada de T-n"
+  na linha do tempo); etiquetas ativas, valores de campos ativos sem opções arquivadas, checklist
+  desmarcada; responsável só se ainda tem acesso. `duplicateTaskAction` redireciona para a cópia;
+  `DuplicateTaskButton` (`duplicate-dialog.tsx`) no painel lateral do detalhe, com `can.duplicate`. Lote
+  (D31) em `src/server/tasks/batch.ts` (`batchUpdate`): `task.batch` no projeto, valor conferido uma vez
+  (status do projeto, lista ativa, pessoa com acesso, etiquetas), depois cada tarefa pelo serviço de
+  sempre (`writableTask` com a versão vista, `changeTaskStatus`, `assignTask`, `patchTask` novo para
+  prioridade e lista, `setTaskLabels`, `archiveTask`), em ordem de nível e número; resposta com
+  `updated`, `unchanged` e `failed` (número, motivo, conflito); resumo puro em `src/lib/task-batch.ts`.
+  Validação `duplicateTaskSchema` e `batchSchema` (`items` "id:versão", até 100). Tela: `BatchSelection`
+  (`batch-selection.tsx`) com caixas por linha, por cartão e por grupo (misto), barra fixa com ação e
+  valor, confirmação ao arquivar e resumo numa região viva; `TaskRow.version` e `canBatch` na lista.
+  `Checkbox` do design system ganhou o estado misto (traço, preenchido nos dois temas). Conferência
+  visual com spec temporária (não versionada): diálogo e barra, desktop e celular, dois temas, axe sem
+  violação séria, sem rolagem horizontal. Commits `cb9beec` a `29047bd`. Suíte: 1576 testes, verificação completa verde. Próximo passo: revisão única da
+  Etapa 6 (perguntar à pessoa) e Etapa 7 (E2E `tasks-03b.spec.ts`, axe e verificação), numa sessão nova.
 
 ## Lições e pendências
 
@@ -632,3 +650,20 @@ exemplo, 03a: tarefas, subtarefas, checklists e status; 03b: dependências, camp
   número e título vai como nó de texto entre os elementos (`{" "}<span className="sr-only">·</span>{" "}`),
   e o teste confere o nome exato, não uma regex parcial. Controle que some depois da action (item
   removido, botão sem opções) deixa o foco no `body`: leve-o ao título da seção (`tabIndex={-1}`).
+- Decisões da Etapa 6 da 03b (pelo agente, reversíveis): (1) só a raiz da cópia leva " (cópia)"; as
+  subtarefas copiadas mantêm o título; título longo é encurtado para caber o sufixo; (2) responsável sem
+  acesso atual não vai para a cópia (D4), sem erro; (3) valor de seleção copia só as opções não
+  arquivadas e, sem nenhuma, não é copiado (como etiqueta arquivada); (4) o lote conta "sem mudança" à
+  parte (`unchanged`) e só revalida se algo mudou; (5) valor inválido para o projeto (status de outro
+  projeto, lista arquivada, pessoa sem acesso, etiqueta arquivada) recusa o lote inteiro, sem gravar;
+  (6) ao arquivar em lote, subtarefa cuja principal também está no lote vai na cascata dela (mesmo
+  instante, volta junto ao restaurar) e conta como alterada; (7) a barra aplica uma etiqueta por vez
+  (o servidor aceita várias); (8) arquivar em lote pede confirmação, as demais ações não; (9) o lote não
+  conhece a ordem das dependências: tarefas no mesmo lote são processadas por nível e número.
+- Lição (Etapa 6 da 03b): dentro de `$transaction`, um `findMany` com vários `include` faz o Prisma rodar as
+  consultas das relações em paralelo na mesma conexão, e o `pg` avisa (DeprecationWarning de
+  `client.query()`); use consultas separadas e sequenciais. Teste de componente: não use promessa que nunca
+  resolve como resposta de action (o React 19 junta as actions assíncronas pendentes numa transição e
+  prende as dos testes seguintes); devolva `{ status: "idle" }`. Região viva (`role="status"`) fica sempre
+  montada e vazia vira `sr-only`, não `display: none`. No `Checkbox`, classes de estado precisam da
+  variante `dark:` própria, porque `dark:bg-input/30` vence no tema escuro.

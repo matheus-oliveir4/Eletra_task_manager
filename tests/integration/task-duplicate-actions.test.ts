@@ -519,6 +519,68 @@ describe("duplicateTaskAction (D30)", () => {
     expect(await childrenOf(copy.id)).toEqual([]);
   });
 
+  it("usa a lista da original lida sob a trava, se ela mudou de lista enquanto a cópia esperava", async () => {
+    const w = await world();
+    const source = await w.task({ title: "Painel" });
+    const target = await db.taskList.create({
+      data: {
+        organizationId: w.organizationId,
+        projectId: w.project.id,
+        name: "Obra",
+        nameKey: "obra",
+        position: 2,
+        createdById: w.manager.id,
+      },
+    });
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    let locked = () => {};
+    const isLocked = new Promise<void>((resolve) => (locked = resolve));
+    // Mudança de lista em andamento: a cópia lê a lista antiga antes de travar.
+    const holder = db.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT "id" FROM "task" WHERE "id" = ${source.id} FOR NO KEY UPDATE`;
+      await tx.task.update({
+        where: { id: source.id },
+        data: { listId: target.id },
+      });
+      locked();
+      await held;
+    });
+    await isLocked;
+    const copying = duplicate({ taskId: source.id });
+    const first = await Promise.race([
+      copying.then(() => "terminou"),
+      new Promise((resolve) => setTimeout(() => resolve("esperando"), 500)),
+    ]);
+    release();
+    await holder;
+    expect(first).toBe("esperando");
+    expect((await copying).location).not.toBeNull();
+    expect(await lastTask(w.project.id)).toMatchObject({
+      title: "Painel (cópia)",
+      listId: target.id,
+    });
+  });
+
+  it("subtarefa com a principal arquivada é recusada com a mensagem da principal", async () => {
+    const w = await world();
+    const root = await w.task({ title: "Painel" });
+    const sub = await w.task({ title: "Montagem", parentId: root.id });
+    // Arquivamento da principal que terminou depois da leitura da subtarefa.
+    await db.task.update({
+      where: { id: root.id },
+      data: { archivedAt: new Date() },
+    });
+
+    const { state } = await duplicate({ taskId: sub.id });
+
+    expect(state).toMatchObject({
+      status: "error",
+      message:
+        "A tarefa principal está arquivada. Restaure-a para duplicar a subtarefa.",
+    });
+  });
+
   it("responsável que perdeu o acesso ao projeto não vai para a cópia (D4)", async () => {
     const w = await world();
     const source = await w.task({ assigneeId: w.viewer.id });

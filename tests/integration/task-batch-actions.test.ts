@@ -311,6 +311,46 @@ describe("batchUpdateAction (D31)", () => {
     expect(await reload(w.a)).toMatchObject({ assigneeId: null });
   });
 
+  it("revalida quando só há falhas (a tela tem versões velhas), não quando nada mudou nem falhou", async () => {
+    const w = await world();
+    const done = await statusNamed(w.project.id, "Em andamento");
+    const seen = await items([w.a]);
+    await db.task.update({
+      where: { id: w.a.id },
+      data: { version: { increment: 1 } },
+    });
+
+    const conflicted = await batchUpdateAction(
+      IDLE,
+      form({
+        projectId: w.project.id,
+        items: seen,
+        action: "status",
+        statusId: done.id,
+      }),
+    );
+
+    expect(conflicted).toMatchObject({
+      status: "success",
+      data: { updated: 0, unchanged: 0, failed: [{ number: w.a.number }] },
+    });
+    expect(revalidatePath).toHaveBeenCalledWith(
+      `/projetos/${w.project.id}`,
+      "layout",
+    );
+
+    vi.mocked(revalidatePath).mockClear();
+    const unchanged = await batch(w, [w.b], {
+      action: "status",
+      statusId: w.b.statusId,
+    });
+
+    expect(unchanged).toMatchObject({
+      data: { updated: 0, unchanged: 1, failed: [] },
+    });
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
+
   it("prioridade: muda só a prioridade, inclusive de subtarefa, sem mexer nas datas", async () => {
     const w = await world();
     const sub = await w.task({

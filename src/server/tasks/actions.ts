@@ -388,7 +388,8 @@ export async function duplicateTaskAction(
 
 /**
  * D31: sucesso mesmo com falhas parciais; `data` traz as contagens e, para cada falha, o número e o
- * motivo. Revalida só se alguma tarefa mudou.
+ * motivo. Revalida se alguma tarefa mudou ou falhou (a tela pode ter versões velhas, e sem
+ * recarregar a pessoa repetiria o mesmo conflito); só "sem mudança" não revalida.
  */
 export async function batchUpdateAction(
   _prev: FormState,
@@ -400,7 +401,8 @@ export async function batchUpdateAction(
   if (!parsed.success) return validationError(parsed.error, values);
   try {
     const { projectId, ...result } = await batchUpdate(actor, parsed.data);
-    if (result.updated > 0) revalidateTasks(projectId);
+    if (result.updated > 0 || result.failed.length > 0)
+      revalidateTasks(projectId);
     return { status: "success", message: batchSummary(result), data: result };
   } catch (error) {
     return toErrorState(error, values);

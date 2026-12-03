@@ -16,6 +16,9 @@ import {
   updateOptionSchema,
   addDependencySchema,
   removeDependencySchema,
+  batchSchema,
+  duplicateTaskSchema,
+  MAX_BATCH,
 } from "@/lib/validation/task-extras";
 
 const errorPaths = (result: {
@@ -390,5 +393,93 @@ describe("dependências (D20)", () => {
       removeDependencySchema.safeParse({ taskId: "t1", dependencyId: "d1" })
         .success,
     ).toBe(false);
+  });
+});
+
+describe("duplicar (D30)", () => {
+  it("caixa de subtarefas: marcada, desmarcada e valor inválido", () => {
+    expect(duplicateTaskSchema.parse({ taskId: "t1" })).toEqual({
+      taskId: "t1",
+      includeSubtasks: false,
+    });
+    expect(
+      duplicateTaskSchema.parse({ taskId: "t1", includeSubtasks: "on" }),
+    ).toEqual({ taskId: "t1", includeSubtasks: true });
+    expect(
+      errorPaths(
+        duplicateTaskSchema.safeParse({ taskId: "t1", includeSubtasks: "x" }),
+      ),
+    ).toEqual(["includeSubtasks"]);
+    expect(errorPaths(duplicateTaskSchema.safeParse({}))).toEqual(["taskId"]);
+  });
+});
+
+describe("lote (D31)", () => {
+  const base = { projectId: "p1", items: "t1:2,t2:5" };
+
+  it("lê as tarefas com a versão vista e cada ação com o seu valor", () => {
+    expect(batchSchema.parse({ ...base, action: "archive" })).toEqual({
+      projectId: "p1",
+      items: [
+        { taskId: "t1", version: 2 },
+        { taskId: "t2", version: 5 },
+      ],
+      action: "archive",
+    });
+    expect(
+      batchSchema.parse({ ...base, action: "status", statusId: "s1" }),
+    ).toMatchObject({ statusId: "s1" });
+    expect(
+      batchSchema.parse({ ...base, action: "assignee", assigneeId: "" }),
+    ).toMatchObject({ assigneeId: null });
+    expect(
+      batchSchema.parse({ ...base, action: "priority", priority: "HIGH" }),
+    ).toMatchObject({ priority: "HIGH" });
+    expect(
+      batchSchema.parse({ ...base, action: "list", listId: "l1" }),
+    ).toMatchObject({ listId: "l1" });
+    expect(
+      batchSchema.parse({ ...base, action: "addLabels", labelIds: "a, b" }),
+    ).toMatchObject({ labelIds: ["a", "b"] });
+    expect(
+      batchSchema.parse({ ...base, action: "removeLabels", labelIds: "a" }),
+    ).toMatchObject({ labelIds: ["a"] });
+  });
+
+  it("recusa seleção vazia, repetida, acima do limite ou malformada", () => {
+    const parse = (items: string) =>
+      batchSchema.safeParse({ ...base, items, action: "archive" });
+    expect(messages(parse(""))).toEqual(["Selecione ao menos uma tarefa."]);
+    expect(messages(parse("t1:1,t1:2"))).toEqual(["Há tarefas repetidas."]);
+    const many = Array.from({ length: MAX_BATCH + 1 }, (_, i) => `t${i}:1`);
+    expect(messages(parse(many.join(",")))).toEqual([
+      `Selecione no máximo ${MAX_BATCH} tarefas.`,
+    ]);
+    expect(MAX_BATCH).toBe(100);
+    expect(parse(many.slice(0, MAX_BATCH).join(",")).success).toBe(true);
+    for (const bad of ["t1", "t1:0", "t1:x", ":3", "t1:2:3"])
+      expect(errorPaths(parse(bad))).toEqual(["items"]);
+  });
+
+  it("recusa ação desconhecida e ação sem o valor", () => {
+    expect(
+      errorPaths(batchSchema.safeParse({ ...base, action: "delete" })),
+    ).toEqual(["action"]);
+    expect(errorPaths(batchSchema.safeParse({ ...base }))).toEqual(["action"]);
+    for (const [action, key] of [
+      ["status", "statusId"],
+      ["priority", "priority"],
+      ["list", "listId"],
+      ["addLabels", "labelIds"],
+      ["removeLabels", "labelIds"],
+    ])
+      expect(errorPaths(batchSchema.safeParse({ ...base, action }))).toEqual([
+        key,
+      ]);
+    expect(
+      errorPaths(
+        batchSchema.safeParse({ ...base, action: "priority", priority: "MAX" }),
+      ),
+    ).toEqual(["priority"]);
   });
 });

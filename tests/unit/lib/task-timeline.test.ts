@@ -113,6 +113,18 @@ describe("describeTaskChange", () => {
     ).toEqual(["Subtarefa criada a partir da checklist de T-1042"]);
   });
 
+  it("cópia registra a tarefa de origem (D30)", () => {
+    expect(
+      describeTaskChange("task.create", null, { duplicatedFrom: 12 }),
+    ).toEqual(["Duplicada de T-12"]);
+    expect(
+      describeTaskChange("task.create", null, {
+        parentId: "t1",
+        duplicatedFrom: 13,
+      }),
+    ).toEqual(["Duplicada de T-13"]);
+  });
+
   it("itens da checklist: adicionar, editar, marcar, reabrir, remover e reordenar", () => {
     const item = { itemId: "i1", text: "Medir isolação" };
     expect(describeTaskChange("task.checklist.add", null, item)).toEqual([

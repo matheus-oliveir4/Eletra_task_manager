@@ -27,6 +27,8 @@ type BatchTask = {
   depth: number;
   parentId: string | null;
   grandparentId: string | null;
+  /** Já estava arquivada quando o lote leu as tarefas. */
+  archivedBefore: boolean;
 };
 
 /**
@@ -214,6 +216,7 @@ export async function batchUpdate(
       number: true,
       depth: true,
       parentId: true,
+      archivedAt: true,
       parent: { select: { parentId: true } },
     },
     orderBy: [{ depth: "asc" }, { number: "asc" }],
@@ -224,6 +227,7 @@ export async function batchUpdate(
     depth: row.depth,
     parentId: row.parentId,
     grandparentId: row.parent?.parentId ?? null,
+    archivedBefore: row.archivedAt !== null,
   }));
   const versions = new Map(
     input.items.map((item) => [item.taskId, item.version]),
@@ -233,8 +237,10 @@ export async function batchUpdate(
   const archived = new Set<string>();
   for (const task of tasks) {
     const version = versions.get(task.id) ?? 0;
+    // Só a subtarefa ativa vai na cascata; a já arquivada falha como qualquer tarefa arquivada.
     if (
       input.action === "archive" &&
+      !task.archivedBefore &&
       [task.parentId, task.grandparentId].some((id) => id && archived.has(id))
     ) {
       archived.add(task.id);

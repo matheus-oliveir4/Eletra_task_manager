@@ -27,10 +27,8 @@ import {
 } from "@/server/tasks/mutations";
 import { invalidState, notFound } from "@/server/tasks/shared";
 
-/** O título da tarefa vai até 200 caracteres; o item, até 500 (D14 converte o texto em título). */
-const MAX_TITLE_LENGTH = TASK_TITLE_MAX;
-const TITLE_TOO_LONG_MESSAGE =
-  "O título de uma tarefa tem no máximo 200 caracteres. Encurte o item antes de transformá-lo.";
+/** O item vai até 500 caracteres, mais que o título da tarefa (D14 converte o texto em título). */
+const TITLE_TOO_LONG_MESSAGE = `O título de uma tarefa tem no máximo ${TASK_TITLE_MAX} caracteres. Encurte o item antes de transformá-lo.`;
 
 type ItemAction = "task.checklist" | "task.progress" | "task.convertItem";
 
@@ -247,7 +245,7 @@ export async function convertChecklistItem(
   );
   const { task, project } = access;
   if (task.depth >= MAX_TASK_DEPTH) throw invalidState(LAST_LEVEL_MESSAGE);
-  if (item.text.length > MAX_TITLE_LENGTH)
+  if (item.text.length > TASK_TITLE_MAX)
     throw invalidState(TITLE_TOO_LONG_MESSAGE);
 
   const subtask = await db.$transaction(async (tx) => {

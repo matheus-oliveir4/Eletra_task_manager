@@ -66,6 +66,8 @@ vi.mock("@/server/tasks/actions", () => ({
   setTaskFieldValueAction: vi.fn(),
   addDependencyAction: vi.fn(),
   removeDependencyAction: vi.fn(),
+  duplicateTaskAction: vi.fn(),
+  batchUpdateAction: vi.fn(),
 }));
 const notFound = vi.fn(() => {
   throw new Error("NEXT_NOT_FOUND");
@@ -185,6 +187,7 @@ function detail(extra: Partial<TaskDetail> = {}): TaskDetail {
       labels: true,
       fields: true,
       dependencies: true,
+      duplicate: true,
     },
     ...extra,
   };
@@ -822,6 +825,7 @@ describe("/projetos/[id]/tarefas/[numero]", () => {
     expect(
       screen.getByRole("button", { name: "Arquivar tarefa" }),
     ).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Duplicar" })).toBeTruthy();
     unmount();
 
     getTaskDetail.mockResolvedValue(
@@ -838,6 +842,7 @@ describe("/projetos/[id]/tarefas/[numero]", () => {
           labels: false,
           fields: false,
           dependencies: false,
+          duplicate: false,
         },
       }),
     );
@@ -845,7 +850,7 @@ describe("/projetos/[id]/tarefas/[numero]", () => {
     expect(
       screen.getByRole("button", { name: "Restaurar tarefa" }),
     ).toBeTruthy();
-    for (const name of ["Bloquear", "Arquivar tarefa"])
+    for (const name of ["Bloquear", "Arquivar tarefa", "Duplicar"])
       expect(screen.queryByRole("button", { name })).toBeNull();
   });
 
@@ -866,6 +871,7 @@ describe("/projetos/[id]/tarefas/[numero]", () => {
           labels: false,
           fields: false,
           dependencies: false,
+          duplicate: false,
         },
         archived: { at: new Date("2026-11-22T12:00:00Z"), by: "Gina" },
       }),

@@ -12,6 +12,7 @@ import { requireUser, type CurrentUser } from "@/server/auth/session";
 import { db } from "@/server/db";
 import { FORBIDDEN_MESSAGE, NOT_FOUND_MESSAGE } from "@/server/errors";
 import { duplicateTaskAction } from "@/server/tasks/actions";
+import { getTaskDetail } from "@/server/tasks/queries";
 import { getTaskTimeline } from "@/server/tasks/timeline";
 import {
   createOrganization,
@@ -558,6 +559,18 @@ describe("duplicateTaskAction (D30)", () => {
     expect(await db.taskFieldValue.count({ where: { taskId: copy.id } })).toBe(
       0,
     );
+  });
+
+  it("o detalhe oferece Duplicar só a quem edita a tarefa ativa", async () => {
+    const w = await world();
+    const source = await w.task({ assigneeId: w.guest.id });
+    const archived = await w.task({ archived: true });
+    const flag = async (user: typeof w.editor, number: number) =>
+      (await getTaskDetail(asActor(user), w.project.id, number)).can.duplicate;
+    expect(await flag(w.editor, source.number)).toBe(true);
+    expect(await flag(w.viewer, source.number)).toBe(false);
+    expect(await flag(w.guest, source.number)).toBe(false);
+    expect(await flag(w.editor, archived.number)).toBe(false);
   });
 
   it("recusa sem permissão, sem acesso, tarefa ou projeto arquivado e entrada inválida, sem gravar", async () => {

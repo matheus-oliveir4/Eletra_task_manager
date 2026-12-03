@@ -462,8 +462,9 @@ exemplo, 03a: tarefas, subtarefas, checklists e status; 03b: dependências, camp
   acessível do link da dependência ("T-12 · título", antes "T-12Projeto"); foco vai para o título da seção
   quando o item removido ou o botão de adicionar somem (testes conferidos por mutação); aviso do topo sem
   `role="alert"`, no padrão do `BlockNotice`; textos de D21 e D22 na especificação. **Etapa 5 da 03b
-  concluída.** Próximo passo: decisão da pessoa sobre D22 nas configurações de status (pendência abaixo) e
-  Etapa 6 (duplicar e lote).
+  concluída.**
+- 2026-12-03: a pessoa decidiu manter a configuração de status como exceção de D22 (registrado na
+  especificação). Próximo passo: Etapa 6 da 03b (duplicar e lote), numa sessão nova.
 
 ## Lições e pendências
 

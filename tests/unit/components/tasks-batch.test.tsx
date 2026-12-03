@@ -298,6 +298,10 @@ describe("seleção e ações em lote (D31)", () => {
     await vi.waitFor(() =>
       expect(summary.textContent).toContain("1 tarefa alterada, 2 com falha."),
     );
+    // O botão Aplicar some com a seleção: o foco vai para o resumo, não para o body.
+    expect(
+      within(summary).getByText("1 tarefa alterada, 2 com falha."),
+    ).toHaveFocus();
     const failures = within(summary).getByRole("list", {
       name: "Tarefas não alteradas",
     });
@@ -310,14 +314,105 @@ describe("seleção e ações em lote (D31)", () => {
       within(bar()).getByRole("button", { name: "Fechar resumo" }),
     );
     expect(screen.queryByRole("region", { name: "Ações em lote" })).toBeNull();
+    // A barra some: o foco vai para o título do primeiro grupo da lista.
+    expect(screen.getByRole("heading", { name: /^Geral/ })).toHaveFocus();
   });
 
-  it("arquivar pede confirmação antes de enviar", async () => {
+  it("fechar o resumo com nova seleção leva o foco ao título da barra; limpar leva ao resumo ou à lista", async () => {
     actions.batchUpdateAction.mockResolvedValue({
       status: "success",
       message: "1 tarefa alterada.",
       data: { updated: 1, unchanged: 0, failed: [] },
     });
+    renderList();
+    const pick = (name: string) =>
+      userEvent.click(tableOf("Obra").getByRole("checkbox", { name }));
+    await pick("Selecionar T-15 · Cabos");
+    await chooseOption(
+      userEvent,
+      within(bar()).getByRole("combobox", { name: "Ação" }),
+      "Mudar prioridade",
+    );
+    await chooseOption(
+      userEvent,
+      within(bar()).getByRole("combobox", { name: "Prioridade" }),
+      "Baixa",
+    );
+    await userEvent.click(
+      within(bar()).getByRole("button", { name: "Aplicar" }),
+    );
+    await vi.waitFor(() =>
+      expect(screen.getByText("1 tarefa alterada.")).toHaveFocus(),
+    );
+
+    // Nova seleção com o resumo aberto: limpar devolve o foco ao resumo.
+    await pick("Selecionar T-15 · Cabos");
+    await userEvent.click(
+      within(bar()).getByRole("button", { name: "Limpar seleção" }),
+    );
+    expect(screen.getByText("1 tarefa alterada.")).toHaveFocus();
+
+    // Fechar o resumo com seleção: o foco vai para o título da barra.
+    await pick("Selecionar T-15 · Cabos");
+    await userEvent.click(
+      within(bar()).getByRole("button", { name: "Fechar resumo" }),
+    );
+    expect(within(bar()).getByRole("heading")).toHaveFocus();
+
+    // Limpar sem resumo: a barra some e o foco vai para a lista.
+    await userEvent.click(
+      within(bar()).getByRole("button", { name: "Limpar seleção" }),
+    );
+    expect(screen.queryByRole("region", { name: "Ações em lote" })).toBeNull();
+    expect(screen.getByRole("heading", { name: /^Geral/ })).toHaveFocus();
+  });
+
+  it("acima de 100 tarefas, avisa na barra e não envia", async () => {
+    const many: TaskGroup[] = [
+      {
+        key: "l1",
+        label: "Geral",
+        rows: Array.from({ length: 101 }, (_, index) =>
+          row({ id: `t${index}`, number: index + 1, title: `Item ${index}` }),
+        ),
+      },
+    ];
+    render(
+      <BatchSelection
+        projectId="p1"
+        enabled
+        options={options}
+        timeZone="America/Sao_Paulo"
+      >
+        <TaskTable
+          projectId="p1"
+          groups={many}
+          filtered={false}
+          archived={false}
+          canCreate
+          selectable
+        />
+      </BatchSelection>,
+    );
+    await userEvent.click(
+      screen.getByRole("checkbox", { name: "Selecionar todas de Geral" }),
+    );
+    const apply = within(bar()).getByRole("button", { name: "Aplicar" });
+    expect(apply.getAttribute("aria-disabled")).toBe("true");
+    expect(apply).toHaveAccessibleDescription(
+      "Selecione no máximo 100 tarefas por vez.",
+    );
+    await userEvent.click(apply);
+    expect(actions.batchUpdateAction).not.toHaveBeenCalled();
+    // 101 linhas na tabela e nos cartões: a renderização passa dos 5 s padrão na máquina carregada.
+  }, 20_000);
+
+  it("arquivar pede confirmação antes de enviar", async () => {
+    // Resposta que a teste solta no fim (nunca deixe uma action pendente entre testes).
+    let finish: (state: unknown) => void = () => {};
+    actions.batchUpdateAction.mockReturnValue(
+      new Promise((resolve) => (finish = resolve)),
+    );
     renderList();
     await userEvent.click(
       tableOf("Obra").getByRole("checkbox", {
@@ -345,6 +440,22 @@ describe("seleção e ações em lote (D31)", () => {
       action: "archive",
       items: [{ taskId: "t4", version: 3 }],
     });
+    // Enquanto envia, o gatilho mostra o estado e não reabre a confirmação.
+    const trigger = within(bar()).getByRole("button", {
+      name: "Arquivando…",
+    });
+    expect(trigger.getAttribute("aria-disabled")).toBe("true");
+    await userEvent.click(trigger);
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    finish({
+      status: "success",
+      message: "1 tarefa alterada.",
+      data: { updated: 1, unchanged: 0, failed: [] },
+    });
+    await vi.waitFor(() =>
+      expect(screen.getByText("1 tarefa alterada.")).toHaveFocus(),
+    );
+    expect(actions.batchUpdateAction).toHaveBeenCalledTimes(1);
   });
 
   it("recusa do lote inteiro fica na barra, com a seleção mantida", async () => {

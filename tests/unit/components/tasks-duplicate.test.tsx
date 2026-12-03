@@ -36,7 +36,7 @@ describe("DuplicateTaskButton (D30)", () => {
     for (const item of [
       "Título, com “(cópia)” no fim",
       "Descrição, tipo e critérios de aceite",
-      "Prioridade, lista e responsável",
+      "Prioridade, lista e responsável (se ainda tiver acesso ao projeto)",
       "Datas e estimativa",
       "Etiquetas e campos ativos",
       "Checklist, com os itens desmarcados",

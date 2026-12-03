@@ -584,6 +584,7 @@ export type TaskDetail = {
     fields: boolean;
     /** Adicionar dependência; remover segue `removable` de cada uma. */
     dependencies: boolean;
+    duplicate: boolean;
   };
 };
 
@@ -937,6 +938,7 @@ export async function getTaskDetail(
       labels: canLabels,
       fields: can(actor, "task.fields", target),
       dependencies: canLink,
+      duplicate: can(actor, "task.duplicate", target),
     },
   };
 }

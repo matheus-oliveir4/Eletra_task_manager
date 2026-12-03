@@ -11,6 +11,7 @@ import {
 import { BackLink } from "@/components/tasks/back-link";
 import { BlockButton, BlockNotice } from "@/components/tasks/block-panel";
 import { Checklist } from "@/components/tasks/checklist";
+import { DuplicateTaskButton } from "@/components/tasks/duplicate-dialog";
 import {
   DependencySection,
   WaitingNotice,
@@ -237,6 +238,13 @@ export default async function TaskPage({ params }: Params) {
               version={task.version}
               members={task.members}
               timeZone={timeZone}
+            />
+          ) : null}
+          {task.can.duplicate ? (
+            <DuplicateTaskButton
+              taskId={task.id}
+              number={task.number}
+              subtasks={task.progress.total}
             />
           ) : null}
           {task.can.archive ? (

@@ -82,7 +82,8 @@ export function TaskTable({
               ) : null}
               <h2
                 id={headingId}
-                className="font-display flex items-baseline gap-2 text-lg font-semibold"
+                tabIndex={-1}
+                className="font-display focus-visible:ring-ring/50 flex items-baseline gap-2 rounded-sm text-lg font-semibold outline-none focus-visible:ring-3"
               >
                 {group.label}
                 <span className="text-muted-foreground text-sm font-normal">

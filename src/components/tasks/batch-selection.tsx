@@ -1,6 +1,6 @@
 "use client";
 
-import { X } from "lucide-react";
+import { LoaderCircle, X } from "lucide-react";
 import {
   createContext,
   useCallback,
@@ -11,6 +11,7 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
+import { useFormStatus } from "react-dom";
 import { FormMessage } from "@/components/forms/form-message";
 import { PersonField } from "@/components/forms/person-field";
 import { SelectField } from "@/components/forms/select-field";
@@ -34,7 +35,7 @@ import { formatDateTime } from "@/lib/dates";
 import { PROJECT_PRIORITIES, PROJECT_PRIORITY_LABELS } from "@/lib/projects";
 import type { BatchFailure, BatchResult } from "@/lib/task-batch";
 import { formatTaskNumber } from "@/lib/tasks";
-import type { BatchAction } from "@/lib/validation/task-extras";
+import { MAX_BATCH, type BatchAction } from "@/lib/validation/task-extras";
 import { batchUpdateAction } from "@/server/tasks/actions";
 import type { ProjectMember, TaskRow } from "@/server/tasks/queries";
 
@@ -60,6 +61,18 @@ const countText = (count: number) =>
 
 const taskCount = (count: number) =>
   count === 1 ? "1 tarefa" : `${count} tarefas`;
+
+const OVER_LIMIT_ID = "lote-limite";
+
+/** Destino do foco que pode ser lido pelo `tabIndex={-1}`, com anel visível. */
+const FOCUS_TARGET =
+  "focus-visible:ring-ring/50 rounded-sm outline-none focus-visible:ring-3";
+
+/** Ignora o clique enquanto o controle está indisponível (`aria-disabled` mantém o foco nele). */
+const blockWhen =
+  (blocked: boolean) => (event: { preventDefault: () => void }) => {
+    if (blocked) event.preventDefault();
+  };
 
 /** Caixa de seleção de uma tarefa (linha ou cartão); some sem o lote. */
 export function SelectTaskCheckbox({
@@ -207,16 +220,37 @@ function ValueField({
 /** D15 em lote: confirma antes, porque as subtarefas ativas vão junto. */
 function ArchiveConfirm({
   count,
+  over,
   formRef,
 }: {
   count: number;
+  over: boolean;
   formRef: RefObject<HTMLFormElement | null>;
 }) {
+  // O gatilho fica montado durante o envio: mostra o estado e não reabre a confirmação.
+  const { pending } = useFormStatus();
+  const blocked = pending || over;
   return (
     <AlertDialog>
       <AlertDialogTrigger asChild>
-        <Button type="button" className="justify-self-start">
-          Arquivar {taskCount(count)}
+        <Button
+          type="button"
+          className="justify-self-start aria-disabled:opacity-50"
+          aria-disabled={blocked || undefined}
+          aria-describedby={over ? OVER_LIMIT_ID : undefined}
+          onClick={blockWhen(blocked)}
+        >
+          {pending ? (
+            <>
+              <LoaderCircle
+                className="size-4 motion-safe:animate-spin"
+                aria-hidden
+              />{" "}
+              Arquivando…
+            </>
+          ) : (
+            <>Arquivar {taskCount(count)}</>
+          )}
         </Button>
       </AlertDialogTrigger>
       <AlertDialogContent>
@@ -271,6 +305,7 @@ function BatchForm({
   const [action, setAction] = useState("");
   const formRef = useRef<HTMLFormElement>(null);
   const failure = state.status === "error" ? state : null;
+  const over = picked.length > MAX_BATCH;
   useFocusFirstError(formRef, failure);
   useEffect(() => {
     if (state.status !== "success") return;
@@ -312,12 +347,26 @@ function BatchForm({
         errors={failure?.fieldErrors}
       />
       {action === "archive" ? (
-        <ArchiveConfirm count={picked.length} formRef={formRef} />
+        <ArchiveConfirm count={picked.length} over={over} formRef={formRef} />
       ) : (
-        <SubmitButton pendingLabel="Aplicando…" className="justify-self-start">
+        <SubmitButton
+          pendingLabel="Aplicando…"
+          className="justify-self-start aria-disabled:opacity-50"
+          aria-disabled={over || undefined}
+          aria-describedby={over ? OVER_LIMIT_ID : undefined}
+          onClick={blockWhen(over)}
+        >
           Aplicar
         </SubmitButton>
       )}
+      {over ? (
+        <p
+          id={OVER_LIMIT_ID}
+          className="text-destructive text-sm sm:basis-full"
+        >
+          Selecione no máximo {MAX_BATCH} tarefas por vez.
+        </p>
+      ) : null}
     </form>
   );
 }
@@ -341,12 +390,30 @@ export function BatchSelection({
 }) {
   const [picked, setPicked] = useState<Picked[]>([]);
   const [summary, setSummary] = useState<Summary | null>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  const barHeadingRef = useRef<HTMLHeadingElement>(null);
+  const summaryRef = useRef<HTMLParagraphElement>(null);
   // Estável: o efeito do formulário só roda de novo quando chega uma resposta nova.
   const done = useCallback((next: Summary) => {
     setSummary(next);
     setPicked([]);
   }, []);
+  // A resposta desmonta o formulário (e o botão que tinha o foco): o foco vai para o resumo.
+  useEffect(() => {
+    if (summary) summaryRef.current?.focus();
+  }, [summary]);
   if (!enabled) return <>{children}</>;
+
+  /** O controle clicado vai sumir: leva o foco ao que fica na tela (resumo, barra ou lista). */
+  const focusAfter = (target: "summary" | "bar") => {
+    const heading =
+      listRef.current?.querySelector<HTMLElement>("h2[tabindex='-1']");
+    const element =
+      (target === "summary" ? summaryRef.current : barHeadingRef.current) ??
+      heading ??
+      document.getElementById("conteudo");
+    element?.focus();
+  };
 
   const selection: Selection = {
     isSelected: (taskId) => picked.some((p) => p.taskId === taskId),
@@ -365,7 +432,9 @@ export function BatchSelection({
   };
   return (
     <SelectionContext.Provider value={selection}>
-      {children}
+      <div ref={listRef} className="contents">
+        {children}
+      </div>
       {picked.length > 0 || summary ? (
         <section
           aria-label="Ações em lote"
@@ -374,14 +443,21 @@ export function BatchSelection({
           {picked.length > 0 ? (
             <>
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="font-display text-base font-semibold">
+                <h2
+                  ref={barHeadingRef}
+                  tabIndex={-1}
+                  className={`font-display text-base font-semibold ${FOCUS_TARGET}`}
+                >
                   {countText(picked.length)}
                 </h2>
                 <Button
                   type="button"
                   variant="ghost"
                   size="sm"
-                  onClick={() => setPicked([])}
+                  onClick={() => {
+                    focusAfter("summary");
+                    setPicked([]);
+                  }}
                 >
                   Limpar seleção
                 </Button>
@@ -398,7 +474,13 @@ export function BatchSelection({
           <div role="status" className={summary ? "grid gap-2" : "sr-only"}>
             {summary ? (
               <>
-                <p className="font-medium">{summary.message}</p>
+                <p
+                  ref={summaryRef}
+                  tabIndex={-1}
+                  className={`font-medium ${FOCUS_TARGET}`}
+                >
+                  {summary.message}
+                </p>
                 {summary.result.failed.length > 0 ? (
                   <ul
                     aria-label="Tarefas não alteradas"
@@ -420,7 +502,10 @@ export function BatchSelection({
               variant="ghost"
               size="sm"
               className="justify-self-start"
-              onClick={() => setSummary(null)}
+              onClick={() => {
+                focusAfter("bar");
+                setSummary(null);
+              }}
             >
               <X className="size-4" aria-hidden />
               Fechar resumo

@@ -87,8 +87,9 @@ Deixar as tarefas no primeiro quadro da tela, abrir a tarefa num painel lateral 
   - Capturas (1366×768 e 390×844, claro e escuro) comparadas com `01-lista`, `04-filtro-e-chips` e
     `10-celular-lista`: barra, cabeçalho, chips e popover conferem. Diferenças esperadas até a Etapa 3:
     número acima do título (duas linhas por tarefa) e "Nova tarefa" no topo.
-  - **Pendente:** validação da pessoa no Preview. Próximo passo: Etapa 3 (linha única, densidade, grupos
-    recolhíveis e criação no rodapé), numa sessão nova.
+  - CI `verificar` verde e Vercel "Deployment has completed" em `e04d522` e `ebfe723`.
+  - **Validada pela pessoa no Preview em 2026-12-04. Etapa 2 concluída.** Próximo passo: Etapa 3 (linha
+    única, densidade, grupos recolhíveis e criação no rodapé), numa sessão nova, com `/retomar_produtividade`.
 
 ## Lições e pendências
 

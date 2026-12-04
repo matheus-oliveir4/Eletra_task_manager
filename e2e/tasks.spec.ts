@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+﻿import { expect, test, type Page } from "@playwright/test";
 import {
   chooseOption,
   createProjectViaUi,
@@ -188,6 +188,82 @@ test("convidado responsável muda o status e não edita os dados da tarefa", asy
   await g.context.close();
 });
 
+test("filtro pelo popover vira chip removível na URL GET; a primeira tarefa aparece sem rolar", async ({
+  browser,
+}, testInfo) => {
+  test.slow();
+  const retry = testInfo.retry;
+  const owner = person("E2E4501", retry, "Ana Gestora Filtro");
+  const space = `Espaço Filtro R${retry}`;
+  const a = await signedInUser(browser, owner, "MEMBER");
+  await createSpaceViaMaster(browser, space);
+  const id = await createProjectViaUi(
+    a.page,
+    `Projeto Filtro R${retry}`,
+    space,
+  );
+  const title = "Conferir quadro de medição";
+  await createTaskViaUi(a.page, id, { title });
+  const page = a.page;
+
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto(tasksUrl(id));
+  const firstRow = page.getByRole("row", { name: new RegExp(title) });
+  await expect(firstRow).toBeVisible();
+  // Critério de aceite 1: a primeira linha da tabela aparece sem rolar.
+  expect((await firstRow.boundingBox())?.y).toBeLessThan(768);
+
+  const filter = page.getByRole("button", { name: "Filtro", exact: true });
+  await expect(filter).toHaveAttribute("aria-expanded", "false");
+  await filter.click();
+  await expect(filter).toHaveAttribute("aria-expanded", "true");
+  const form = page.getByRole("search", { name: "Filtrar tarefas" });
+  await chooseOption(page, form.getByLabel("Status"), "Em andamento");
+  await form.getByRole("button", { name: "Filtrar" }).click();
+
+  await expect(page).toHaveURL(/[?&]status=/);
+  const chip = page.getByRole("link", {
+    name: "Remover filtro Status: Em andamento",
+  });
+  await expect(chip).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Filtro 1 ativo" }),
+  ).toBeVisible();
+  await expect(page.getByText("Nenhuma tarefa encontrada")).toBeVisible();
+
+  await chip.click();
+  await expect(page).not.toHaveURL(/status=/);
+  await expect(chip).toHaveCount(0);
+  await expect(
+    page.getByRole("row", { name: new RegExp(title) }),
+  ).toBeVisible();
+
+  // Esc fecha o popover e devolve o foco ao botão Filtro.
+  await page.getByRole("button", { name: "Filtro", exact: true }).click();
+  await expect(form).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(form).toBeHidden();
+  await expect(
+    page.getByRole("button", { name: "Filtro", exact: true }),
+  ).toBeFocused();
+
+  // A busca da barra mantém o agrupamento escolhido.
+  await page.goto(`${tasksUrl(id)}?agrupar=status`);
+  const search = page.getByRole("searchbox", { name: "Buscar tarefas" });
+  await search.fill("medição");
+  await search.press("Enter");
+  await expect(page).toHaveURL(/agrupar=status/);
+  await expect(page).toHaveURL(/q=/);
+
+  // No celular o primeiro cartão aparece sem rolar.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(tasksUrl(id));
+  const card = page.getByRole("link", { name: new RegExp(title) }).first();
+  await expect(card).toBeVisible();
+  expect((await card.boundingBox())?.y).toBeLessThan(844);
+
+  await a.context.close();
+});
 test("link direto de tarefa sem acesso ao projeto é 404", async ({
   browser,
 }, testInfo) => {

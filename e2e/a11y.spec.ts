@@ -1,4 +1,4 @@
-import AxeBuilder from "@axe-core/playwright";
+﻿import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import {
   chooseOption,
@@ -195,6 +195,17 @@ for (const theme of ["light", "dark"] as const) {
         expect(await seriousViolations(page, theme), "resumo").toEqual([]);
       });
 
+      // O popover de filtros abre num portal: o axe só o vê aberto.
+      test("lista de tarefas com o popover de filtros aberto sem violações sérias", async ({
+        page,
+      }) => {
+        await page.goto(`/projetos/${projectId}/tarefas?atrasadas=1`);
+        await page.getByRole("button", { name: /^Filtro/ }).click();
+        await expect(
+          page.getByRole("search", { name: "Filtrar tarefas" }),
+        ).toBeVisible();
+        expect(await seriousViolations(page, theme)).toEqual([]);
+      });
       // As listas dos seletores abrem num portal: o axe só as vê abertas.
       test("listas abertas de Prioridade e Responsável sem violações sérias", async ({
         page,

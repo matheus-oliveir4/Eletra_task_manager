@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+﻿import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import TasksPage, {
@@ -348,12 +348,12 @@ describe("TaskFilters", () => {
       />,
     );
     const form = screen.getByRole("search", { name: "Filtrar tarefas" });
-    expect(within(form).getByLabelText("Buscar")).toHaveValue("disjuntor");
+    // A busca e o agrupamento saíram para a barra (task-toolbar.test.tsx); aqui só os ocultos que os mantêm.
+    expect(
+      (form.querySelector('input[name="q"]') as HTMLInputElement).value,
+    ).toBe("disjuntor");
     expect(fieldValue(within(form).getByLabelText("Responsável"))).toBe("eu");
     expect(fieldValue(within(form).getByLabelText("Lista"))).toBe("l1");
-    expect(fieldValue(within(form).getByLabelText("Agrupar por"))).toBe(
-      "status",
-    );
     expect(within(form).getByLabelText("Vence a partir de")).toHaveValue(
       "2026-12-01",
     );
@@ -537,8 +537,9 @@ describe("/projetos/[id]/tarefas", () => {
       }),
     );
     expect(screen.getByText("Nenhuma tarefa encontrada")).toBeInTheDocument();
+    // Os filtros ficam no popover (fechado); o ativo aparece como chip removível.
     expect(
-      screen.getByRole("group", { name: "Etiquetas" }),
+      screen.getByRole("link", { name: "Remover filtro Etiqueta: Cliente" }),
     ).toBeInTheDocument();
   });
 
@@ -551,7 +552,31 @@ describe("/projetos/[id]/tarefas", () => {
       }),
     );
     expect(screen.getByText("Nenhuma tarefa encontrada")).toBeInTheDocument();
-    expect(screen.getByLabelText("Aguardando dependência")).toBeChecked();
+    expect(
+      screen.getByRole("link", {
+        name: "Remover filtro Aguardando dependência",
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("descrição só no estado vazio; projeto arquivado mantém o aviso compacto", async () => {
+    const description = /Tarefas e subtarefas do projeto, com responsável/;
+    render(await TasksPage({ ...params("p1"), searchParams: search() }));
+    expect(screen.queryByText(description)).toBeNull();
+    cleanup();
+    listTasks.mockResolvedValue(listResult({ groups: [], total: 0 }));
+    render(await TasksPage({ ...params("p1"), searchParams: search() }));
+    expect(screen.getByText(description)).toBeInTheDocument();
+    cleanup();
+    listTasks.mockResolvedValue(
+      listResult({
+        project: { id: "p1", name: "Subestação Norte", archived: true },
+      }),
+    );
+    render(await TasksPage({ ...params("p1"), searchParams: search() }));
+    expect(
+      screen.getByText("Projeto arquivado: as tarefas são só leitura."),
+    ).toBeInTheDocument();
   });
 
   it("quem só vê não cria; corte de 200 avisa", async () => {

@@ -80,7 +80,7 @@ function table(props: Partial<Parameters<typeof TaskTable>[0]> = {}) {
 describe("TaskTable: grupos recolhíveis", () => {
   it("o botão recolhe e expande o grupo, com aria-expanded e aria-controls", async () => {
     table();
-    const button = screen.getByRole("button", { name: "Recolher Geral" });
+    const button = screen.getByRole("button", { name: "Grupo Geral" });
     expect(button).toHaveAttribute("aria-expanded", "true");
     const content = document.getElementById(
       button.getAttribute("aria-controls") as string,
@@ -93,7 +93,7 @@ describe("TaskTable: grupos recolhíveis", () => {
     ).toBeInTheDocument();
     await userEvent.click(button);
     expect(button).toHaveAttribute("aria-expanded", "false");
-    expect(button).toHaveAccessibleName("Expandir Geral");
+    expect(button).toHaveAccessibleName("Grupo Geral");
     expect(content).not.toBeVisible();
     // O título do grupo continua existindo (foco e links usam o id).
     expect(

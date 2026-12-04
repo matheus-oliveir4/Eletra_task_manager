@@ -136,9 +136,7 @@ describe("seleção e ações em lote (D31)", () => {
     await userEvent.click(
       screen.getByRole("checkbox", { name: "Selecionar todas de Geral" }),
     );
-    await userEvent.click(
-      screen.getByRole("button", { name: "Recolher Geral" }),
-    );
+    await userEvent.click(screen.getByRole("button", { name: "Grupo Geral" }));
     expect(within(bar()).getByRole("heading").textContent).toBe(
       "2 tarefas selecionadas",
     );
@@ -147,9 +145,7 @@ describe("seleção e ações em lote (D31)", () => {
         .getByRole("checkbox", { name: "Selecionar todas de Geral" })
         .getAttribute("aria-checked"),
     ).toBe("true");
-    await userEvent.click(
-      screen.getByRole("button", { name: "Expandir Geral" }),
-    );
+    await userEvent.click(screen.getByRole("button", { name: "Grupo Geral" }));
     expect(
       tableOf("Geral")
         .getByRole("checkbox", { name: "Selecionar T-12 · Trocar disjuntor" })

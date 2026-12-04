@@ -8,11 +8,17 @@ const action = vi.fn();
 vi.mock("@/server/tasks/actions", () => ({
   quickCreateTaskAction: (...args: unknown[]) => action(...args),
 }));
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+const toastSuccess = vi.fn();
+vi.mock("sonner", () => ({
+  toast: { success: (...a: unknown[]) => toastSuccess(...a), error: vi.fn() },
+}));
 
 const sent = () => action.mock.calls[0][1] as FormData;
 
-beforeEach(() => action.mockReset());
+beforeEach(() => {
+  action.mockReset();
+  toastSuccess.mockReset();
+});
 
 describe("QuickCreate (variante de rodapé do grupo)", () => {
   it("contrato: o FormData enviado passa no quickCreateSchema real, com a lista do grupo", async () => {
@@ -59,6 +65,35 @@ describe("QuickCreate (variante de rodapé do grupo)", () => {
     await userEvent.click(screen.getAllByRole("button", { name: "Criar" })[1]);
     await vi.waitFor(() => expect(second).toHaveFocus(), { timeout: 2000 });
     expect(second).toHaveValue("");
+  });
+
+  it("um resultado de sucesso é tratado uma só vez: re-render do pai não repete o aviso nem rouba o foco", async () => {
+    action.mockResolvedValue({
+      status: "success",
+      message: "Tarefa T-7 criada.",
+      data: { number: 7 },
+    });
+    const view = (group: { id: string; name: string }) => (
+      <>
+        <button type="button">Recolher</button>
+        <QuickCreate projectId="p1" group={group} />
+      </>
+    );
+    const { rerender } = render(view({ id: "l1", name: "Geral" }));
+    await userEvent.type(
+      screen.getByRole("textbox", { name: "Nova tarefa em Geral" }),
+      "Pintar",
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Criar" }));
+    await vi.waitFor(() => expect(toastSuccess).toHaveBeenCalledTimes(1), {
+      timeout: 2000,
+    });
+    const collapse = screen.getByRole("button", { name: "Recolher" });
+    collapse.focus();
+    rerender(view({ id: "l1", name: "Geral" }));
+    rerender(view({ id: "l1", name: "Geral" }));
+    expect(toastSuccess).toHaveBeenCalledTimes(1);
+    expect(collapse).toHaveFocus();
   });
 
   it("ids dos campos são únicos por grupo", () => {

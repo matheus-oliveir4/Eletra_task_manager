@@ -47,7 +47,10 @@ export function TaskGroupSection({
     (row) => row.status.category === "DONE",
   ).length;
   return (
-    <section aria-labelledby={headingId} className="group/grupo grid gap-2">
+    <section
+      aria-labelledby={headingId}
+      className="group/grupo grid grid-cols-[minmax(0,1fr)] gap-2"
+    >
       <div className="flex items-center gap-2">
         <Button
           type="button"
@@ -55,7 +58,7 @@ export function TaskGroupSection({
           size="icon"
           aria-expanded={open}
           aria-controls={contentId}
-          aria-label={`${open ? "Recolher" : "Expandir"} ${group.label}`}
+          aria-label={`Grupo ${group.label}`}
           onClick={() => setOpen((value) => !value)}
           className="aria-expanded:hover:bg-muted aria-expanded:bg-transparent"
         >
@@ -84,8 +87,12 @@ export function TaskGroupSection({
           {done}/{group.rows.length} concluídas
         </span>
       </div>
-      <div id={contentId} hidden={!open} className="grid gap-2">
-        <div className="hidden rounded-lg border md:block">
+      <div
+        id={contentId}
+        hidden={!open}
+        className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2"
+      >
+        <div className="hidden min-w-0 rounded-lg border md:block">
           <Table>
             <TableHeader>
               <TableRow>

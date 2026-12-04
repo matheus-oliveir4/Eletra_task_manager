@@ -32,15 +32,19 @@ export function QuickCreate({
   const formRef = useRef<HTMLFormElement>(null);
   const failure = state.status === "error" ? state : null;
   useFocusFirstError(formRef, failure);
+  // Cada resultado de ação é tratado uma só vez, mesmo que o pai re-renderize (recolher, criar em outro grupo).
+  const grouped = Boolean(group);
+  const handled = useRef<unknown>(null);
   useEffect(() => {
-    if (state.status !== "success") return;
+    if (state.status !== "success" || handled.current === state) return;
+    handled.current = state;
     toast.success(state.message);
     // O formulário limpa sozinho ao terminar a ação; o foco fica para a próxima tarefa do mesmo grupo.
-    if (group)
+    if (grouped)
       formRef.current
         ?.querySelector<HTMLInputElement>('input[name="title"]')
         ?.focus();
-  }, [state, group]);
+  }, [state, grouped]);
   const title = failure?.values?.title ?? "";
   const listId =
     group?.id ??

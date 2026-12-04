@@ -62,11 +62,12 @@ function Due({ row }: { row: TaskRow }) {
 }
 
 /** Altura da linha pela densidade do contêiner (`data-densidade`, L4): 40 px ou 32 px. */
-const ROW_HEIGHT = "h-10 group-data-[densidade=compacta]/densidade:h-8";
+const ROW_HEIGHT =
+  "group/row h-10 group-data-[densidade=compacta]/densidade:h-8";
 
 /** Colunas fixas na rolagem horizontal: seleção do lote (40 px) e, ao lado, a coluna Tarefa. */
 export const STICKY_CELL =
-  "bg-card sticky z-10 after:bg-border after:pointer-events-none after:absolute after:inset-y-0 after:right-0 after:w-px";
+  "bg-card group-hover/row:bg-muted group-has-aria-expanded/row:bg-muted sticky z-10 after:bg-border after:pointer-events-none after:absolute after:inset-y-0 after:right-0 after:w-px";
 
 /** Linha da tabela (desktop) com as subtarefas expansíveis, até dois níveis. Uma tarefa ocupa uma linha. */
 export function TaskTableRows({

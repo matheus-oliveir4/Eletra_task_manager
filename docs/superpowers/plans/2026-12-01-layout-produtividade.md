@@ -40,6 +40,8 @@ memória).
 | `src/components/tasks/task-filters.tsx` | campos atuais dentro de `Popover`; formulário GET igual |
 | `src/components/tasks/filter-chips.tsx` | novo: chips a partir dos `searchParams` (links que removem o parâmetro) |
 | `src/lib/task-filter-chips.ts` | novo, puro: calcula chips e URLs |
+| `src/components/tasks/density-scope.tsx`, `density-toggle.tsx` | novos, cliente: contexto da densidade (cookie `eletra-densidade`, `data-densidade` no contêiner) e botão da barra |
+| `src/components/tasks/task-group.tsx` | novo, cliente: grupo recolhível (quantidade, progresso, tabela, cartões, rodapé de criação) |
 | `src/components/tasks/task-table.tsx`, `task-row.tsx` | linha única, densidade, grupos recolhíveis, coluna fixa, criação no rodapé |
 | `src/components/tasks/quick-create.tsx` | variante de rodapé (sem seletor de lista; recebe o grupo) |
 | `src/components/ui/tabs.tsx` | novo, pelo CLI do shadcn (`npx shadcn add tabs`, conferir com `--dry-run`) |

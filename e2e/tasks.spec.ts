@@ -307,6 +307,11 @@ test("linha única nas duas densidades, densidade guardada, criação pelo rodap
   const title =
     "Substituir o disjuntor geral do quadro de distribuição principal da subestação norte";
   await createTaskViaUi(a.page, id, { title });
+  const lateTitle = "Revisar fiação antiga";
+  await createTaskViaUi(a.page, id, {
+    title: lateTitle,
+    dueDate: "2020-01-01",
+  });
   const page = a.page;
   const overflow = () =>
     page.evaluate(
@@ -322,6 +327,12 @@ test("linha única nas duas densidades, densidade guardada, criação pelo rodap
   // Critério de aceite 3: confortável até 41 px, compacta até 33 px (título longo continua numa linha).
   expect((await row.boundingBox())?.height).toBeLessThanOrEqual(41);
   expect(await overflow()).toBeLessThanOrEqual(0);
+
+  // Desktop estreito com a barra lateral aberta: só a tabela rola, nunca a página (L9).
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await expect(row).toBeVisible();
+  expect(await overflow()).toBeLessThanOrEqual(0);
+  await page.setViewportSize({ width: 1366, height: 768 });
 
   await toggle.click();
   await expect(toggle).toHaveAttribute("aria-pressed", "true");
@@ -341,6 +352,11 @@ test("linha única nas duas densidades, densidade guardada, criação pelo rodap
     page.getByRole("button", { name: "Compacta", exact: true }),
   ).toHaveAttribute("aria-pressed", "true");
   expect((await row.boundingBox())?.height).toBeLessThanOrEqual(33);
+
+  // Linha com contador (Atrasada) também cabe em 32 px.
+  const lateRow = page.getByRole("row", { name: new RegExp(lateTitle) });
+  await expect(lateRow.getByText("Atrasada")).toBeVisible();
+  expect((await lateRow.boundingBox())?.height).toBeLessThanOrEqual(33);
 
   // Criação rápida no rodapé do grupo (lista); o campo limpa e o foco fica nele.
   const footer = page.getByRole("textbox", { name: /^Nova tarefa em / });

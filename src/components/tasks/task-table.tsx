@@ -85,7 +85,7 @@ export function TaskTable({
   if (groups.length === 0) return <Empty projectId={projectId} {...empty} />;
   const footerCreate = empty.canCreate && !empty.archived && groupBy === "list";
   return (
-    <DensityScope className="grid gap-6">
+    <DensityScope className="grid grid-cols-[minmax(0,1fr)] gap-6">
       {groups.map((group) => (
         <TaskGroupSection
           key={group.key}

@@ -1,0 +1,181 @@
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
+import { TaskTable } from "@/components/tasks/task-table";
+import type { TaskGroup, TaskRow } from "@/server/tasks/queries";
+
+vi.mock("@/server/tasks/actions", () => ({
+  quickCreateTaskAction: vi.fn(),
+  batchUpdateAction: vi.fn(),
+}));
+vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+
+const todo = {
+  id: "s1",
+  name: "A fazer",
+  color: "NEUTRAL" as const,
+  category: "NOT_STARTED" as const,
+};
+const done = {
+  id: "s2",
+  name: "Concluída",
+  color: "SUCCESS" as const,
+  category: "DONE" as const,
+};
+
+function row(extra: Partial<TaskRow> = {}): TaskRow {
+  return {
+    id: "t1",
+    number: 12,
+    title: "Trocar disjuntor",
+    depth: 0,
+    version: 1,
+    status: todo,
+    priority: "HIGH",
+    assignee: null,
+    dueDate: null,
+    overdue: false,
+    blocked: false,
+    waiting: false,
+    archived: false,
+    labels: [],
+    subtasks: [],
+    ...extra,
+  };
+}
+
+const groups: TaskGroup[] = [
+  {
+    key: "l1",
+    label: "Geral",
+    rows: [
+      row(),
+      row({ id: "t2", number: 13, title: "Medir", status: done }),
+      row({ id: "t3", number: 14, title: "Anotar", status: done }),
+    ],
+  },
+  { key: "l2", label: "Obra", rows: [row({ id: "t4", number: 15 })] },
+];
+
+const lists = [
+  { id: "l1", name: "Geral" },
+  { id: "l2", name: "Obra" },
+];
+
+function table(props: Partial<Parameters<typeof TaskTable>[0]> = {}) {
+  return render(
+    <TaskTable
+      projectId="p1"
+      groups={groups}
+      filtered={false}
+      archived={false}
+      canCreate
+      lists={lists}
+      groupBy="list"
+      {...props}
+    />,
+  );
+}
+
+describe("TaskTable: grupos recolhíveis", () => {
+  it("o botão recolhe e expande o grupo, com aria-expanded e aria-controls", async () => {
+    table();
+    const button = screen.getByRole("button", { name: "Recolher Geral" });
+    expect(button).toHaveAttribute("aria-expanded", "true");
+    const content = document.getElementById(
+      button.getAttribute("aria-controls") as string,
+    ) as HTMLElement;
+    expect(content).toBeVisible();
+    expect(
+      within(content).getByRole("link", { name: "Trocar disjuntor" }),
+    ).toBeInTheDocument();
+    await userEvent.click(button);
+    expect(button).toHaveAttribute("aria-expanded", "false");
+    expect(button).toHaveAccessibleName("Expandir Geral");
+    expect(content).not.toBeVisible();
+    // O título do grupo continua existindo (foco e links usam o id).
+    expect(
+      screen.getByRole("heading", { level: 2, name: /Geral/ }),
+    ).toHaveAttribute("id", "grupo-l1");
+    await userEvent.click(button);
+    expect(content).toBeVisible();
+  });
+
+  it("o cabeçalho mostra a quantidade e o progresso (concluídas/total)", () => {
+    table();
+    const geral = screen.getByRole("region", { name: /Geral/ });
+    expect(within(geral).getByText("3 tarefas")).toBeInTheDocument();
+    expect(within(geral).getByText("2/3 concluídas")).toBeInTheDocument();
+    const obra = screen.getByRole("region", { name: /Obra/ });
+    expect(within(obra).getByText("0/1 concluídas")).toBeInTheDocument();
+  });
+});
+
+describe("TaskTable: criação rápida no rodapé", () => {
+  it("agrupado por lista, cada grupo tem o rodapé ligado à sua lista", () => {
+    table();
+    const geral = screen.getByRole("region", { name: /Geral/ });
+    const form = within(geral).getByRole("form", {
+      name: "Nova tarefa em Geral",
+    });
+    expect(
+      (form.querySelector('input[name="listId"]') as HTMLInputElement).value,
+    ).toBe("l1");
+    expect(
+      (form.querySelector('input[name="projectId"]') as HTMLInputElement).value,
+    ).toBe("p1");
+    const obra = screen.getByRole("region", { name: /Obra/ });
+    const other = within(obra).getByRole("form", {
+      name: "Nova tarefa em Obra",
+    });
+    expect(
+      (other.querySelector('input[name="listId"]') as HTMLInputElement).value,
+    ).toBe("l2");
+    // A criação rápida do topo não existe mais.
+    expect(
+      screen.queryByRole("form", { name: "Criação rápida de tarefa" }),
+    ).toBeNull();
+  });
+
+  it("agrupado por status, sem rodapé", () => {
+    table({ groupBy: "status" });
+    expect(screen.queryByRole("form")).toBeNull();
+  });
+
+  it("sem canCreate e nas arquivadas, sem rodapé", () => {
+    const { unmount } = table({ canCreate: false });
+    expect(screen.queryByRole("form")).toBeNull();
+    unmount();
+    table({ archived: true });
+    expect(screen.queryByRole("form")).toBeNull();
+  });
+
+  it("estado vazio sem filtro mostra a criação rápida completa, sem dizer 'acima'", () => {
+    table({ groups: [] });
+    expect(screen.getByText("Nenhuma tarefa ainda")).toBeInTheDocument();
+    expect(screen.queryByText(/criação rápida acima/)).toBeNull();
+    const form = screen.getByRole("form", { name: "Criação rápida de tarefa" });
+    expect(within(form).getByLabelText("Lista")).toBeInTheDocument();
+  });
+
+  it("estado vazio com filtro, arquivadas ou sem permissão não mostra a criação", () => {
+    const { unmount } = table({ groups: [], filtered: true });
+    expect(screen.queryByRole("form")).toBeNull();
+    unmount();
+    const second = table({ groups: [], archived: true });
+    expect(screen.queryByRole("form")).toBeNull();
+    second.unmount();
+    table({ groups: [], canCreate: false });
+    expect(screen.queryByRole("form")).toBeNull();
+  });
+});
+
+describe("TaskTable: densidade", () => {
+  it("o contêiner leva data-densidade (confortável por padrão)", () => {
+    table();
+    expect(document.querySelector("[data-densidade]")).toHaveAttribute(
+      "data-densidade",
+      "confortavel",
+    );
+  });
+});

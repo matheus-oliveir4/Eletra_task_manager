@@ -1,0 +1,121 @@
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
+import { TaskTableRows } from "@/components/tasks/task-row";
+import type { TaskRow } from "@/server/tasks/queries";
+
+vi.mock("@/server/tasks/actions", () => ({ batchUpdateAction: vi.fn() }));
+
+const todo = {
+  id: "s1",
+  name: "A fazer",
+  color: "NEUTRAL" as const,
+  category: "NOT_STARTED" as const,
+};
+
+function row(extra: Partial<TaskRow> = {}): TaskRow {
+  return {
+    id: "t1",
+    number: 12,
+    title: "Trocar disjuntor",
+    depth: 0,
+    version: 1,
+    status: todo,
+    priority: "HIGH",
+    assignee: { id: "u2", name: "Ana" },
+    dueDate: "2026-12-10",
+    overdue: false,
+    blocked: false,
+    waiting: false,
+    archived: false,
+    labels: [],
+    subtasks: [],
+    ...extra,
+  };
+}
+
+function renderRow(task: TaskRow) {
+  return render(
+    <table>
+      <tbody>
+        <TaskTableRows row={task} projectId="p1" />
+      </tbody>
+    </table>,
+  );
+}
+
+describe("TaskTableRows (linha única)", () => {
+  it("número, título, contadores e etiquetas ficam no mesmo contêiner de linha", () => {
+    renderRow(
+      row({
+        overdue: true,
+        labels: [{ id: "e1", name: "Cliente", color: "INFO" }],
+        subtasks: [row({ id: "t2", number: 13, depth: 1 })],
+      }),
+    );
+    const number = screen.getByText("T-12");
+    const link = screen.getByRole("link", { name: "Trocar disjuntor" });
+    const flags = screen.getByText("Atrasada");
+    const labels = screen.getByRole("list", { name: "Etiquetas de T-12" });
+    const line = link.parentElement as HTMLElement;
+    expect(line).toHaveClass("flex");
+    expect(line).not.toHaveClass("flex-col");
+    expect(line).not.toHaveClass("grid");
+    expect(number.parentElement).toBe(line);
+    expect(line).toContainElement(flags);
+    expect(line).toContainElement(labels);
+    // O botão de subtarefas também está na linha (não numa linha acima).
+    expect(line).toContainElement(
+      screen.getByRole("button", { name: "Mostrar 1 subtarefa de T-12" }),
+    );
+  });
+
+  it("título com reticências, texto completo no title e no nome acessível", () => {
+    const title = "Substituir o disjuntor geral do quadro de distribuição 3B";
+    renderRow(row({ title }));
+    const link = screen.getByRole("link", { name: title });
+    expect(link).toHaveAttribute("title", title);
+    expect(link).toHaveClass("truncate");
+    expect(link).toHaveClass("min-w-0");
+  });
+
+  it("subtarefas continuam expansíveis em dois níveis", async () => {
+    renderRow(
+      row({
+        subtasks: [
+          row({
+            id: "t2",
+            number: 13,
+            title: "Medir corrente",
+            depth: 1,
+            subtasks: [
+              row({ id: "t3", number: 14, title: "Anotar", depth: 2 }),
+            ],
+          }),
+        ],
+      }),
+    );
+    expect(screen.queryByText("Medir corrente")).toBeNull();
+    const first = screen.getByRole("button", {
+      name: "Mostrar 1 subtarefa de T-12",
+    });
+    await userEvent.click(first);
+    expect(first).toHaveAttribute("aria-expanded", "true");
+    const second = screen.getByRole("button", {
+      name: "Mostrar 1 subtarefa de T-13",
+    });
+    await userEvent.click(second);
+    const rows = screen.getAllByRole("row");
+    expect(rows).toHaveLength(3);
+    expect(within(rows[2]).getByText("Anotar")).toBeInTheDocument();
+    expect(rows[2]).toHaveAttribute("data-depth", "2");
+  });
+
+  it("a coluna Tarefa fica fixa na rolagem horizontal", () => {
+    renderRow(row());
+    const cell = screen
+      .getByRole("link", { name: "Trocar disjuntor" })
+      .closest("td");
+    expect(cell).toHaveClass("sticky", "left-0", "bg-card");
+  });
+});

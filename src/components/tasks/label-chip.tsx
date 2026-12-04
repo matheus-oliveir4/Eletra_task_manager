@@ -55,7 +55,11 @@ export function LabelChips({
   const rest = labels.slice(max);
   const restNames = rest.map((item) => item.name).join(", ");
   return (
-    <ul className={cn("flex flex-wrap gap-1", className)} aria-label={label}>
+    <ul
+      className={cn("flex flex-wrap gap-1", className)}
+      aria-label={label}
+      title={labels.map((item) => item.name).join(", ")}
+    >
       {shown.map((item) => (
         <li key={item.id} className="max-w-48">
           <LabelChip name={item.name} color={item.color} />

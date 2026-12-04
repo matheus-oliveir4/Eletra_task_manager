@@ -40,7 +40,7 @@ function Toggle({
       onClick={onToggle}
       aria-expanded={expanded}
       aria-label={`${expanded ? "Ocultar" : "Mostrar"} ${countLabel(row.subtasks.length)} de ${formatTaskNumber(row.number)}`}
-      className="text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-ring/50 inline-flex size-7 shrink-0 items-center justify-center rounded-md outline-none focus-visible:ring-3"
+      className="text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-ring/50 inline-flex size-7 shrink-0 items-center justify-center rounded-md outline-none focus-visible:ring-3 focus-visible:ring-inset"
     >
       <ChevronRight
         className={cn(
@@ -67,7 +67,7 @@ const ROW_HEIGHT =
 
 /** Colunas fixas na rolagem horizontal: seleção do lote (40 px) e, ao lado, a coluna Tarefa. */
 export const STICKY_CELL =
-  "bg-card group-hover/row:bg-row-highlight group-has-aria-expanded/row:bg-row-highlight sticky z-10 after:bg-border after:pointer-events-none after:absolute after:inset-y-0 after:right-0 after:w-px";
+  "bg-card transition-colors group-hover/row:bg-row-highlight group-has-aria-expanded/row:bg-row-highlight sticky z-10 after:bg-border after:pointer-events-none after:absolute after:inset-y-0 after:right-0 after:w-px";
 
 /** Linha da tabela (desktop) com as subtarefas expansíveis, até dois níveis. Uma tarefa ocupa uma linha. */
 export function TaskTableRows({
@@ -111,7 +111,7 @@ export function TaskTableRows({
               href={`/projetos/${projectId}/tarefas/${row.number}`}
               title={row.title}
               className={cn(
-                "min-w-32 flex-1 truncate font-medium focus-visible:ring-inset",
+                "min-w-32 truncate font-medium focus-visible:ring-inset",
                 linkClass,
               )}
             >
@@ -127,7 +127,7 @@ export function TaskTableRows({
             <LabelChips
               labels={row.labels}
               label={`Etiquetas de ${formatTaskNumber(row.number)}`}
-              className="min-w-0 flex-nowrap overflow-hidden"
+              className="max-w-1/3 min-w-0 flex-nowrap overflow-hidden"
             />
           </div>
         </TableCell>

@@ -94,9 +94,9 @@ describe("TaskTableRows (linha única)", () => {
     const link = screen.getByRole("link", {
       name: /Substituir o disjuntor/,
     });
-    expect(link).toHaveClass("min-w-32", "flex-1");
+    expect(link).toHaveClass("min-w-32");
     const labels = screen.getByRole("list", { name: "Etiquetas de T-12" });
-    expect(labels).toHaveClass("min-w-0", "overflow-hidden");
+    expect(labels).toHaveClass("min-w-0", "max-w-1/3", "overflow-hidden");
     expect(link.parentElement).toHaveClass("overflow-hidden");
   });
 

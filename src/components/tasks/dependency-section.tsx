@@ -251,9 +251,10 @@ function AddDependencyButton({
       ) : null}
       <DialogContent
         onCloseAutoFocus={(event) => {
-          if (triggerRef.current?.isConnected) return;
+          // Sem DialogTrigger, o Radix não sabe qual botão abriu: o foco volta por aqui.
           event.preventDefault();
-          onFocusLost();
+          if (triggerRef.current?.isConnected) triggerRef.current.focus();
+          else onFocusLost();
         }}
       >
         <DialogHeader>

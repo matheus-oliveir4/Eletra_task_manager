@@ -374,6 +374,31 @@ exemplo, 03a: tarefas, subtarefas, checklists e status; 03b: dependências, camp
   03b (E2E `tasks-03b.spec.ts`, telas novas no axe e no celular, limpeza da `ALLOWED` e verificação), numa
   sessão nova.
 
+- 2026-12-04 (03b, Etapa 7 concluída, com revisão única pedida pela pessoa): `e2e/tasks-03b.spec.ts` com
+  AC-11 (A→B, B→C; C→A recusado com "Criaria um ciclo: T-c → T-a → T-b → T-c", nada gravado, conferido
+  depois de recarregar), AC-21 (campo de seleção copiado para outro projeto com "2 opções" e "0 tarefas com
+  valor"; opção arquivada na origem mantém o valor, mostrado como "(arquivada)"), duplicar com subtarefas
+  (redireciona para a cópia com "(cópia)" e a subtarefa; original intacta) e lote de status com uma falha
+  por dependência ("1 tarefa alterada, 1 com falha." e "T-n: Aguardando T-m."; status conferido em
+  `#tarefa-status`). Helpers novos em `e2e/helpers.ts`: `addDependencyViaUi`, `createSelectFieldViaUi`,
+  `setSelectValueViaUi` e `seedTask03bViaUi` (etiqueta, campo com valor e dependência pendente na tarefa
+  auditada, mais uma tarefa sobrando para o botão "Adicionar dependência" existir). Axe nos dois temas
+  com os diálogos Duplicar, Adicionar dependência e Opções abertos, o popover de etiquetas, a barra de lote
+  e o resumo com falhas, conferindo o fechamento e o foco de volta ao botão; barra de lote no celular sem
+  rolagem horizontal. `ALLOWED` da varredura de tarefas: `timeline.ts` saiu (só lê auditoria e usuários) e
+  um teste novo recusa arquivo autorizado ausente ou que não acessa mais os modelos. Revisão: um importante
+  no teste (a conferência de status pelo texto do formulário passava com qualquer status) e um defeito real
+  achado pela conferência de foco: Esc em Duplicar, Bloquear, Remover item da checklist e Adicionar
+  dependência deixava o foco no `body` (corrigido com teste antes: `DialogTrigger`/`AlertDialogTrigger
+  asChild` nos três primeiros; `onCloseAutoFocus` com `preventDefault` e foco no `triggerRef` no último).
+  Menores corrigidos: helpers no lugar dos fluxos repetidos, motivo em cada `test.slow()`. Re-revisão
+  aprovada. Commits `d0c3f8d` a `7f89c0e`. Suíte: 1652 testes (Vitest com `--maxWorkers=2`), lint,
+  typecheck, build e format verdes; E2E 75 de 77, com AC-02 e AC-19 de `projects.spec.ts` falhando de novo
+  localmente, também isolados (pendência de 2026-12-02; passaram na primeira rodada completa do dia com o
+  mesmo código de projetos; nenhuma mudança desta etapa toca projetos). **Etapa 7 da 03b concluída.**
+  Próximo passo: Etapa 8 da 03b (sem migration nova: `20261201003008_tarefas_03b` já está em `eletra_hml`
+  desde 2026-12-01): conferir o Preview `Ready` e o CI, e a pessoa valida as telas da 03b na URL da branch.
+
 ## Lições e pendências
 
 (as lições gerais das Tarefas 01 e 02 continuam valendo; leia as de `docs/tarefas/02-projetos-e-acesso.md`)
@@ -571,3 +596,15 @@ exemplo, 03a: tarefas, subtarefas, checklists e status; 03b: dependências, camp
   dentro do `role="status"`: um leitor de tela pode lê-lo duas vezes (inferido; conferir na validação);
   (5) o `SubmitButton` usa `disabled` no botão focado durante o envio, contra a lição de `aria-disabled`
   (componente anterior à 03b; rever à parte).
+- Lição (revisão da Etapa 7 da 03b): o Radix (`Dialog` e `AlertDialog`) só devolve o foco a quem abriu se o
+  botão for o `DialogTrigger` (`onCloseAutoFocus` faz `preventDefault` e foca `context.triggerRef`). Botão
+  com `onClick={() => setOpen(true)}` precisa ser envolvido em `DialogTrigger asChild` ou ter
+  `onCloseAutoFocus` próprio que foque o botão. Teste: Esc e `toHaveFocus` no botão.
+- Lição: no E2E, `toContainText` num `<form>` com `SelectField` inclui todas as opções do `<select>` oculto
+  do Radix (depois da hidratação); confira o valor no gatilho pelo id (`#tarefa-status`) com `toHaveText`.
+- Pendências da revisão da Etapa 7 da 03b (menores, aceitas): (1) faltam no axe o diálogo "Copiar campos"
+  (precisa de um segundo projeto administrado no seed), o diálogo de impacto de datas e os selos
+  "Arquivada" e "Inativo" nas configurações; (2) a varredura de projetos não tem a checagem de arquivo
+  autorizado ausente ou sem acesso; (3) cancelar os diálogos de `manager-form.tsx`, `share-panel.tsx` e
+  `team-members.tsx` (anteriores à 03b, abertos por `setConfirming`, `setRevoking` e `setRemoving`, sem
+  Trigger) deve deixar o foco no `body` (inferido, não reproduzido).

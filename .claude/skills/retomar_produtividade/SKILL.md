@@ -10,9 +10,13 @@ outros `.env` reais.
 
 ## 1. Descobrir onde parou
 
-1. `cd "C:/eletra/Task_maganer"` (C maiúsculo) e `git status --short --branch`. Preserve alterações locais.
-2. Árvore limpa: `git pull --ff-only origin homologacao` com o helper de credencial registrado em
-   `docs/tarefas/00-fundacao.md` (o `git pull` simples fica esperando credencial).
+1. Vá à raiz do repositório (o caminho muda por máquina: `C:/eletra/Task_maganer` numa,
+   `C:/08_task_manages/Eletra_task_manager` na outra; sempre com `C:` maiúsculo) e rode
+   `git status --short --branch`. Preserve alterações locais. Se o editor estiver aberto na pasta acima do
+   repositório, esta skill só aparece pelo atalho de `docs/agentes/atalhos/` (ver o `README.md` de lá).
+2. Árvore limpa: `git pull --ff-only origin homologacao`. Onde houver `gh`, com o helper de credencial
+   registrado em `docs/tarefas/00-fundacao.md` (sem ele o `git pull` fica esperando credencial); onde não houver
+   `gh`, o `git pull` simples funciona pelo Git Credential Manager.
 3. Leia `docs/tarefas/04-layout-produtividade.md` inteiro (decisões D-L1 a D-L3, estado, lições). O último item
    de "Estado" diz a etapa atual e o próximo passo. Reconfirme com `git log --oneline -15`; não presuma que nada
    mudou.

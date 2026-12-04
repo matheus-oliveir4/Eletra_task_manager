@@ -590,7 +590,7 @@ describe("/projetos/[id]/tarefas", () => {
       title: "Tarefas — Subestação Norte",
     });
     render(<TasksLoading />);
-    // Anunciado como status (mesmo padrão de (app)/loading.tsx), sem nome numa div genérica.
+    // Anunciado como status (mesmo padrão de perfil/loading.tsx), sem nome numa div genérica.
     expect(screen.getByRole("status")).toHaveTextContent("Carregando…");
   });
 });

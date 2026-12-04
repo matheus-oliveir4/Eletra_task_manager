@@ -47,3 +47,12 @@ Deixar as tarefas no primeiro quadro da tela, abrir a tarefa num painel lateral 
 (as lições de `docs/tarefas/03-tarefas.md` continuam valendo: foco ao trocar de modo, `useFormReset` nos campos
 com action, ids estáveis e pessoa pela matrícula nos E2E, `aria-label` só em elementos com papel, nome acessível
 com separador em `sr-only`)
+
+- 2026-12-03: a barra recolhível aumentou a casca e o `(app)/loading.tsx` genérico fez o Início sair no fallback
+  sem JavaScript. Quando o HTML antes da página passa de ~12,8 KB (`progressiveChunkSize` do React), a página
+  fora de um `loading.tsx` vai escondida e só aparece com JS, o que quebrava o E2E do convite sem JS. Correção
+  aprovada pela pessoa: remover o `(app)/loading.tsx` (só o Início dependia dele). O Início não pode ficar dentro
+  de nenhum `loading.tsx` (`tests/unit/home-loading-boundary.test.ts`). As próximas etapas aumentam a casca
+  (Ctrl+K, painel): rodar o E2E sem JS a cada etapa.
+- No Windows, `npm test` a partir de `c:\` (drive minúsculo) falha com "Vitest failed to find the runner";
+  rodar de `C:\`.

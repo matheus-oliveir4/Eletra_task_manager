@@ -38,15 +38,21 @@ const variantsIn = (file: string): string[] =>
     ),
   ].map((match) => match[1]);
 
-/** O esqueleto que o Next mostra para a página: o `loading.tsx` da pasta dela ou do ancestral mais próximo. */
-function nearestLoading(page: string): string {
+/**
+ * O esqueleto que o Next mostra para a página: o `loading.tsx` da pasta dela ou do ancestral mais próximo, ou
+ * `null` se não houver nenhum.
+ */
+function nearestLoading(page: string): string | null {
   let dir = dirname(join(ROOT, page));
   while (!existsSync(join(dir, "loading.tsx"))) {
-    if (dir === ROOT) throw new Error(`sem loading.tsx acima de ${page}`);
+    if (dir === ROOT) return null;
     dir = dirname(dir);
   }
   return join(dir, "loading.tsx");
 }
+
+/** Só o Início fica sem esqueleto (ver `home-loading-boundary.test.ts`). */
+const WITHOUT_LOADING = ["inicio/page.tsx"];
 
 describe("largura das páginas de (app)", () => {
   it("toda página tem a largura definida nesta lista", () => {
@@ -62,10 +68,23 @@ describe("largura das páginas de (app)", () => {
     },
   );
 
-  it.each(Object.entries(EXPECTED))(
+  it("só o Início fica sem loading.tsx acima", () => {
+    const without = Object.keys(EXPECTED).filter(
+      (page) => nearestLoading(page) === null,
+    );
+    expect(without).toEqual(WITHOUT_LOADING);
+  });
+
+  it.each(
+    Object.entries(EXPECTED).filter(
+      ([page]) => !WITHOUT_LOADING.includes(page),
+    ),
+  )(
     "o loading.tsx mais próximo de %s tem a mesma largura (%s)",
     (page, variant) => {
-      const variants = variantsIn(nearestLoading(page));
+      const loading = nearestLoading(page);
+      expect(loading).not.toBeNull();
+      const variants = variantsIn(loading as string);
       if (variant === "leitura") {
         expect(variants).toContain("leitura");
         expect(new Set(variants)).toEqual(new Set(["leitura"]));

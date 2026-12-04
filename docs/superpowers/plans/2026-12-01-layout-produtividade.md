@@ -1,4 +1,4 @@
-﻿# Layout de produtividade — plano de implementação
+# Layout de produtividade — plano de implementação
 
 > **Execução:** fluxo padrão do `AGENTS.md` ("Execução com agentes"): orquestrador + implementador +
 > revisor de conformidade + revisor de qualidade, uma etapa por sessão, com `superpowers:test-driven-development`
@@ -114,6 +114,10 @@ Desvios registrados na implementação (2026-12-04):
 - Nome acessível do botão Filtro: "Filtro 2 ativos" (contador visível + `sr-only` "ativos"). A forma com `aria-label` ou
   vírgula em `sr-only` falhou no axe (`label-content-name-mismatch`) e no nome calculado pelo Chrome em item flex.
 - Descrição "Tarefas e subtarefas do projeto…" foi para o estado vazio; o aviso de projeto arquivado virou `Badge` junto ao título.
+- `visao` é repetido nos envios só se casar com `/^[a-z]{1,20}$/` (`page.tsx`).
+- O `QuickCreate` ficou abaixo da barra e dos chips (antes ficava acima dos filtros); vai para o rodapé do grupo na Etapa 3.
+- Testes de página de `tasks-list.test.tsx` que procuravam o grupo "Etiquetas" e a caixa "Aguardando dependência" passaram a
+  procurar o chip removível correspondente (os filtros agora ficam no popover fechado).
 - Sem JavaScript o popover não abre (os chips e a busca da barra funcionam por link/GET).
 
 ### Etapa 3: linha única, densidade, grupos recolhíveis e criação no rodapé (R3, R4)

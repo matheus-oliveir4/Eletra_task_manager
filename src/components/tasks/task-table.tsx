@@ -1,4 +1,4 @@
-﻿import { Archive, ListTodo, SearchX } from "lucide-react";
+import { Archive, ListTodo, SearchX } from "lucide-react";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { SelectGroupCheckbox } from "@/components/tasks/batch-selection";
 import { TaskCard, TaskTableRows } from "@/components/tasks/task-row";

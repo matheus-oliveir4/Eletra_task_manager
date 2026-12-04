@@ -1,4 +1,4 @@
-﻿import { Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PageContainer } from "@/components/app-shell/page-container";
@@ -84,7 +84,10 @@ export default async function TasksPage({ params, searchParams }: Props) {
           </span>
           <h1 className="font-display text-xl font-semibold">Tarefas</h1>
           {result.project.archived ? (
-            <Badge variant="outline">
+            <Badge
+              variant="outline"
+              className="h-auto max-w-full shrink whitespace-normal"
+            >
               Projeto arquivado: as tarefas são só leitura.
             </Badge>
           ) : null}
@@ -116,7 +119,7 @@ export default async function TasksPage({ params, searchParams }: Props) {
           lists={result.lists}
           defaultListId={filters.listId}
         />
-      ) : null}{" "}
+      ) : null}
       {result.truncated ? (
         <p className="text-muted-foreground text-sm" role="note">
           Mostrando as {TASK_LIST_LIMIT} primeiras tarefas. Refine os filtros

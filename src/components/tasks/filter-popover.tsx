@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { ListFilter } from "lucide-react";
 import type { ReactNode } from "react";

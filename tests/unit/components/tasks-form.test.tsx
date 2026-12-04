@@ -215,10 +215,13 @@ describe("TaskForm", () => {
       startDate: "2026-12-01",
       estimate: 61,
     });
-    await vi.waitFor(() =>
-      expect(screen.getByRole("alert")).toHaveTextContent(
-        /Esta tarefa foi alterada por Gina Gestora em/,
-      ),
+    // Limite explícito: o padrão do vi.waitFor (1 s) estoura na suíte completa, com os workers em paralelo.
+    await vi.waitFor(
+      () =>
+        expect(screen.getByRole("alert")).toHaveTextContent(
+          /Esta tarefa foi alterada por Gina Gestora em/,
+        ),
+      { timeout: 4000 },
     );
     expect(screen.getByLabelText("Título")).toHaveValue("Meu título");
   });

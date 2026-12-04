@@ -252,8 +252,8 @@ test("filtro pelo popover vira chip removível na URL GET; a primeira tarefa apa
   const search = page.getByRole("searchbox", { name: "Buscar tarefas" });
   await search.fill("medição");
   await search.press("Enter");
-  await expect(page).toHaveURL(/agrupar=status/);
-  await expect(page).toHaveURL(/q=/);
+  await expect(page).toHaveURL(/[?&]q=/);
+  expect(new URL(page.url()).searchParams.get("agrupar")).toBe("status");
 
   // No celular o primeiro cartão aparece sem rolar.
   await page.setViewportSize({ width: 390, height: 844 });

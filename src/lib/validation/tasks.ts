@@ -257,6 +257,8 @@ export type TaskListFilters = {
   overdue: boolean;
   archived: boolean;
   groupBy: TaskGroupBy;
+  /** Visão atual (`visao`, ex.: "quadro"), repetida nos envios da barra; só texto minúsculo curto. */
+  view?: string;
   /** Qualquer das etiquetas (R2). */
   labelIds?: string[];
   /** Campo de seleção (contém a opção) ou caixa de seleção ("true") (R3). */
@@ -273,6 +275,17 @@ function assigneeParam(value: unknown): string | undefined {
   const id = idSchema.safeParse(value);
   return id.success ? id.data : undefined;
 }
+
+/** Inverso de `assigneeParam`: valor do parâmetro `resp` para o responsável do filtro. */
+export function assigneeToParam(assignee: string | undefined): string {
+  return assignee === "me"
+    ? "eu"
+    : assignee === "none"
+      ? "nenhum"
+      : (assignee ?? "");
+}
+
+const viewParam = z.string().regex(/^[a-z]{1,20}$/);
 
 const MAX_LABEL_FILTERS = 30;
 const MAX_FIELD_FILTERS = 10;
@@ -316,6 +329,7 @@ export function parseTaskListFilters(
   const assignee = assigneeParam(input.resp);
   const labelIds = labelParam(input.etiqueta);
   const fieldFilters = fieldParams(input);
+  const view = viewParam.safeParse(input.visao);
   return {
     ...(q.success && q.data ? { q: q.data } : {}),
     ...(listId.success ? { listId: listId.data } : {}),
@@ -329,6 +343,7 @@ export function parseTaskListFilters(
     overdue: input.atrasadas === "1",
     archived: input.arquivadas === "1",
     groupBy: input.agrupar === "status" ? "status" : "list",
+    ...(view.success ? { view: view.data } : {}),
     ...(labelIds.length > 0 ? { labelIds } : {}),
     ...(fieldFilters.length > 0 ? { fieldFilters } : {}),
   };

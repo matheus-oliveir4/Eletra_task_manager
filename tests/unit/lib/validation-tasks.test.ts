@@ -3,6 +3,7 @@ import { z } from "zod";
 import {
   ESTIMATE_MESSAGE,
   archiveTaskSchema,
+  assigneeToParam,
   assignSchema,
   blockSchema,
   checklistItemSchema,
@@ -599,5 +600,22 @@ describe("parseTaskListFilters", () => {
       Array.from({ length: 12 }, (_, i) => [`campo.f${i}`, "o"]),
     );
     expect(parseTaskListFilters(many).fieldFilters).toHaveLength(10);
+  });
+
+  it("visao: só texto minúsculo curto; valor inválido ou lista é ignorado", () => {
+    expect(parseTaskListFilters({ visao: "quadro" }).view).toBe("quadro");
+    for (const visao of ["Quadro", "q1", "", "a".repeat(21), ["quadro"], 5]) {
+      expect(parseTaskListFilters({ visao })).not.toHaveProperty("view");
+    }
+    expect(parseTaskListFilters({})).not.toHaveProperty("view");
+  });
+});
+
+describe("assigneeToParam", () => {
+  it("é o inverso do parâmetro resp", () => {
+    expect(assigneeToParam("me")).toBe("eu");
+    expect(assigneeToParam("none")).toBe("nenhum");
+    expect(assigneeToParam("u2")).toBe("u2");
+    expect(assigneeToParam(undefined)).toBe("");
   });
 });

@@ -27,17 +27,21 @@ export function FilterPopover({
           <ListFilter aria-hidden />
           Filtro
           {activeCount > 0 ? (
-            <span className="bg-primary text-primary-foreground inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[0.7rem] leading-none">
-              {activeCount}
-              <span className="sr-only">
-                {activeCount === 1 ? " ativo" : " ativos"}
+            <>
+              {" "}
+              <span className="bg-primary text-primary-foreground inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[0.7rem] leading-none">
+                {activeCount}
+                <span className="sr-only">
+                  {activeCount === 1 ? " ativo" : " ativos"}
+                </span>
               </span>
-            </span>
+            </>
           ) : null}
         </Button>
       </PopoverTrigger>
       <PopoverContent
         align="start"
+        aria-label="Filtros"
         collisionPadding={16}
         className="max-h-(--radix-popover-content-available-height) w-[min(42rem,calc(100vw-2rem))] overflow-y-auto p-4"
       >

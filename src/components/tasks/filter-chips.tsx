@@ -12,13 +12,17 @@ export function FilterChips({
 }) {
   if (chips.length === 0) return null;
   return (
-    <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
-      <ul aria-label="Filtros ativos" className="flex flex-wrap gap-1.5">
+    <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1.5">
+      <ul
+        aria-label="Filtros ativos"
+        className="flex max-w-full min-w-0 flex-wrap gap-1.5"
+      >
         {chips.map((chip) => (
-          <li key={chip.key}>
+          <li key={chip.key} className="max-w-full min-w-0">
             <Link
               href={chip.href}
               aria-label={`Remover filtro ${chip.label}`}
+              title={chip.label}
               className="bg-secondary text-secondary-foreground hover:bg-secondary/80 focus-visible:ring-ring/50 inline-flex h-6 max-w-full items-center gap-1 rounded-full pr-1.5 pl-2.5 text-xs font-medium outline-none focus-visible:ring-3"
             >
               <span className="truncate">{chip.label}</span>

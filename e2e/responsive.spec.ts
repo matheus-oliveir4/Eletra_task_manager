@@ -102,6 +102,23 @@ test("barra de lote no celular sem rolagem horizontal", async ({ page }) => {
   expect(overflow).toBeLessThanOrEqual(0);
 });
 
+test("lista de tarefas com busca longa e filtro ativo não rola na horizontal em 390 px", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(
+    `/projetos/${projectId}/tarefas?q=${"x".repeat(100)}&status=abc`,
+  );
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(
+    page.getByRole("list", { name: "Filtros ativos" }),
+  ).toBeVisible();
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - window.innerWidth,
+  );
+  expect(overflow).toBeLessThanOrEqual(0);
+});
+
 test("em 390 px nenhuma página rola na horizontal", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   for (const [, path] of PATHS) {

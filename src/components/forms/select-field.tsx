@@ -29,6 +29,8 @@ export type SelectFieldProps = {
   "aria-describedby"?: string;
   className?: string;
   labelClassName?: string;
+  /** Classes da raiz do campo (rótulo e seletor), ex.: lado a lado. */
+  frameClassName?: string;
 };
 
 /**
@@ -50,6 +52,7 @@ export function SelectField({
   "aria-describedby": describedByProp,
   className,
   labelClassName,
+  frameClassName,
 }: SelectFieldProps) {
   const autoId = useId();
   const fieldId = id ?? (name ? `campo-${name}` : autoId);
@@ -64,6 +67,7 @@ export function SelectField({
       id={fieldId}
       label={label}
       labelClassName={labelClassName}
+      frameClassName={frameClassName}
       hint={hint}
       errors={errors}
     >

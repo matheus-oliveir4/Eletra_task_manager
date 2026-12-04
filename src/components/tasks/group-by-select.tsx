@@ -16,24 +16,21 @@ export function GroupBySelect({
 }) {
   const router = useRouter();
   return (
-    <div className="[&>div]:flex [&>div]:items-center [&>div]:gap-2">
-      <SelectField
-        id="barra-tarefas-agrupar"
-        label="Agrupar por"
-        value={value === "status" ? "status" : "lista"}
-        options={[
-          { value: "lista", label: "Lista" },
-          { value: "status", label: "Status" },
-        ]}
-        onChange={(event) =>
-          router.push(
-            event.target.value === "status" ? hrefs.status : hrefs.list,
-          )
-        }
-        className="w-28"
-        // Rótulo e seletor na mesma linha.
-        labelClassName="text-muted-foreground font-normal whitespace-nowrap"
-      />
-    </div>
+    <SelectField
+      id="barra-tarefas-agrupar"
+      label="Agrupar por"
+      value={value === "status" ? "status" : "lista"}
+      options={[
+        { value: "lista", label: "Lista" },
+        { value: "status", label: "Status" },
+      ]}
+      onChange={(event) =>
+        router.push(event.target.value === "status" ? hrefs.status : hrefs.list)
+      }
+      className="w-28"
+      frameClassName="flex items-center gap-2"
+      // Rótulo e seletor na mesma linha.
+      labelClassName="text-muted-foreground font-normal whitespace-nowrap"
+    />
   );
 }

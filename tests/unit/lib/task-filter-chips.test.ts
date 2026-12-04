@@ -3,6 +3,7 @@ import {
   filterChips,
   filtersFormFields,
   groupByHref,
+  listTabHref,
   searchFormFields,
   type FilterLookups,
 } from "@/lib/task-filter-chips";
@@ -198,5 +199,18 @@ describe("envios que preservam os outros parâmetros", () => {
     expect(
       pairs(groupByHref(base, parseTaskListFilters({}), undefined, "status")),
     ).toEqual([["agrupar", "status"]]);
+  });
+
+  it("a aba Lista mantém filtros e agrupamento, sem a visão", () => {
+    expect(pairs(listTabHref(base, filters))).toEqual([
+      ["q", "disjuntor"],
+      ["agrupar", "status"],
+      ["status", "s1"],
+      ["atrasadas", "1"],
+      ["etiqueta", "e1"],
+      ["etiqueta", "e2"],
+      ["campo.c1", "o1"],
+    ]);
+    expect(listTabHref(base, parseTaskListFilters({}))).toBe(base);
   });
 });

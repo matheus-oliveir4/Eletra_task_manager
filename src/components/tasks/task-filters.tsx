@@ -7,16 +7,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { filtersFormFields } from "@/lib/task-filter-chips";
 import { PROJECT_PRIORITIES, PROJECT_PRIORITY_LABELS } from "@/lib/projects";
-import type { TaskListFilters } from "@/lib/validation/tasks";
+import { assigneeToParam, type TaskListFilters } from "@/lib/validation/tasks";
 import type {
   FilterField,
   LabelChip as LabelOption,
 } from "@/server/tasks/queries";
 
 type Option = { id: string; name: string };
-
-const assigneeValue = (assignee: string | undefined) =>
-  assignee === "me" ? "eu" : assignee === "none" ? "nenhum" : (assignee ?? "");
 
 function Check({
   id,
@@ -77,12 +74,12 @@ export function TaskFilters({
       method="get"
       role="search"
       aria-label="Filtrar tarefas"
-      className="grid gap-4"
+      className="@container grid gap-4"
     >
       {filtersFormFields(filters, view).map(([name, value]) => (
         <input key={name} type="hidden" name={name} value={value} />
       ))}
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+      <div className="grid gap-3 @md:grid-cols-2 @xl:grid-cols-3">
         <SelectField
           id="filtro-tarefas-lista"
           label="Lista"
@@ -97,7 +94,7 @@ export function TaskFilters({
           id="filtro-tarefas-resp"
           label="Responsável"
           name="resp"
-          defaultValue={assigneeValue(filters.assignee)}
+          defaultValue={assigneeToParam(filters.assignee)}
           options={[
             { value: "", label: "Todos" },
             { value: "eu", label: "Eu" },

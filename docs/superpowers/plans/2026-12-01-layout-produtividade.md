@@ -118,7 +118,8 @@ Desvios registrados na implementação (2026-12-04):
 - O `QuickCreate` ficou abaixo da barra e dos chips (antes ficava acima dos filtros); vai para o rodapé do grupo na Etapa 3.
 - Testes de página de `tasks-list.test.tsx` que procuravam o grupo "Etiquetas" e a caixa "Aguardando dependência" passaram a
   procurar o chip removível correspondente (os filtros agora ficam no popover fechado).
-- Sem JavaScript o popover não abre (os chips e a busca da barra funcionam por link/GET).
+- Sem JavaScript o popover não abre e o agrupamento também deixa de funcionar (decisão aceita pela pessoa junto com o popover); os chips e a busca da barra funcionam por link/GET.
+- `visao` agora é lida por `parseTaskListFilters` (`filters.view`); o mapeamento `eu`/`nenhum` ficou em `assigneeToParam`; a aba Lista mantém filtros e agrupamento.
 
 ### Etapa 3: linha única, densidade, grupos recolhíveis e criação no rodapé (R3, R4)
 

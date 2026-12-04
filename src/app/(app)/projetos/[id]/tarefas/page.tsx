@@ -8,7 +8,6 @@ import { QuickCreate } from "@/components/tasks/quick-create";
 import { FilterChips } from "@/components/tasks/filter-chips";
 import { TaskToolbar } from "@/components/tasks/task-toolbar";
 import { TaskTable } from "@/components/tasks/task-table";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { filterChips } from "@/lib/task-filter-chips";
 import { parseTaskListFilters } from "@/lib/validation/tasks";
@@ -54,11 +53,7 @@ export default async function TasksPage({ params, searchParams }: Props) {
   const canBatch = result.canBatch && !filters.archived;
 
   const basePath = `/projetos/${projectId}/tarefas`;
-  const rawView = (await searchParams).visao;
-  const view =
-    typeof rawView === "string" && /^[a-z]{1,20}$/.test(rawView)
-      ? rawView
-      : undefined;
+  const view = filters.view;
   const { chips, clearHref, count } = filterChips(
     filters,
     {
@@ -72,8 +67,11 @@ export default async function TasksPage({ params, searchParams }: Props) {
   );
 
   return (
-    <PageContainer variant="trabalho" className="grid gap-3">
-      <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+    <PageContainer
+      variant="trabalho"
+      className="grid grid-cols-[minmax(0,1fr)] gap-3"
+    >
+      <header className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
           <BackLink
             href={`/projetos/${projectId}`}
@@ -84,12 +82,9 @@ export default async function TasksPage({ params, searchParams }: Props) {
           </span>
           <h1 className="font-display text-xl font-semibold">Tarefas</h1>
           {result.project.archived ? (
-            <Badge
-              variant="outline"
-              className="h-auto max-w-full shrink whitespace-normal"
-            >
+            <p className="text-muted-foreground text-sm">
               Projeto arquivado: as tarefas são só leitura.
-            </Badge>
+            </p>
           ) : null}
         </div>
         {canCreate ? (

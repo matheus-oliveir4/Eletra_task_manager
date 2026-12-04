@@ -5,7 +5,11 @@ import { GroupBySelect } from "@/components/tasks/group-by-select";
 import { TaskFilters } from "@/components/tasks/task-filters";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { groupByHref, searchFormFields } from "@/lib/task-filter-chips";
+import {
+  groupByHref,
+  listTabHref,
+  searchFormFields,
+} from "@/lib/task-filter-chips";
 import type { TaskListFilters } from "@/lib/validation/tasks";
 
 /**
@@ -30,7 +34,7 @@ export function TaskToolbar({
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
       <nav aria-label="Visualização">
         <Link
-          href={basePath}
+          href={listTabHref(basePath, filters)}
           aria-current="page"
           className="bg-muted text-foreground focus-visible:ring-ring/50 inline-flex h-8 items-center rounded-lg px-3 text-sm font-medium outline-none focus-visible:ring-3"
         >

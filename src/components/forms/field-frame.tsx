@@ -1,3 +1,4 @@
+import { cn } from "cn";
 import type { ReactNode } from "react";
 import { Label } from "@/components/ui/label";
 
@@ -20,6 +21,7 @@ export function FieldFrame({
   id,
   label,
   labelClassName,
+  frameClassName,
   hint,
   errors,
   children,
@@ -27,12 +29,14 @@ export function FieldFrame({
   id: string;
   label: string;
   labelClassName?: string;
+  /** Classes da raiz (padrão: coluna em grade). */
+  frameClassName?: string;
   hint?: string;
   errors?: string[];
   children: ReactNode;
 }) {
   return (
-    <div className="grid gap-1.5">
+    <div className={cn("grid gap-1.5", frameClassName)}>
       <Label htmlFor={id} className={labelClassName}>
         {label}
       </Label>

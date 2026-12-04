@@ -1,5 +1,10 @@
+import { formatDateOnly } from "@/lib/dates";
 import { PROJECT_PRIORITY_LABELS } from "@/lib/projects";
-import type { TaskGroupBy, TaskListFilters } from "@/lib/validation/tasks";
+import {
+  assigneeToParam,
+  type TaskGroupBy,
+  type TaskListFilters,
+} from "@/lib/validation/tasks";
 
 type Option = { id: string; name: string };
 
@@ -38,11 +43,6 @@ type Entry = {
 
 const NOT_FOUND = "não encontrado";
 
-function formatDate(iso: string) {
-  const [year, month, day] = iso.split("-");
-  return `${day}/${month}/${year}`;
-}
-
 /** Parâmetros atuais da lista, na ordem do formulário, cada filtro com o rótulo do seu chip. */
 function entriesOf(
   filters: TaskListFilters,
@@ -73,15 +73,7 @@ function entriesOf(
         : filters.assignee === "none"
           ? "Sem responsável"
           : nameOf(lookups.members, filters.assignee, NOT_FOUND);
-    filter(
-      "resp",
-      filters.assignee === "me"
-        ? "eu"
-        : filters.assignee === "none"
-          ? "nenhum"
-          : filters.assignee,
-      `Responsável: ${who}`,
-    );
+    filter("resp", assigneeToParam(filters.assignee), `Responsável: ${who}`);
   }
   if (filters.statusId)
     filter(
@@ -99,10 +91,10 @@ function entriesOf(
     filter(
       "de",
       filters.dueFrom,
-      `Vence a partir de: ${formatDate(filters.dueFrom)}`,
+      `Vence a partir de: ${formatDateOnly(filters.dueFrom)}`,
     );
   if (filters.dueTo)
-    filter("ate", filters.dueTo, `Vence até: ${formatDate(filters.dueTo)}`);
+    filter("ate", filters.dueTo, `Vence até: ${formatDateOnly(filters.dueTo)}`);
   if (filters.overdue) filter("atrasadas", "1", "Atrasadas");
   if (filters.blocked) filter("bloqueadas", "1", "Bloqueadas");
   if (filters.waiting) filter("aguardando", "1", "Aguardando dependência");
@@ -215,4 +207,9 @@ export function groupByHref(
     basePath,
     entriesOf({ ...filters, groupBy }, EMPTY_LOOKUPS, view),
   );
+}
+
+/** Aba Lista: a lista com a busca, os filtros e o agrupamento atuais, sem a visão (`visao`). */
+export function listTabHref(basePath: string, filters: TaskListFilters) {
+  return hrefOf(basePath, entriesOf(filters, EMPTY_LOOKUPS, undefined));
 }

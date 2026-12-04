@@ -265,6 +265,19 @@ describe("DependencySection (D23)", () => {
     );
   });
 
+  it("fechar o diálogo com Esc devolve o foco ao botão Adicionar dependência", async () => {
+    renderSection({ options });
+    await userEvent.click(
+      screen.getByRole("button", { name: "Adicionar dependência" }),
+    );
+    await screen.findByRole("dialog");
+    await userEvent.keyboard("{Escape}");
+    await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(
+      screen.getByRole("button", { name: "Adicionar dependência" }),
+    ).toHaveFocus();
+  });
+
   it("ligar a última opção ainda avisa e fecha (a página volta sem opções antes da resposta)", async () => {
     let resolve: (value: unknown) => void = () => {};
     actions.addDependencyAction.mockReturnValue(

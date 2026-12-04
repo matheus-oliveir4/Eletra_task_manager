@@ -309,3 +309,66 @@ export async function seedTaskDetailViaUi(page: Page, projectId: string) {
   ).toBeVisible();
   return number;
 }
+
+/**
+ * Elementos da 03b na tarefa auditada (axe e celular): etiqueta, campo de seleção com valor e uma
+ * dependência pendente. Cria a etiqueta e o campo nas configurações do projeto.
+ */
+export async function seedTask03bViaUi(
+  page: Page,
+  projectId: string,
+  number: number,
+) {
+  await page.goto(`/projetos/${projectId}/configuracoes`);
+  await page.locator("#etiqueta-nova-nome").fill("Cliente prioritário");
+  await page.getByRole("button", { name: "Criar etiqueta" }).click();
+  await expect(page.getByRole("list", { name: "Etiquetas" })).toContainText(
+    "Cliente prioritário",
+  );
+  await page.locator("#campo-novo-nome").fill("Fase da obra");
+  await chooseOption(page, page.locator("#campo-novo-tipo"), "Seleção única");
+  await page.locator("#campo-novo-opcoes").fill("Projeto\nExecução");
+  await page.getByRole("button", { name: "Criar campo" }).click();
+  await expect(
+    page.getByRole("list", { name: "Campos personalizados" }),
+  ).toContainText("Fase da obra");
+
+  const predecessor = await createTaskViaUi(page, projectId, {
+    title: "Aprovar o projeto executivo",
+  });
+  // Sobra uma tarefa para ligar: sem ela, o botão "Adicionar dependência" some e o diálogo não é auditado.
+  await createTaskViaUi(page, projectId, { title: "Emitir a ART da obra" });
+  await openTask(page, projectId, number);
+  await page.getByRole("button", { name: "Editar etiquetas" }).click();
+  await page.getByRole("checkbox", { name: /Cliente prioritário/ }).check();
+  await page.getByRole("button", { name: "Aplicar etiquetas" }).click();
+  await expect(
+    page.getByRole("list", { name: "Etiquetas da tarefa" }),
+  ).toContainText("Cliente prioritário");
+
+  const fields = page.getByRole("region", { name: "Campos" });
+  await fields.getByRole("button", { name: "Editar Fase da obra" }).click();
+  await chooseOption(
+    page,
+    fields.getByRole("combobox", { name: "Fase da obra" }),
+    "Execução",
+  );
+  await fields.getByRole("button", { name: "Salvar Fase da obra" }).click();
+  await expect(
+    fields.getByRole("button", { name: "Editar Fase da obra" }),
+  ).toBeVisible();
+
+  const dependencies = page.getByRole("region", { name: "Dependências" });
+  await dependencies
+    .getByRole("button", { name: "Adicionar dependência" })
+    .click();
+  const dialog = page.getByRole("dialog", { name: "Adicionar dependência" });
+  await chooseOption(
+    page,
+    dialog.getByLabel("Tarefa"),
+    `T-${predecessor} · Aprovar o projeto executivo`,
+  );
+  await dialog.getByRole("button", { name: "Adicionar" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(dependencies).toContainText("Aprovar o projeto executivo");
+}

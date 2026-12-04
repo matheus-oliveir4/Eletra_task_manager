@@ -1,17 +1,21 @@
 import { expect, test } from "@playwright/test";
 import {
+  chooseOption,
   createProjectViaUi,
   createSpaceViaMaster,
   MASTER_STATE,
+  seedTask03bViaUi,
   seedTaskDetailViaUi,
 } from "./helpers";
 
 test.use({ storageState: MASTER_STATE });
 
-/** Um projeto do master com uma tarefa completa, para conferir as telas no celular. */
+/** Um projeto do master com uma tarefa completa (inclusive a 03b), para conferir as telas no celular. */
 let projectId = "";
 let taskNumber = 0;
 test.beforeAll(async ({ browser }) => {
+  // Muitas telas compiladas na hora no `next dev`.
+  test.setTimeout(180_000);
   const space = `Espaço Celular ${Date.now()}`;
   await createSpaceViaMaster(browser, space);
   const context = await browser.newContext({ storageState: MASTER_STATE });
@@ -22,6 +26,7 @@ test.beforeAll(async ({ browser }) => {
     space,
   );
   taskNumber = await seedTaskDetailViaUi(page, projectId);
+  await seedTask03bViaUi(page, projectId, taskNumber);
   await context.close();
 });
 
@@ -78,6 +83,23 @@ test("detalhe da tarefa no celular mostra status e pessoas antes do conteúdo", 
     .getByRole("heading", { name: "Descrição" })
     .boundingBox();
   expect(status?.y).toBeLessThan(data?.y ?? 0);
+});
+
+test("barra de lote no celular sem rolagem horizontal", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/projetos/${projectId}/tarefas`);
+  await page
+    .getByRole("checkbox", {
+      name: new RegExp(`^Selecionar T-${taskNumber} ·`),
+    })
+    .check();
+  const bar = page.getByRole("region", { name: "Ações em lote" });
+  await chooseOption(page, bar.locator("#lote-acao"), "Mudar status");
+  await expect(bar.locator("#lote-status")).toBeVisible();
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - window.innerWidth,
+  );
+  expect(overflow).toBeLessThanOrEqual(0);
 });
 
 test("em 390 px nenhuma página rola na horizontal", async ({ page }) => {

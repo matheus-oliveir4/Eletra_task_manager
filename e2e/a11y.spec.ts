@@ -1,9 +1,11 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import {
+  chooseOption,
   createProjectViaUi,
   createSpaceViaMaster,
   MASTER_STATE,
+  seedTask03bViaUi,
   seedTaskDetailViaUi,
 } from "./helpers";
 
@@ -31,10 +33,15 @@ async function seriousViolations(
     );
 }
 
-/** Um projeto do master com uma tarefa completa, para auditar as telas do projeto e de tarefas. */
+/**
+ * Um projeto do master com uma tarefa completa (inclusive etiqueta, campo e dependência da 03b), para
+ * auditar as telas do projeto e de tarefas.
+ */
 let projectId = "";
 let taskNumber = 0;
 test.beforeAll(async ({ browser }) => {
+  // Muitas telas compiladas na hora no `next dev`.
+  test.setTimeout(180_000);
   const space = `Espaço A11y ${Date.now()}`;
   await createSpaceViaMaster(browser, space);
   const context = await browser.newContext({ storageState: MASTER_STATE });
@@ -45,6 +52,7 @@ test.beforeAll(async ({ browser }) => {
     space,
   );
   taskNumber = await seedTaskDetailViaUi(page, projectId);
+  await seedTask03bViaUi(page, projectId, taskNumber);
   await context.close();
 });
 
@@ -114,6 +122,55 @@ for (const theme of ["light", "dark"] as const) {
             expect(await seriousViolations(page, theme)).toEqual([]);
           });
         }
+      });
+
+      // Diálogos, popover e barra da 03b só existem abertos: o axe confere cada um.
+      test("diálogos, etiquetas e barra de lote da 03b sem violações sérias", async ({
+        page,
+      }) => {
+        test.slow();
+        await page.goto(`/projetos/${projectId}/tarefas/${taskNumber}`);
+        for (const [trigger, dialog] of [
+          ["Duplicar", `Duplicar T-${taskNumber}`],
+          ["Adicionar dependência", "Adicionar dependência"],
+        ]) {
+          await page
+            .getByRole("button", { name: trigger, exact: true })
+            .click();
+          await expect(
+            page.getByRole("dialog", { name: dialog }),
+          ).toBeVisible();
+          expect(await seriousViolations(page, theme), dialog).toEqual([]);
+          await page.keyboard.press("Escape");
+          await expect(page.getByRole("dialog")).toBeHidden();
+        }
+        await page.getByRole("button", { name: "Editar etiquetas" }).click();
+        await expect(
+          page.getByRole("button", { name: "Aplicar etiquetas" }),
+        ).toBeVisible();
+        expect(await seriousViolations(page, theme), "etiquetas").toEqual([]);
+        await page.keyboard.press("Escape");
+
+        await page.goto(`/projetos/${projectId}/configuracoes`);
+        await page
+          .getByRole("button", { name: "Opções de Fase da obra" })
+          .click();
+        await expect(
+          page.getByRole("dialog", { name: "Opções de Fase da obra" }),
+        ).toBeVisible();
+        expect(await seriousViolations(page, theme), "opções").toEqual([]);
+        await page.keyboard.press("Escape");
+
+        await page.goto(`/projetos/${projectId}/tarefas`);
+        await page
+          .getByRole("checkbox", {
+            name: new RegExp(`^Selecionar T-${taskNumber} ·`),
+          })
+          .check();
+        const bar = page.getByRole("region", { name: "Ações em lote" });
+        await chooseOption(page, bar.locator("#lote-acao"), "Mudar status");
+        await expect(bar.locator("#lote-status")).toBeVisible();
+        expect(await seriousViolations(page, theme), "lote").toEqual([]);
       });
 
       // As listas dos seletores abrem num portal: o axe só as vê abertas.

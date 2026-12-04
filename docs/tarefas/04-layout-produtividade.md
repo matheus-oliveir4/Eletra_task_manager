@@ -56,6 +56,12 @@ Deixar as tarefas no primeiro quadro da tela, abrir a tarefa num painel lateral 
     (filtros abertos), esperado até a Etapa 3.
   - **Pendente:** validação da pessoa no Preview (Deployment Protection). Etapas 2 em diante esperam fechar a 03b
     (D-L1).
+- 2026-12-04: a 03b foi concluída e validada pela pessoa (`docs/tarefas/03-tarefas.md`); a D-L1 está
+  cumprida e as Etapas 2 em diante podem começar. Ainda pendente da Etapa 1: decidir com a pessoa se rodam as
+  revisões de conformidade e de qualidade (ou uma única) e a validação dela no Preview. Na revisão da Etapa 7
+  da 03b, `block-panel.tsx`, `checklist.tsx`, `duplicate-dialog.tsx` e `dependency-section.tsx` passaram a
+  devolver o foco ao botão ao fechar o diálogo (lição em `docs/tarefas/03-tarefas.md`); o painel lateral
+  (Etapa 5) e o `TaskDetail` (Etapa 4) devem seguir o mesmo padrão. Próximo passo: Etapa 2, numa sessão nova.
 
 ## Lições e pendências
 

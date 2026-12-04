@@ -227,177 +227,29 @@ exemplo, 03a: tarefas, subtarefas, checklists e status; 03b: dependências, camp
   - **E2E:** `e2e/tasks.spec.ts`; helpers `person`, `shareWithPerson`, `createTaskViaUi`, `openTask`,
     `seedTaskDetailViaUi` (`e2e/helpers.ts`) e `personOption` (`e2e/identity.ts`, pessoa escolhida pela
     matrícula da tentativa); fluxos lentos no `next dev` usam `test.slow()`.
-- 2026-11-30 (03b, Etapa 1): brainstorming com a pessoa; decisões: uma entrega só, em etapas; predecessora
-  concluída, cancelada ou arquivada libera; sem campos financeiros; valores em tabela com coluna por tipo.
-  Especificação `docs/superpowers/specs/2026-11-30-tarefas-03b-design.md` (D20 a D34) e plano
-  `docs/superpowers/plans/2026-11-30-tarefas-03b.md`, aprovados pela pessoa, com liberação para implementar.
-- 2026-11-30 (03b, Etapas 2 e 3): migration `20261201003008_tarefas_03b` (aditiva: 3 enums, 6 tabelas,
-  CHECKs `task_dependency_effect`, `task_dependency_distinct`, `task_field_value_one`,
-  `task_field_value_text` e o índice único `task_dependency_pair`) aplicada só em `eletra_dev` e
-  `eletra_test`; ações `task.dependencies`, `task.labels`, `task.fields`, `task.duplicate` e `task.batch`
-  (Editar) na política; varredura de escopo com os modelos, tabelas, relações e arquivos da 03b. Relações
-  com nomes específicos (`fieldOptions`, `taskValues`, `taskAssignments`). Commits `95747a2` a `3f31be8`.
-  Suíte: 1351 testes, verificação completa verde. Atenção: como na 03a, a partir deste push o cliente do
-  Prisma conhece tabelas que `eletra_hml` ainda não tem; as telas atuais não as leem, mas não peça
-  validação de telas da 03b no Preview antes da Etapa 8. Próximo passo: revisão única das Etapas 2 e 3
-  (perguntar à pessoa) e Etapa 4 (etiquetas e campos), numa sessão nova.
-- 2026-11-30 (03b): revisão única das Etapas 2 e 3 (um subagente, aprovada pela pessoa): aprovada, sem
-  defeito no código nem na migration (só aditiva; aplica sem risco em `eletra_hml`). Aplicado: texto da D27
-  corrigido; decisão D35 nova (integridade entre projetos e tipo do valor conferidos no serviço, não no
-  banco); casos de teste do schema completados (cada tipo de valor sozinho, `optionIds` vazio, texto vazio,
-  par repetido no mesmo sentido); notas no plano para as Etapas 4, 5 e 7. Suíte: 1352 testes. Próximo
-  passo: Etapa 4 (etiquetas e campos), numa sessão nova.
-- 2026-12-01 (03b, Etapa 4, parcial: 4.1, 4.2 e a parte de servidor da 4.3): `src/lib/custom-fields.ts`
-  (`parseFieldValue`, `uniqueCopyName`, rótulos de tipo) e `src/lib/validation/task-extras.ts`; serviços
-  `labels.ts` e `fields.ts` com as travas da 03a, conflito e auditoria; actions de configuração em
-  `workflow-actions.ts` e `setTaskLabelsAction`/`setTaskFieldValueAction` em `actions.ts`;
-  `adminProjectsOf` em `project-access.ts` (copiar campos); `listTasks` com etiquetas nas linhas e filtros
-  `etiqueta` e `campo.<id>`; `getTaskDetail` com `labels`, `labelOptions`, `fields`, `can.labels` e
-  `can.fields`; frases `task.labels` e `task.fieldValue` na linha do tempo. Desvios do plano: (1) actions
-  de configuração em `workflow-actions.ts` (mesmo `run` por projeto), não em `actions.ts`; (2) acrescentados
-  `restoreOption` (o rótulo é único por campo, inclusive arquivado, então sem restaurar não haveria como
-  voltar a usar o rótulo) e `reorderFields` (R7 pede reordenar); (3) opções iniciais do campo vêm uma por
-  linha (rótulo pode ter vírgula); (4) número normalizado sem zeros finais ("7,10" → "7.1", como o
-  `Decimal` lê), para "sem mudança não grava"; (5) seleção múltipla gravada na ordem das opções; (6) na
-  4.2 os testes de integração vieram logo depois do código (não antes); conferidos por mutação (tirar a
-  regra de etiqueta arquivada e de opção arquivada derruba os testes certos). Commits `72d47b1` a
-  `4c689e6`. Suíte: 1416 testes, lint e typecheck verdes. **Sem push**: a partir de `4c689e6` a lista e o
-  detalhe de tarefas leem as tabelas da 03b, que `eletra_hml` ainda não tem; publicar quebraria essas
-  telas no Preview. Próximo passo: decidir com a pessoa (aplicar a migration aditiva da 03b em
-  `eletra_hml` agora, com backup, ou segurar o push até a Etapa 8) e fazer as telas da 4.3
-  (`LabelSettings`, `FieldSettings` com copiar, `LabelPicker`, `FieldValues`, etiquetas e filtros na
-  lista; testes de componente e de contrato), numa sessão nova, com a skill `frontend-design`.
-- 2026-12-01 (03b, migration antecipada em homologação, com aprovação explícita da pessoa, opção 1): túnel;
-  leitura com `eletra_leitura_hml` (`current_database()` = `eletra_hml`; 4 migrations; 1 projeto, 2
-  usuários, 2 tarefas; nenhuma tabela da 03b); backup
-  `/opt/eletra-db/backups/eletra_hml_20261201T230608Z.dump` (82 422 bytes, 20 tabelas com dados, lido por
-  `pg_restore --list`); `prisma migrate deploy` com `eletra_owner_hml` pela entrada `eletra_hml_migrate`
-  aplicou `20261201003008_tarefas_03b`. Conferido depois com `eletra_leitura_hml`: 5 migrations concluídas;
-  as 6 tabelas novas; os CHECKs `task_dependency_effect`, `task_dependency_distinct`, `task_field_value_one`
-  e `task_field_value_text`; o índice `task_dependency_pair`; `eletra_app_hml` com
-  SELECT/INSERT/UPDATE/DELETE nas 6 tabelas (`has_table_privilege`); projeto, usuários e tarefas
-  preservados. Túnel fechado (o `ssh` sobrou na porta 16544 e foi encerrado). Verificação completa verde
-  (1416 testes, build, format). Push liberado. A Etapa 8 da 03b não precisa mais aplicar migration, só
-  conferir o Preview e validar com a pessoa. Próximo passo: telas da 4.3, numa sessão nova.
-- 2026-12-01 (03b, Etapa 4 concluída: telas da 4.3, com a skill `frontend-design`): configurações com as
-  seções Etiquetas (`LabelSettings`: criar, editar nome e cor, reordenar, arquivar e restaurar) e Campos
-  personalizados (`FieldSettings`: criar com opções uma por linha só nos tipos de seleção, renomear,
-  diálogo de opções com adicionar, renomear, arquivar, restaurar e reordenar, desativar e reativar, e
-  "Copiar de outro projeto" com origem e caixas de seleção; `listCopyableFields` só para quem configura);
-  detalhe com `LabelPicker` no painel lateral e a seção Campos (`FieldValues`: valor formatado por tipo,
-  edição de um campo por vez, inativo só leitura); lista com até três etiquetas por linha e "+N" (tabela e
-  cartões), filtros de etiqueta (qualquer das marcadas) e de campo (seleção e caixa de seleção), e filtro
-  por etiqueta ou campo contando como "filtrado". Peças novas: `LabelChip`/`LabelChips`, `IconActionForm`
-  (também usado em `ListSettings`), `FIELD_TYPE_ICONS`, `ReorderButtons` com `extra` (o `fieldId` das
-  opções), `formatFieldNumber` e `fieldNumberInput`. Desvios do plano: (1) o `LabelPicker` usa busca e
-  caixas de seleção reais dentro do Popover, não itens do `Command` (o cmdk marca `aria-selected` no item
-  em destaque, o que o leitor de tela leria como escolhido); (2) seleção múltipla do valor do campo
-  inline, com caixas de seleção, sem Popover. Achados da conferência visual corrigidos: a linha do tempo
-  mostrava o número sem separador de milhar ("1250,75"; agora "1.250,75", com teste) e, no celular, o
-  botão Editar de cada campo ficava numa linha própria (sem teste: só CSS). Conferência visual com uma spec
-  Playwright temporária (não versionada): configurações, detalhe (com a escolha de etiquetas aberta e a
-  edição de campo) e lista, desktop e celular, nos dois temas, com axe sem violação séria e sem rolagem
-  horizontal no celular. O erro de hidratação que apareceu ali (`caret-color: transparent` nos campos)
-  vem do Playwright ao tirar a captura, não da aplicação. Commits `c115a9d` a `6211822`. Suíte: 1453
-  testes, verificação completa verde. Próximo passo: revisão da Etapa 4 (servidor da 4.2 e telas da 4.3;
-  perguntar à pessoa) e Etapa 5 (dependências), numa sessão nova.
-- 2026-12-01: a pessoa conferiu as telas da 4.3 publicadas ("tudo ok").
-- 2026-12-01: revisão única da Etapa 4 da 03b (um subagente, pedida pela pessoa), servidor da 4.2 e telas
-  da 4.3: servidor correto (Zod, autorização, D35, travas, AC-20, auditoria); três problemas importantes
-  corrigidos com teste antes: (1) foco perdido ao abrir a edição de campo e ao renomear opção (agora vai
-  para o controle e volta ao botão ao sair); (2) erro de grupo de caixas (copiar campos, seleção
-  múltipla) sem foco nem anúncio (`FieldsetError`) e erro da caixa de seleção sem `aria-describedby`;
-  (3) lacuna de testes de integração (matriz das 12 actions de configuração com inválida, sem permissão,
-  sem acesso e projeto arquivado; limites de opções e de cópia). Menores corrigidos: reenviar a mesma
-  seleção múltipla depois de reordenar as opções gravava mudança falsa; `IconActionForm` com
-  `aria-disabled`; `byPosition` único; avisos do `LabelPicker`. Menores 3 e 5 viraram pendências
-  (abaixo). Re-revisão aprovada. Commits `48603c9` a `HEAD`. Suíte: 1468 testes, verificação completa
-  verde. **Etapa 4 da 03b concluída.** Próximo passo: Etapa 5 (dependências), numa sessão nova.
-- 2026-12-02 (03b, Etapa 5 concluída, falta a revisão do servidor das Etapas 4 e 5): 5.1 puros em
-  `src/lib/task-dependencies.ts` (`findCyclePath`, `formatCyclePath`, `formatWaitingMessage`,
-  `blockingEffects`, `blocksStatusChange`, `waitingNotice`); 5.2 `src/server/tasks/dependencies.ts`
-  (`addDependency` com o projeto em FOR NO KEY UPDATE, família, par em qualquer direção, limite de 50 e
-  ciclo por `WITH RECURSIVE` com o caminho; `removeDependency` por qualquer ponta; `assertDependenciesAllow`
-  em `changeTaskStatus`; `dateImpact` em `updateTask`, que devolve `needs_confirmation`, e
-  `DateImpactDialog` no formulário); 5.3 `DependencySection` e `WaitingNotice` no detalhe, selo
-  "Aguardando" e filtro "Aguardando dependência" (`aguardando=1`) na lista, E2E `e2e/dependencies.spec.ts`.
-  Conferência visual com o E2E (capturas só com `SHOT_DIR`), desktop e celular, nos dois temas; achados
-  corrigidos: grupos em três colunas apertavam o título (agora empilhados, uma linha por dependência),
-  "T-1" quebrava no hífen no celular, Direção e Efeito lado a lado no diálogo cortavam o texto, e o aviso de
-  sucesso se perdia ao ligar a última opção (o diálogo era desmontado com o botão; agora fica montado, com
-  teste). Fora da tarefa: `.prettierignore` passou a ignorar `docs/design/prototipos/*.html` (o protótipo
-  veio sem formatar de `7c8d3c3` e quebrava o format:check); teste do campo caixa de seleção da Etapa 4
-  deixou de depender da carga da máquina. Commits `66267c8` a `6d65ff3`. Suíte: 1107 unitários e 431 de
-  integração verdes, build e format verdes; E2E 62 de 64 (AC-02 e AC-19 de projetos falham até isolados,
-  ver pendência). Próximo passo: perguntar à pessoa sobre a revisão do servidor das Etapas 4 e 5 e seguir
-  para a Etapa 6.
-- 2026-12-02: revisão única da Etapa 5 da 03b (um subagente, pedida pela pessoa; a Etapa 4 já tinha
-  revisão própria): conforme, aprovada com ressalvas, sem crítico nem importante; os nove desvios
-  declarados foram julgados justificados. Corrigidos: `blocksStatusChange` passou a decidir a recusa em
-  `assertDependenciesAllow` (era testada, mas não usada); `changeTaskStatus` lê a categoria de origem sob a
-  trava (uma mudança de categoria nas configurações entre a leitura e a trava usaria a antiga); nome
-  acessível do link da dependência ("T-12 · título", antes "T-12Projeto"); foco vai para o título da seção
-  quando o item removido ou o botão de adicionar somem (testes conferidos por mutação); aviso do topo sem
-  `role="alert"`, no padrão do `BlockNotice`; textos de D21 e D22 na especificação. **Etapa 5 da 03b
-  concluída.**
-- 2026-12-03: a pessoa decidiu manter a configuração de status como exceção de D22 (registrado na
-  especificação). Próximo passo: Etapa 6 da 03b (duplicar e lote), numa sessão nova.
-- 2026-12-03 (03b, Etapa 6 concluída, falta a revisão): duplicar (D30) em `src/server/tasks/duplicate.ts`
-  (`duplicateTask`, `copyTitle`): trava projeto, principal (FOR SHARE), a subárvore ativa (FOR SHARE, por
-  nível e número) e a lista; copia por `insertTask` com `origin: { duplicatedFrom }` ("Duplicada de T-n"
-  na linha do tempo); etiquetas ativas, valores de campos ativos sem opções arquivadas, checklist
-  desmarcada; responsável só se ainda tem acesso. `duplicateTaskAction` redireciona para a cópia;
-  `DuplicateTaskButton` (`duplicate-dialog.tsx`) no painel lateral do detalhe, com `can.duplicate`. Lote
-  (D31) em `src/server/tasks/batch.ts` (`batchUpdate`): `task.batch` no projeto, valor conferido uma vez
-  (status do projeto, lista ativa, pessoa com acesso, etiquetas), depois cada tarefa pelo serviço de
-  sempre (`writableTask` com a versão vista, `changeTaskStatus`, `assignTask`, `patchTask` novo para
-  prioridade e lista, `setTaskLabels`, `archiveTask`), em ordem de nível e número; resposta com
-  `updated`, `unchanged` e `failed` (número, motivo, conflito); resumo puro em `src/lib/task-batch.ts`.
-  Validação `duplicateTaskSchema` e `batchSchema` (`items` "id:versão", até 100). Tela: `BatchSelection`
-  (`batch-selection.tsx`) com caixas por linha, por cartão e por grupo (misto), barra fixa com ação e
-  valor, confirmação ao arquivar e resumo numa região viva; `TaskRow.version` e `canBatch` na lista.
-  `Checkbox` do design system ganhou o estado misto (traço, preenchido nos dois temas). Conferência
-  visual com spec temporária (não versionada): diálogo e barra, desktop e celular, dois temas, axe sem
-  violação séria, sem rolagem horizontal. Commits `cb9beec` a `29047bd`. Suíte: 1576 testes, verificação completa verde. Próximo passo: revisão única da
-  Etapa 6 (perguntar à pessoa) e Etapa 7 (E2E `tasks-03b.spec.ts`, axe e verificação), numa sessão nova.
-- 2026-12-03: revisão única da Etapa 6 da 03b (um subagente, pedida pela pessoa): conforme D30 e D31, desvios
-  declarados justificados; servidor, autorização e travas aprovados. Dois importantes corrigidos com teste
-  antes: (1) o foco caía no `body` depois de aplicar, arquivar, fechar o resumo e limpar a seleção (agora vai
-  para o resumo, para o título da barra ou para o título do primeiro grupo da lista, que ganhou
-  `tabIndex={-1}`); (2) lote só com falhas não revalidava, e a tela ficava com versões velhas, repetindo o
-  conflito (agora revalida se algo mudou ou falhou). Menores corrigidos: duplicar lê a lista da original sob
-  a trava (teste de corrida) e explica a principal arquivada; limite do título único (`TASK_TITLE_MAX`);
-  a cascata do lote conta só subtarefas ativas; o gatilho de arquivar mostra "Arquivando…" e ignora o
-  clique durante o envio; acima de 100 tarefas a barra avisa e não envia; o diálogo de duplicar diz que o
-  responsável só vai se ainda tiver acesso. Re-revisão aprovada. Commits `3a1f903` a `611480c`. Suíte: 1582
-  testes, verificação completa verde, push feito. **Etapa 6 da 03b concluída.** Próximo passo: Etapa 7 da
-  03b (E2E `tasks-03b.spec.ts`, telas novas no axe e no celular, limpeza da `ALLOWED` e verificação), numa
-  sessão nova.
-
-- 2026-12-04 (03b, Etapa 7 concluída, com revisão única pedida pela pessoa): `e2e/tasks-03b.spec.ts` com
-  AC-11 (A→B, B→C; C→A recusado com "Criaria um ciclo: T-c → T-a → T-b → T-c", nada gravado, conferido
-  depois de recarregar), AC-21 (campo de seleção copiado para outro projeto com "2 opções" e "0 tarefas com
-  valor"; opção arquivada na origem mantém o valor, mostrado como "(arquivada)"), duplicar com subtarefas
-  (redireciona para a cópia com "(cópia)" e a subtarefa; original intacta) e lote de status com uma falha
-  por dependência ("1 tarefa alterada, 1 com falha." e "T-n: Aguardando T-m."; status conferido em
-  `#tarefa-status`). Helpers novos em `e2e/helpers.ts`: `addDependencyViaUi`, `createSelectFieldViaUi`,
-  `setSelectValueViaUi` e `seedTask03bViaUi` (etiqueta, campo com valor e dependência pendente na tarefa
-  auditada, mais uma tarefa sobrando para o botão "Adicionar dependência" existir). Axe nos dois temas
-  com os diálogos Duplicar, Adicionar dependência e Opções abertos, o popover de etiquetas, a barra de lote
-  e o resumo com falhas, conferindo o fechamento e o foco de volta ao botão; barra de lote no celular sem
-  rolagem horizontal. `ALLOWED` da varredura de tarefas: `timeline.ts` saiu (só lê auditoria e usuários) e
-  um teste novo recusa arquivo autorizado ausente ou que não acessa mais os modelos. Revisão: um importante
-  no teste (a conferência de status pelo texto do formulário passava com qualquer status) e um defeito real
-  achado pela conferência de foco: Esc em Duplicar, Bloquear, Remover item da checklist e Adicionar
-  dependência deixava o foco no `body` (corrigido com teste antes: `DialogTrigger`/`AlertDialogTrigger
-  asChild` nos três primeiros; `onCloseAutoFocus` com `preventDefault` e foco no `triggerRef` no último).
-  Menores corrigidos: helpers no lugar dos fluxos repetidos, motivo em cada `test.slow()`. Re-revisão
-  aprovada. Commits `d0c3f8d` a `7f89c0e`. Suíte: 1652 testes (Vitest com `--maxWorkers=2`), lint,
-  typecheck, build e format verdes; E2E 75 de 77, com AC-02 e AC-19 de `projects.spec.ts` falhando de novo
-  localmente, também isolados (pendência de 2026-12-02; passaram na primeira rodada completa do dia com o
-  mesmo código de projetos; nenhuma mudança desta etapa toca projetos). **Etapa 7 da 03b concluída.**
-  Próximo passo: Etapa 8 da 03b (sem migration nova: `20261201003008_tarefas_03b` já está em `eletra_hml`
-  desde 2026-12-01): conferir o Preview `Ready` e o CI, e a pessoa valida as telas da 03b na URL da branch.
+- **Resumo da 03b (2026-11-30 a 2026-12-04, concluída e validada pela pessoa no Preview; AC-11 e AC-21).**
+  Detalhes por etapa em `docs/tarefas/03-tarefas-historico.md`. O que as próximas tarefas reaproveitam:
+  - **Especificação e plano:** `docs/superpowers/specs/2026-11-30-tarefas-03b-design.md` (D20 a D35) e
+    `docs/superpowers/plans/2026-11-30-tarefas-03b.md`.
+  - **Homologação:** `20261201003008_tarefas_03b` aplicada em `eletra_hml` em 2026-12-01, com backup antes
+    (`eletra_hml_20261201T230608Z.dump`); `eletra_app_hml` com DELETE nas tabelas de ligação.
+  - **Servidor:** `src/server/tasks/labels.ts`, `fields.ts` (copiar com `adminProjectsOf`),
+    `dependencies.ts` (ciclo, impedimentos, impacto de datas), `duplicate.ts` e `batch.ts` (cada tarefa
+    pelo serviço de sempre, resposta `updated`/`unchanged`/`failed`); ações `task.dependencies`,
+    `task.labels`, `task.fields`, `task.duplicate` e `task.batch` na política; varredura de escopo com as
+    tabelas da 03b e a checagem de arquivo autorizado sem uso.
+  - **Puros e validação:** `src/lib/task-dependencies.ts` (`findCyclePath`, `formatCyclePath`,
+    `formatWaitingMessage`), `src/lib/custom-fields.ts`, `src/lib/task-batch.ts` e
+    `src/lib/validation/task-extras.ts`; `FormState` com `needs_confirmation`.
+  - **Tela:** `DependencySection`, `DateImpactDialog`, `LabelPicker`, `LabelSettings`, `LabelChip`,
+    `FieldSettings`, `FieldValues`, `DuplicateTaskButton` e `BatchSelection` em `src/components/tasks/`;
+    `Checkbox` com estado misto. Diálogos abrem pelo `DialogTrigger` (ou focam o botão em
+    `onCloseAutoFocus`) para o foco voltar ao fechar.
+  - **E2E:** `e2e/tasks-03b.spec.ts` e `e2e/dependencies.spec.ts`; helpers `addDependencyViaUi`,
+    `createSelectFieldViaUi`, `setSelectValueViaUi` e `seedTask03bViaUi` (tarefa auditada no axe e no
+    celular com etiqueta, campo e dependência).
+- Próximo passo: Tarefa 04 (layout de produtividade), Etapa 2, em `docs/tarefas/04-layout-produtividade.md`
+  (a D-L1 esperava o fechamento da 03b), numa sessão nova.
 
 ## Lições e pendências
 

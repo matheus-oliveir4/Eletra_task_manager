@@ -36,6 +36,10 @@ Deixar as tarefas no primeiro quadro da tela, abrir a tarefa num painel lateral 
 - 2026-12-03 (pessoa): exceção à D-L1. A Etapa 1, feita numa máquina que ainda não tinha a resposta de 2026-12-02,
   foi rebaseada sobre a 03b (Etapas 5 e 6) e fica na `homologacao`. As Etapas 2 em diante seguem a D-L1: esperam
   fechar a 03b, salvo nova decisão.
+- 2026-12-04 (pessoa): sem JavaScript, os filtros do popover e o seletor "Agrupar por" deixam de ser
+  alcançáveis (consequência do `Popover` da L3); a busca da barra e os chips continuam por GET. Aceito.
+- 2026-12-04 (pessoa, regra permanente, registrada no `AGENTS.md` e em `docs/agentes/`): implementador e
+  revisores testam só o que mudou; a suíte inteira, o build e o E2E inteiro rodam uma vez, no fechamento.
 
 ## Estado
 
@@ -65,6 +69,26 @@ Deixar as tarefas no primeiro quadro da tela, abrir a tarefa num painel lateral 
 - 2026-12-04: a pessoa deu por aprovadas as duas pendências da Etapa 1 ("etapa 1 ambas aprovadas"): as
   revisões e a validação no Preview. **Etapa 1 concluída.** Próximo passo: Etapa 2 (cabeçalho de uma linha,
   barra de ferramentas e chips de filtro), numa sessão nova, com `/retomar_produtividade`.
+- 2026-12-04: **Etapa 2 implementada, revisada e publicada.** Commits `3e51a4b` (test), `2f5bffd` (feat),
+  correções da conformidade `d54d9b9` e da qualidade `9b09398`, `e8c2477`/`e825512`/`d4451bd` (nome do botão
+  Filtro nos testes); fechamento `9021736` e `e04d522` (tempo de espera em testes que não são da etapa).
+  Entrega: cabeçalho em uma linha (trilha, `<h1>`, "Nova tarefa"; descrição só no estado vazio; aviso de
+  arquivado como texto), `TaskToolbar` (aba Lista, busca GET com os filtros como ocultos, `FilterPopover` com
+  contador, `GroupBySelect`), `FilterChips` e o cálculo puro em `src/lib/task-filter-chips.ts`
+  (`filterChips`, `searchFormFields`, `filtersFormFields`, `groupByHref`, `listTabHref`); `visao` lida por
+  `parseTaskListFilters` (`filters.view`); `assigneeToParam` exportado de `src/lib/validation/tasks.ts`;
+  `SelectField`/`FieldFrame` com `frameClassName`.
+  - Revisões: conformidade ✅ na segunda rodada (BOM em 10 arquivos); qualidade aprovada na segunda rodada
+    (grade do popover com breakpoints da janela, chip longo estourando o celular e 10 menores).
+  - Verificação de fechamento: lint, typecheck, format e build verdes; 1677 testes (o único que falhou na
+    rodada limpa esperava só 1 s pelo aviso de conflito, corrigido em `9021736`); E2E 77/81 na suíte
+    inteira, e os 4 restantes passaram isolados (AC-02 e AC-19 passavam dos 30 s e ganharam `test.slow()`).
+    Push `a339e53..e04d522`.
+  - Capturas (1366×768 e 390×844, claro e escuro) comparadas com `01-lista`, `04-filtro-e-chips` e
+    `10-celular-lista`: barra, cabeçalho, chips e popover conferem. Diferenças esperadas até a Etapa 3:
+    número acima do título (duas linhas por tarefa) e "Nova tarefa" no topo.
+  - **Pendente:** validação da pessoa no Preview. Próximo passo: Etapa 3 (linha única, densidade, grupos
+    recolhíveis e criação no rodapé), numa sessão nova.
 
 ## Lições e pendências
 
@@ -80,3 +104,23 @@ com separador em `sr-only`)
   (Ctrl+K, painel): rodar o E2E sem JS a cada etapa.
 - No Windows, `npm test` a partir de `c:\` (drive minúsculo) falha com "Vitest failed to find the runner";
   rodar de `C:\`.
+- 2026-12-04 (Etapa 2):
+  - Subagentes não gravam arquivos pelo PowerShell (`Set-Content`/`Out-File` põem BOM): usar Edit/Write ou o
+    Git Bash. Conferir BOM no fechamento (`head -c3 <arquivo> | od -An -tx1`).
+  - `PopoverContent` vai para portal: campo fora do `<form>` no DOM não é enviado. Cada formulário GET leva
+    os demais parâmetros como ocultos (`searchFormFields`/`filtersFormFields`).
+  - Grade dentro de popover ou painel usa container query (`@container` + `@md:`), não breakpoints da janela.
+  - Texto com `truncate` dentro de flex ou grade precisa de `min-w-0` em cada ancestral flex/grid, senão a
+    página rola na horizontal no celular.
+  - Nome acessível com contador: `aria-label` diferente do texto visível gera `label-content-name-mismatch` no
+    axe; usar texto visível + `sr-only`. O jsdom e o Chrome calculam espaços entre itens flex de forma
+    diferente: nos testes unitários, regex ancorada com `\s*`.
+  - Tempo: `vi.waitFor` tem limite padrão de 1 s e estoura na suíte completa (dar `{ timeout }` explícito);
+    E2E com duas pessoas e vários passos passa dos 30 s no servidor de desenvolvimento (`test.slow()`).
+- Pendências da Etapa 2:
+  - `GroupBySelect` sem estado otimista: até a navegação terminar, o seletor mostra o valor anterior.
+  - O caso "busca longa" de `e2e/responsive.spec.ts` não foi visto falhar sem a correção (inferido pela
+    revisão de qualidade num modelo de CSS).
+  - `tasks.spec.ts` (filtro pelo popover; link direto 404) falharam uma vez só na suíte inteira (helper do
+    convite e `goto` abortado) e passaram isolados; observar no CI. Na primeira rodada da suíte unitária,
+    com a máquina disputada, 5 testes pesados de formulário estouraram os 5 s; na rodada limpa, não.

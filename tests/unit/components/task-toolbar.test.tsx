@@ -68,7 +68,7 @@ describe("TaskToolbar", () => {
       name: /^Filtro\s*2\s*ativos$/,
     });
     expect(within(button).getByText("2")).toBeInTheDocument();
-    expect(button).toHaveTextContent("Filtro 2 ativos");
+    expect(button).toHaveTextContent(/^Filtro 2 ativos$/);
   });
 
   it("singular com um filtro", () => {

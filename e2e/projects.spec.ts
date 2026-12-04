@@ -80,6 +80,9 @@ test("AC-01: projeto compartilhado com equipe em Ver chega ao integrante, sem ed
 test("AC-02: sem acesso, 404 no link direto e fora da busca, inclusive depois de revogado", async ({
   browser,
 }, testInfo) => {
+  // Fluxo longo (duas pessoas, compartilhar e revogar): no servidor de desenvolvimento chega a ~30 s,
+  // o limite padrão, e estourava na suíte inteira e até isolado.
+  test.slow();
   const retry = testInfo.retry;
   const owner = person("E2E3201", retry, "Ana Gestora AC02");
   const outsider = person("E2E3202", retry, "Caio Fora AC02");
@@ -123,6 +126,9 @@ test("AC-02: sem acesso, 404 no link direto e fora da busca, inclusive depois de
 test("AC-19: arquivar tira da lista padrão e deixa só leitura; restaurar devolve", async ({
   browser,
 }, testInfo) => {
+  // Fluxo longo (duas pessoas, arquivar e restaurar): ~29 s isolado no servidor de desenvolvimento,
+  // colado no limite padrão de 30 s.
+  test.slow();
   const retry = testInfo.retry;
   const owner = person("E2E3301", retry, "Ana Gestora AC19");
   const viewer = person("E2E3302", retry, "Beto Leitor AC19");

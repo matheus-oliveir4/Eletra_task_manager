@@ -54,11 +54,18 @@ Nunca altere um teste só para ele passar. Se um teste parecer errado, explique 
 ## Verificação e commit
 
 1. `npm run format`.
-2. Verificação COMPLETA, sem atalhos, com a saída gravada em arquivo para não encher o contexto:
-   `(npm run lint && npm run typecheck && npm test && npm run build && npm run format:check) > /tmp/verif.log 2>&1; echo "EXIT=$?"`
-   e depois `tail -40 /tmp/verif.log`. Se o código de saída não for 0, leia no log a mensagem completa
-   de cada erro (`grep -n -E -B5 -A30 "erro|Error|FAIL" /tmp/verif.log` ou o trecho que importar). Não pule
-   nenhum comando. Corrija a causa, nunca o teste nem as regras do lint ou do type-check.
+2. Verificação **direcionada** ao que você mudou, com a saída gravada em arquivo para não encher o contexto.
+   **Não rode a suíte inteira (`npm test`), o `npm run build` nem o E2E inteiro**: eles rodam uma vez só, no
+   fechamento da etapa, pelo orquestrador (regra da pessoa, `AGENTS.md`, Parte 1, seção 2, item 6). Rode:
+   - `npm run lint`, `npm run typecheck` e `npm run format:check`;
+   - os testes unitários e de integração ligados aos arquivos alterados:
+     `npx vitest run <arquivos de teste> > /tmp/verif.log 2>&1; echo "EXIT=$?"`, incluindo as varreduras que olham
+     `src/` (`tests/unit/*-scan*.test.ts` e afins) quando você criou ou mudou arquivos em `src/`;
+   - se a etapa muda tela, só os E2E daquela tela: `npx playwright test e2e/<arquivo>.spec.ts` (filtre com `-g`).
+
+   Depois, `tail -40 /tmp/verif.log`. Se o código de saída não for 0, leia no log a mensagem completa de cada erro
+   (`grep -n -E -B5 -A30 "erro|Error|FAIL" /tmp/verif.log` ou o trecho que importar). Corrija a causa, nunca o
+   teste nem as regras do lint ou do type-check. Nas rodadas de correção, repita só os testes ligados à correção.
 3. Conferência mínima da tela: `npm run dev` em segundo plano numa porta livre (ex.: `-p 3111`) e `curl` nas
    rotas da tarefa (códigos de status, redirecionamentos, `<h1>`, cabeçalhos). Encerre o servidor ao final.
 4. Commit em Conventional Commits (`feat:`, `fix:`, `test:`, `docs:`), com o rodapé de coautoria da sua
@@ -68,7 +75,7 @@ Nunca altere um teste só para ele passar. Se um teste parecer errado, explique 
 
 - **Status:** `DONE` | `DONE_WITH_CONCERNS` | `BLOCKED` | `NEEDS_CONTEXT`
 - O que implementou e os desvios do plano, com o motivo
-- Testes adicionados (vistos falhar antes?) e a contagem total do `npm test`
+- Testes adicionados (vistos falhar antes?) e os arquivos de teste que rodou, com a contagem de cada um
 - Resultado de cada comando e das conferências com `curl`
 - Arquivos alterados e hash do commit
 - Para telas: checklist do que a pessoa deve conferir no navegador (desktop, celular, temas claro e escuro)

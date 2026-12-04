@@ -64,7 +64,8 @@ Regras da tarefa para repetir nos roteiros:
 
 ## 5. Fechar a etapa (você mesmo)
 
-1. Verificação completa: `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`, `npm run format:check`;
+1. Verificação completa (a única da etapa: implementador e revisores testam só o que mudou, sem `npm test`
+   inteiro, build nem E2E inteiro): `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`, `npm run format:check`;
    `npm run test:e2e` quando a etapa muda fluxo de tela (precisa do `npm run dev` da pessoa fechado; não mate o
    processo dela, pergunte). Saída longa em arquivo; leia o resumo e o trecho completo de cada erro.
 2. Checklist de `docs/design/layout.md` e capturas da tela comparadas com o protótipo: desktop e celular, claro

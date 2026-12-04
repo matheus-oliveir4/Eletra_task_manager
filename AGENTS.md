@@ -50,12 +50,12 @@ Se algo essencial não estiver claro, pergunte antes de supor.
 4. **Passos pequenos.** Divida em etapas verificáveis e faça commit a cada etapa que funciona, na branch definida na Parte 2.
 5. **Contexto curado.** Leia só o que importa e copie padrões de código parecido. Se entrar em loop, resuma o estado e recomece com contexto limpo.
 6. **Loops de verificação.** Após cada mudança, execute o ciclo abaixo até tudo passar, sem esperar a pessoa pedir:
-   1. Rodar testes, lint, type-check e build com os comandos oficiais do projeto.
+   1. Rodar lint, type-check e **só os testes ligados ao que mudou** (os arquivos de teste dos módulos alterados, as varreduras que olham `src/` e, em mudança de tela, só os E2E daquela tela). Nunca rode a suíte inteira, o build nem o E2E inteiro a cada mudança ou rodada de correção: eles rodam uma vez, no fechamento da etapa, antes do push (regra da pessoa, 2026-12-04).
    2. Ler a saída completa dos erros.
    3. Corrigir a causa (nunca o teste, nem desativando regras do lint ou do type-check).
    4. Rodar tudo de novo.
 
-   Se o mesmo erro persistir após 3 tentativas sem progresso, pare, resuma o que tentou e pergunte. Nunca declare pronto sem ter rodado o ciclo completo.
+   Se o mesmo erro persistir após 3 tentativas sem progresso, pare, resuma o que tentou e pergunte. Nunca declare a etapa pronta sem a verificação completa do fechamento.
 7. **Revise o próprio diff** como se fosse de outra pessoa: casos de borda, tratamento de erro, código não executado, mudanças fora do escopo.
 8. **Mantenha o diff revisável.** Se ficar grande demais para uma revisão atenta, divida a entrega.
 
@@ -189,7 +189,7 @@ Skills e integrações adotadas neste projeto: Claude Code — `superpowers` (`b
 - Criar migration (só local): `npx prisma migrate dev --name <descricao>`
 - Aplicar migrations em homologação: `npx prisma migrate deploy`, executado de forma explícita e com a URL direta do banco de homologação (ver seção do banco). Não aplique migrations automaticamente no build da Vercel.
 
-O loop de verificação deste projeto é: `npm run lint`, `npm run typecheck`, `npm test` e `npm run build`. Rode `npm run test:e2e` antes de publicar mudanças de fluxo de tela.
+Durante a implementação, o loop de verificação é: `npm run lint`, `npm run typecheck` e `npx vitest run <testes ligados ao que mudou>` (mais `npx playwright test e2e/<tela>.spec.ts` em mudança de tela). A verificação completa (`npm run lint`, `npm run typecheck`, `npm test`, `npm run build`, `npm run format:check` e `npm run test:e2e` em mudança de fluxo de tela) roda uma vez, no fechamento da etapa, antes do push; o CI roda tudo de novo depois.
 
 ## Convenções Next.js
 
@@ -320,7 +320,7 @@ Vale para qualquer ferramenta (Claude Code, Codex ou outra). Ao continuar ou ret
   completo de cada erro; o plano é lido só pela seção da tarefa; uma tarefa por sessão.
 - **Delegação explícita:** use subagentes sempre que a ferramenta oferecer, sem esperar a pessoa pedir. Se a ferramenta não tiver subagentes, rode cada papel numa sessão separada.
 - **Modelos:** o modelo padrão implementa, com esforço médio (alto só para depurar falha que persiste). As revisões usam o modelo mais capaz disponível, obrigatoriamente nas tarefas de segurança, autenticação ou interface.
-- **Regras repetidas no roteiro:** os subagentes podem não herdar este arquivo. Envie a cada um o roteiro do seu papel preenchido, que repete as regras críticas: nunca ler `.env`, TDD, verificação completa, não fazer push.
+- **Regras repetidas no roteiro:** os subagentes podem não herdar este arquivo. Envie a cada um o roteiro do seu papel preenchido, que repete as regras críticas: nunca ler `.env`, TDD, testes só do que mudou (a suíte inteira roda só no fechamento, pelo orquestrador), não fazer push.
 - **Ciclo de correções:**
   - os problemas apontados voltam ao mesmo implementador;
   - cada correção vai em commit novo, nunca `--amend`;

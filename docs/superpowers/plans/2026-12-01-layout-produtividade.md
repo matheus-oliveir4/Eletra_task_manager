@@ -1,4 +1,4 @@
-# Layout de produtividade — plano de implementação
+﻿# Layout de produtividade — plano de implementação
 
 > **Execução:** fluxo padrão do `AGENTS.md` ("Execução com agentes"): orquestrador + implementador +
 > revisor de conformidade + revisor de qualidade, uma etapa por sessão, com `superpowers:test-driven-development`
@@ -97,14 +97,24 @@ Testes primeiro:
   `Popover` contém os mesmos `name` de hoje.
 - Os testes atuais de `task-filters` continuam verificando o mesmo (só muda o jeito de abrir).
 
-- [ ] Página de tarefas: trilha, título e "Nova tarefa" numa linha; descrição só no estado vazio.
-- [ ] `TaskToolbar` com busca (campo `q` já existente), Filtro, agrupamento e, por enquanto, a aba Lista (Quadro
+- [x] Página de tarefas: trilha, título e "Nova tarefa" numa linha; descrição só no estado vazio.
+- [x] `TaskToolbar` com busca (campo `q` já existente), Filtro, agrupamento e, por enquanto, a aba Lista (Quadro
   entra na Etapa 6).
-- [ ] `TaskFilters` dentro de `PopoverContent` (largura `w-[min(42rem,calc(100vw-2rem))]`), formulário GET igual.
-- [ ] `FilterChips` abaixo da barra, links com `aria-label="Remover filtro Status: Em andamento"`.
-- [ ] E2E `tasks.spec.ts`: filtrar por status pelo popover, ver o chip, remover; critério de aceite 1 (primeira linha
+- [x] `TaskFilters` dentro de `PopoverContent` (largura `w-[min(42rem,calc(100vw-2rem))]`), formulário GET igual.
+- [x] `FilterChips` abaixo da barra, links com `aria-label="Remover filtro Status: Em andamento"`.
+- [x] E2E `tasks.spec.ts`: filtrar por status pelo popover, ver o chip, remover; critério de aceite 1 (primeira linha
   sem rolar em 1366×768).
-- [ ] Commit `feat: barra de ferramentas compacta e chips de filtro na lista de tarefas`.
+- [x] Commit `feat: barra de ferramentas compacta e chips de filtro na lista de tarefas`.
+
+Desvios registrados na implementação (2026-12-04):
+- Formulários GET: o `TaskFilters` segue completo (`role="search"`) dentro do `PopoverContent` (portal), com ocultos para `q`, `agrupar` e `visao`;
+  a busca da barra é outro formulário GET com os filtros ativos como ocultos; o agrupamento (`GroupBySelect`, `SelectField` com
+  rótulo "Agrupar por") navega por `router.push` para a URL calculada em `src/lib/task-filter-chips.ts` (`groupByHref`).
+- Busca e agrupamento saíram do `TaskFilters` (os nomes enviados continuam os mesmos, como ocultos).
+- Nome acessível do botão Filtro: "Filtro 2 ativos" (contador visível + `sr-only` "ativos"). A forma com `aria-label` ou
+  vírgula em `sr-only` falhou no axe (`label-content-name-mismatch`) e no nome calculado pelo Chrome em item flex.
+- Descrição "Tarefas e subtarefas do projeto…" foi para o estado vazio; o aviso de projeto arquivado virou `Badge` junto ao título.
+- Sem JavaScript o popover não abre (os chips e a busca da barra funcionam por link/GET).
 
 ### Etapa 3: linha única, densidade, grupos recolhíveis e criação no rodapé (R3, R4)
 
@@ -225,3 +235,4 @@ Mexe na consulta da lista e, em parte, no schema; precisa de aprovação própri
 4. **Preferências de colunas por usuário** (ordem, largura, ocultas): model novo, **mudança de schema**.
 5. **Datas e meta da sprint** em `TaskList` (ou model `Sprint`): **mudança de schema**, alinhar com o subprojeto 3.
 6. **`moveTaskToListAction`** para arrastar entre sprints no quadro (D-L3).
+

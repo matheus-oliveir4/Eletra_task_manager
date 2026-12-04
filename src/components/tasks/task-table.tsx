@@ -1,4 +1,4 @@
-import { Archive, ListTodo, SearchX } from "lucide-react";
+﻿import { Archive, ListTodo, SearchX } from "lucide-react";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { SelectGroupCheckbox } from "@/components/tasks/batch-selection";
 import { TaskCard, TaskTableRows } from "@/components/tasks/task-row";
@@ -48,8 +48,8 @@ function Empty({
       title="Nenhuma tarefa ainda"
       description={
         canCreate
-          ? "Crie a primeira com a criação rápida acima ou com o botão Nova tarefa."
-          : "Quando alguém criar tarefas neste projeto, elas aparecem aqui."
+          ? "Tarefas e subtarefas do projeto, com responsável, prazo e status. Crie a primeira com a criação rápida acima ou com o botão Nova tarefa."
+          : "Tarefas e subtarefas do projeto, com responsável, prazo e status. Quando alguém criar tarefas neste projeto, elas aparecem aqui."
       }
     />
   );

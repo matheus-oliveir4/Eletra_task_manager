@@ -1,10 +1,11 @@
-import { Search } from "lucide-react";
+﻿import { Search } from "lucide-react";
 import { SelectField } from "@/components/forms/select-field";
 import { Button } from "@/components/ui/button";
 import { LabelChip } from "@/components/tasks/label-chip";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { filtersFormFields } from "@/lib/task-filter-chips";
 import { PROJECT_PRIORITIES, PROJECT_PRIORITY_LABELS } from "@/lib/projects";
 import type { TaskListFilters } from "@/lib/validation/tasks";
 import type {
@@ -41,7 +42,10 @@ function Check({
   );
 }
 
-/** Filtros por GET: funcionam sem JS e o endereço pode ser compartilhado. */
+/**
+ * Filtros por GET (o endereço pode ser compartilhado). Fica dentro do popover da barra, que vai para um
+ * portal: por isso o formulário é completo e leva por campos ocultos a busca, o agrupamento e a visão atuais.
+ */
 export function TaskFilters({
   filters,
   lists,
@@ -49,6 +53,7 @@ export function TaskFilters({
   members,
   labels = [],
   fields = [],
+  view,
 }: {
   filters: TaskListFilters;
   lists: Option[];
@@ -58,6 +63,8 @@ export function TaskFilters({
   labels?: LabelOption[];
   /** Campos ativos de seleção e caixa de seleção (R3). */
   fields?: FilterField[];
+  /** Visão atual (`visao`), mantida no envio. */
+  view?: string;
 }) {
   const fieldValue = (fieldId: string) =>
     filters.fieldFilters?.find((filter) => filter.fieldId === fieldId)?.value ??
@@ -70,31 +77,11 @@ export function TaskFilters({
       method="get"
       role="search"
       aria-label="Filtrar tarefas"
-      className="bg-muted/30 grid gap-4 rounded-lg border p-4"
+      className="grid gap-4"
     >
-      <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
-        <div className="grid min-w-0 gap-1.5">
-          <Label htmlFor="filtro-tarefas-q">Buscar</Label>
-          <Input
-            id="filtro-tarefas-q"
-            name="q"
-            type="search"
-            maxLength={100}
-            defaultValue={filters.q}
-            placeholder="Título, descrição ou número (T-12)"
-          />
-        </div>
-        <SelectField
-          id="filtro-tarefas-agrupar"
-          label="Agrupar por"
-          name="agrupar"
-          defaultValue={filters.groupBy === "status" ? "status" : "lista"}
-          options={[
-            { value: "lista", label: "Lista" },
-            { value: "status", label: "Status" },
-          ]}
-        />
-      </div>
+      {filtersFormFields(filters, view).map(([name, value]) => (
+        <input key={name} type="hidden" name={name} value={value} />
+      ))}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
         <SelectField
           id="filtro-tarefas-lista"

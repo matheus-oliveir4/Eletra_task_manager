@@ -205,6 +205,24 @@ describe("BlockButton", () => {
     expect(toast.success).toHaveBeenCalledWith("Tarefa bloqueada.");
   });
 
+  it("fechar com Esc devolve o foco ao botão Bloquear", async () => {
+    render(
+      <BlockButton
+        taskId="t1"
+        version={3}
+        members={members}
+        timeZone={timeZone}
+      />,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Bloquear" }));
+    expect(
+      screen.getByRole("dialog", { name: "Bloquear tarefa" }),
+    ).toBeTruthy();
+    await userEvent.keyboard("{Escape}");
+    await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(screen.getByRole("button", { name: "Bloquear" })).toHaveFocus();
+  });
+
   it("erro de campo fica no diálogo, no campo do motivo", async () => {
     actions.blockTaskAction.mockResolvedValue({
       status: "error",

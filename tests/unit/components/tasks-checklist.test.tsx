@@ -357,6 +357,20 @@ describe("Checklist", () => {
     );
   });
 
+  it("cancelar a remoção com Esc devolve o foco ao botão Remover do item", async () => {
+    render(<Checklist {...full} />);
+    const trigger = screen.getByRole("button", {
+      name: "Remover Apertar bornes",
+    });
+    await userEvent.click(trigger);
+    expect(screen.getByRole("alertdialog")).toBeTruthy();
+    await userEvent.keyboard("{Escape}");
+    await vi.waitFor(() =>
+      expect(screen.queryByRole("alertdialog")).toBeNull(),
+    );
+    expect(trigger).toHaveFocus();
+  });
+
   it("contrato: transformar envia item e versão e anuncia a subtarefa criada", async () => {
     actions.convertChecklistItemAction.mockResolvedValue({
       status: "success",

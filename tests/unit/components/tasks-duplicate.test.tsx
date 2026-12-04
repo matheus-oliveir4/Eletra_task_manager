@@ -55,6 +55,14 @@ describe("DuplicateTaskButton (D30)", () => {
     expect(within(dialog).queryByRole("checkbox")).toBeNull();
   });
 
+  it("fechar com Esc devolve o foco ao botão Duplicar", async () => {
+    render(<DuplicateTaskButton taskId="t1" number={12} subtasks={0} />);
+    await open();
+    await userEvent.keyboard("{Escape}");
+    await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(screen.getByRole("button", { name: "Duplicar" })).toHaveFocus();
+  });
+
   it("contrato: envia só a tarefa quando não inclui subtarefas", async () => {
     render(<DuplicateTaskButton taskId="t1" number={12} subtasks={3} />);
     const dialog = await open();

@@ -9,7 +9,6 @@ const ALLOWED = new Set([
   "src/server/tasks/queries.ts",
   "src/server/tasks/mutations.ts",
   "src/server/tasks/checklist.ts",
-  "src/server/tasks/timeline.ts",
   // 03b
   "src/server/tasks/labels.ts",
   "src/server/tasks/fields.ts",

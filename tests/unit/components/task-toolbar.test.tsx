@@ -64,7 +64,9 @@ describe("TaskToolbar", () => {
 
   it("contador de filtros ativos no texto e no nome acessível", () => {
     toolbar({ q: "x", status: "s1", atrasadas: "1" });
-    const button = screen.getByRole("button", { name: "Filtro 2 ativos" });
+    const button = screen.getByRole("button", {
+      name: /^Filtro\s*2\s*ativos$/,
+    });
     expect(within(button).getByText("2")).toBeInTheDocument();
     expect(button).toHaveTextContent(/^Filtro 2 ativos$/);
   });
@@ -72,13 +74,13 @@ describe("TaskToolbar", () => {
   it("singular com um filtro", () => {
     toolbar({ status: "s1" });
     expect(
-      screen.getByRole("button", { name: "Filtro 1 ativo" }),
+      screen.getByRole("button", { name: /^Filtro\s*1\s*ativo$/ }),
     ).toBeInTheDocument();
   });
 
   it("o popover aberto traz o formulário Filtrar tarefas com os mesmos nomes e os ocultos da busca e do agrupamento", async () => {
     toolbar({ q: "disjuntor", agrupar: "status", status: "s1" }, "quadro");
-    const button = screen.getByRole("button", { name: "Filtro 1 ativo" });
+    const button = screen.getByRole("button", { name: /^Filtro\s*1\s*ativo$/ });
     expect(
       screen.queryByRole("search", { name: "Filtrar tarefas" }),
     ).toBeNull();

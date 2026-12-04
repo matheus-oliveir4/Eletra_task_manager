@@ -41,6 +41,21 @@ Deixar as tarefas no primeiro quadro da tela, abrir a tarefa num painel lateral 
 
 - 2026-12-01: especificação aprovada pela pessoa com D-L1 a D-L3. D-L1 conferida: nenhuma etapa da 03b em
   andamento. Próximo passo: Etapa 1 (largura, `PageContainer` e barra recolhível).
+- 2026-12-03: **Etapa 1 implementada e publicada** (`f621bd5` testes, `d8cefb5` feat, correções `2337492`,
+  `3733d10`, `59842de`, `00c291a`, `5f4b812`; rebaseada sobre a 03b). Correção do Início sem JavaScript em
+  `ab35ef2`/`bd8cce2` (ver lições). Verificação completa local verde (1647 testes, 70 E2E, build); push
+  `ce32513..bd8cce2`, Vercel `success` e CI `verificar` verde (22 min, perto do limite de 30).
+  - **Revisões de conformidade e de qualidade: não confirmadas.** Os commits de correção depois do feat indicam
+    que houve revisão, mas não há registro da aprovação. Decidir com a pessoa se roda as duas revisões (ou uma
+    única) antes de dar a etapa por fechada.
+  - **Revisão visual (2026-12-03):** capturas locais de Início, Projetos, Tarefas e Perfil em 1366×768 (barra
+    aberta e recolhida) e 390×844, claro e escuro. Medidas: barra 256 px aberta e 56 px recolhida; `main` com a
+    largura restante; nenhuma rolagem horizontal; Perfil centralizado em `max-w-6xl`. Comparada com
+    `capturas/07-lista-compacta-barra-recolhida.png`: largura e barra conferem; cabeçalho em uma linha, filtros
+    recolhidos e linha única são das Etapas 2 e 3. No celular a lista ainda não aparece no primeiro quadro
+    (filtros abertos), esperado até a Etapa 3.
+  - **Pendente:** validação da pessoa no Preview (Deployment Protection). Etapas 2 em diante esperam fechar a 03b
+    (D-L1).
 
 ## Lições e pendências
 

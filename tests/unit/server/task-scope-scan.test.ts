@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -128,6 +128,15 @@ describe("escopo de leitura de tarefas (R5)", () => {
       .filter((path) => !ALLOWED.has(path))
       .filter((path) => NESTED.test(readFileSync(path, "utf8")));
     expect(offenders).toEqual([]);
+  });
+
+  it("cada arquivo autorizado existe e ainda acessa os modelos de tarefa", () => {
+    const stale = [...ALLOWED].filter((path) => {
+      if (!existsSync(path)) return true;
+      const source = readFileSync(path, "utf8");
+      return !touchesDirectly(source) && !NESTED.test(source);
+    });
+    expect(stale).toEqual([]);
   });
 
   it("o escopo existe e é varrido", () => {

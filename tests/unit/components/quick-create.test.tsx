@@ -67,7 +67,7 @@ describe("QuickCreate (variante de rodapé do grupo)", () => {
     expect(second).toHaveValue("");
   });
 
-  it("um resultado de sucesso é tratado uma só vez: re-render do pai não repete o aviso nem rouba o foco", async () => {
+  it("re-render do pai (novo objeto group) não repete o aviso nem tira o foco do botão", async () => {
     action.mockResolvedValue({
       status: "success",
       message: "Tarefa T-7 criada.",
@@ -94,6 +94,81 @@ describe("QuickCreate (variante de rodapé do grupo)", () => {
     rerender(view({ id: "l1", name: "Geral" }));
     expect(toastSuccess).toHaveBeenCalledTimes(1);
     expect(collapse).toHaveFocus();
+  });
+
+  it("o aviso de sucesso sai mesmo se o formulário desmontar antes (primeira tarefa no estado vazio)", async () => {
+    action.mockImplementation(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      return {
+        status: "success",
+        message: "Tarefa T-1 criada.",
+        data: { number: 1 },
+      };
+    });
+    const { unmount } = render(
+      <QuickCreate projectId="p1" lists={[{ id: "l1", name: "Geral" }]} />,
+    );
+    await userEvent.type(screen.getByLabelText("Nova tarefa"), "Primeira");
+    await userEvent.click(screen.getByRole("button", { name: "Criar" }));
+    unmount();
+    await vi.waitFor(
+      () => expect(toastSuccess).toHaveBeenCalledWith("Tarefa T-1 criada."),
+      { timeout: 2000 },
+    );
+  });
+
+  it("sucesso em um grupo não tira o foco de quem está digitando em outro", async () => {
+    let finish: (value: unknown) => void = () => {};
+    action.mockImplementation(
+      () => new Promise((resolve) => (finish = resolve)),
+    );
+    render(
+      <>
+        <QuickCreate projectId="p1" group={{ id: "l1", name: "Geral" }} />
+        <QuickCreate projectId="p1" group={{ id: "l2", name: "Obra" }} />
+      </>,
+    );
+    await userEvent.type(
+      screen.getByRole("textbox", { name: "Nova tarefa em Geral" }),
+      "Pintar",
+    );
+    await userEvent.click(screen.getAllByRole("button", { name: "Criar" })[0]);
+    const other = screen.getByRole("textbox", { name: "Nova tarefa em Obra" });
+    other.focus();
+    finish({
+      status: "success",
+      message: "Tarefa T-2 criada.",
+      data: { number: 2 },
+    });
+    await vi.waitFor(() => expect(toastSuccess).toHaveBeenCalledTimes(1), {
+      timeout: 2000,
+    });
+    expect(other).toHaveFocus();
+  });
+
+  it("o placeholder do rodapé é o próprio nome acessível (WCAG 2.5.3)", () => {
+    render(<QuickCreate projectId="p1" group={{ id: "l1", name: "Geral" }} />);
+    expect(
+      screen.getByRole("textbox", { name: "Nova tarefa em Geral" }),
+    ).toHaveAttribute("placeholder", "Nova tarefa em Geral");
+  });
+
+  it("erro de lista no rodapé (sem seletor) é anunciado como alerta", async () => {
+    action.mockResolvedValue({
+      status: "error",
+      message: "Revise os campos destacados.",
+      fieldErrors: { listId: ["Lista inválida."] },
+      values: { title: "x" },
+    });
+    render(<QuickCreate projectId="p1" group={{ id: "l1", name: "Geral" }} />);
+    await userEvent.type(
+      screen.getByRole("textbox", { name: "Nova tarefa em Geral" }),
+      "x",
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Criar" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Lista inválida.",
+    );
   });
 
   it("ids dos campos são únicos por grupo", () => {

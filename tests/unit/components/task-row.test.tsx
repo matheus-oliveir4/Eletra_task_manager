@@ -76,7 +76,40 @@ describe("TaskTableRows (linha única)", () => {
     const link = screen.getByRole("link", { name: title });
     expect(link).toHaveAttribute("title", title);
     expect(link).toHaveClass("truncate");
-    expect(link).toHaveClass("min-w-0");
+    expect(link).toHaveClass("min-w-32");
+  });
+
+  it("o título tem prioridade: largura mínima e etiquetas que cortam em vez de empurrar", () => {
+    renderRow(
+      row({
+        title: "Substituir o disjuntor geral do quadro de distribuição",
+        overdue: true,
+        labels: [
+          { id: "e1", name: "Cliente", color: "INFO" },
+          { id: "e2", name: "Urgente", color: "DANGER" },
+          { id: "e3", name: "Garantia", color: "NEUTRAL" },
+        ],
+      }),
+    );
+    const link = screen.getByRole("link", {
+      name: /Substituir o disjuntor/,
+    });
+    expect(link).toHaveClass("min-w-32", "flex-1");
+    const labels = screen.getByRole("list", { name: "Etiquetas de T-12" });
+    expect(labels).toHaveClass("min-w-0", "overflow-hidden");
+    expect(link.parentElement).toHaveClass("overflow-hidden");
+  });
+
+  it("a coluna de seleção tem largura fixa (a coluna Tarefa fica em left-10)", () => {
+    render(
+      <table>
+        <tbody>
+          <TaskTableRows row={row()} projectId="p1" selectable />
+        </tbody>
+      </table>,
+    );
+    const cell = screen.getAllByRole("cell")[0];
+    expect(cell).toHaveClass("w-10", "min-w-10", "left-0");
   });
 
   it("subtarefas continuam expansíveis em dois níveis", async () => {

@@ -107,9 +107,9 @@ describe("TaskTable: grupos recolhíveis", () => {
     table();
     const geral = screen.getByRole("region", { name: /Geral/ });
     expect(within(geral).getByText("3 tarefas")).toBeInTheDocument();
-    expect(within(geral).getByText("2/3 concluídas")).toBeInTheDocument();
+    expect(within(geral).getByText("2 de 3 concluídas")).toBeInTheDocument();
     const obra = screen.getByRole("region", { name: /Obra/ });
-    expect(within(obra).getByText("0/1 concluídas")).toBeInTheDocument();
+    expect(within(obra).getByText("0 de 1 concluídas")).toBeInTheDocument();
   });
 });
 

@@ -63,11 +63,11 @@ function Due({ row }: { row: TaskRow }) {
 
 /** Altura da linha pela densidade do contêiner (`data-densidade`, L4): 40 px ou 32 px. */
 const ROW_HEIGHT =
-  "group/row h-10 group-data-[densidade=compacta]/densidade:h-8";
+  "group/row hover:bg-row-highlight has-aria-expanded:bg-row-highlight h-10 group-data-[densidade=compacta]/densidade:h-8";
 
 /** Colunas fixas na rolagem horizontal: seleção do lote (40 px) e, ao lado, a coluna Tarefa. */
 export const STICKY_CELL =
-  "bg-card group-hover/row:bg-muted group-has-aria-expanded/row:bg-muted sticky z-10 after:bg-border after:pointer-events-none after:absolute after:inset-y-0 after:right-0 after:w-px";
+  "bg-card group-hover/row:bg-row-highlight group-has-aria-expanded/row:bg-row-highlight sticky z-10 after:bg-border after:pointer-events-none after:absolute after:inset-y-0 after:right-0 after:w-px";
 
 /** Linha da tabela (desktop) com as subtarefas expansíveis, até dois níveis. Uma tarefa ocupa uma linha. */
 export function TaskTableRows({
@@ -84,7 +84,7 @@ export function TaskTableRows({
     <>
       <TableRow data-depth={row.depth} className={ROW_HEIGHT}>
         {selectable ? (
-          <TableCell className={cn(STICKY_CELL, "left-0 w-10 py-0")}>
+          <TableCell className={cn(STICKY_CELL, "left-0 w-10 min-w-10 py-0")}>
             <SelectTaskCheckbox row={row} />
           </TableCell>
         ) : null}
@@ -96,7 +96,10 @@ export function TaskTableRows({
           )}
         >
           <div
-            className={cn("flex min-w-0 items-center gap-2", INDENT[row.depth])}
+            className={cn(
+              "flex min-w-0 items-center gap-2 overflow-hidden",
+              INDENT[row.depth],
+            )}
           >
             <Toggle
               row={row}
@@ -107,7 +110,10 @@ export function TaskTableRows({
             <Link
               href={`/projetos/${projectId}/tarefas/${row.number}`}
               title={row.title}
-              className={cn("min-w-0 truncate font-medium", linkClass)}
+              className={cn(
+                "min-w-32 flex-1 truncate font-medium focus-visible:ring-inset",
+                linkClass,
+              )}
             >
               {row.title}
             </Link>
@@ -121,7 +127,7 @@ export function TaskTableRows({
             <LabelChips
               labels={row.labels}
               label={`Etiquetas de ${formatTaskNumber(row.number)}`}
-              className="shrink-0 flex-nowrap"
+              className="min-w-0 flex-nowrap overflow-hidden"
             />
           </div>
         </TableCell>

@@ -49,7 +49,7 @@ export function TaskGroupSection({
   return (
     <section
       aria-labelledby={headingId}
-      className="group/grupo grid grid-cols-[minmax(0,1fr)] gap-2"
+      className="grid grid-cols-[minmax(0,1fr)] gap-2"
     >
       <div className="flex items-center gap-2">
         <Button
@@ -84,7 +84,7 @@ export function TaskGroupSection({
           </span>
         </h2>
         <span className="text-muted-foreground text-sm tabular-nums">
-          {done}/{group.rows.length} concluídas
+          {done} de {group.rows.length} concluídas
         </span>
       </div>
       <div
@@ -92,12 +92,14 @@ export function TaskGroupSection({
         hidden={!open}
         className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2"
       >
-        <div className="hidden min-w-0 rounded-lg border md:block">
+        <div className="bg-card hidden min-w-0 rounded-lg border md:block">
           <Table>
             <TableHeader>
-              <TableRow>
+              <TableRow className="hover:bg-transparent">
                 {selectable ? (
-                  <TableHead className={cn(STICKY_CELL, "left-0 w-10")}>
+                  <TableHead
+                    className={cn(STICKY_CELL, "left-0 w-10 min-w-10")}
+                  >
                     <span className="sr-only">Seleção</span>
                   </TableHead>
                 ) : null}

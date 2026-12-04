@@ -77,9 +77,6 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn() }),
   unstable_rethrow: () => {},
 }));
-vi.mock("@/server/ui-prefs", () => ({
-  getUiPrefs: async () => ({ barra: "aberta", densidade: "confortavel" }),
-}));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 const actor = {

@@ -4,7 +4,6 @@ import Link from "next/link";
 import { PageContainer } from "@/components/app-shell/page-container";
 import { BackLink } from "@/components/tasks/back-link";
 import { BatchSelection } from "@/components/tasks/batch-selection";
-import { DensityProvider } from "@/components/tasks/density-scope";
 import { FilterChips } from "@/components/tasks/filter-chips";
 import { TaskToolbar } from "@/components/tasks/task-toolbar";
 import { TaskTable } from "@/components/tasks/task-table";
@@ -13,7 +12,6 @@ import { filterChips } from "@/lib/task-filter-chips";
 import { parseTaskListFilters } from "@/lib/validation/tasks";
 import { requireUser } from "@/server/auth/session";
 import { orNotFound, routeIdOrNotFound } from "@/server/not-found";
-import { getUiPrefs } from "@/server/ui-prefs";
 import { TASK_LIST_LIMIT, listTasks } from "@/server/tasks/queries";
 import { projectTitle } from "../project-title";
 
@@ -34,7 +32,6 @@ export default async function TasksPage({ params, searchParams }: Props) {
   const projectId = routeIdOrNotFound((await params).id);
   const filters = parseTaskListFilters(await searchParams);
   const result = await orNotFound(listTasks(actor, projectId, filters));
-  const { densidade } = await getUiPrefs();
   const filtered = Boolean(
     filters.q ||
     filters.listId ||
@@ -69,78 +66,75 @@ export default async function TasksPage({ params, searchParams }: Props) {
   );
 
   return (
-    <DensityProvider initial={densidade}>
-      <PageContainer
-        variant="trabalho"
-        className="grid grid-cols-[minmax(0,1fr)] gap-3"
-      >
-        <header className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-2">
-          <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-            <BackLink
-              href={`/projetos/${projectId}`}
-              label={result.project.name}
-            />
-            <span className="text-muted-foreground" aria-hidden>
-              /
-            </span>
-            <h1 className="font-display text-xl font-semibold">Tarefas</h1>
-            {result.project.archived ? (
-              <p className="text-muted-foreground text-sm">
-                Projeto arquivado: as tarefas são só leitura.
-              </p>
-            ) : null}
-          </div>
-          {canCreate ? (
-            <Button asChild>
-              <Link href={`${basePath}/nova`}>
-                <Plus className="size-4" aria-hidden />
-                Nova tarefa
-              </Link>
-            </Button>
-          ) : null}
-        </header>
-        <TaskToolbar
-          basePath={basePath}
-          filters={filters}
-          view={view}
-          activeCount={count}
-          lists={result.lists}
-          statuses={result.statuses}
-          members={result.members}
-          labels={result.labels}
-          fields={result.filterFields}
-        />
-        <FilterChips chips={chips} clearHref={clearHref} />
-        {result.truncated ? (
-          <p className="text-muted-foreground text-sm" role="note">
-            Mostrando as {TASK_LIST_LIMIT} primeiras tarefas. Refine os filtros
-            para ver as demais.
-          </p>
-        ) : null}
-        <BatchSelection
-          projectId={projectId}
-          enabled={canBatch}
-          options={{
-            statuses: result.statuses,
-            lists: result.lists,
-            members: result.members,
-            labels: result.labels,
-          }}
-          timeZone={actor.organization.timezone}
-        >
-          <TaskTable
-            projectId={projectId}
-            groups={result.groups}
-            filtered={filtered}
-            archived={filters.archived}
-            canCreate={canCreate}
-            selectable={canBatch}
-            groupBy={filters.groupBy}
-            lists={result.lists}
-            defaultListId={filters.listId}
+    <PageContainer
+      variant="trabalho"
+      className="grid grid-cols-[minmax(0,1fr)] gap-3"
+    >
+      <header className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+          <BackLink
+            href={`/projetos/${projectId}`}
+            label={result.project.name}
           />
-        </BatchSelection>
-      </PageContainer>
-    </DensityProvider>
+          <span className="text-muted-foreground" aria-hidden>
+            /
+          </span>
+          <h1 className="font-display text-xl font-semibold">Tarefas</h1>
+          {result.project.archived ? (
+            <p className="text-muted-foreground text-sm">
+              Projeto arquivado: as tarefas são só leitura.
+            </p>
+          ) : null}
+        </div>
+        {canCreate ? (
+          <Button asChild>
+            <Link href={`${basePath}/nova`}>
+              <Plus className="size-4" aria-hidden />
+              Nova tarefa
+            </Link>
+          </Button>
+        ) : null}
+      </header>
+      <TaskToolbar
+        basePath={basePath}
+        filters={filters}
+        view={view}
+        activeCount={count}
+        lists={result.lists}
+        statuses={result.statuses}
+        members={result.members}
+        labels={result.labels}
+        fields={result.filterFields}
+      />
+      <FilterChips chips={chips} clearHref={clearHref} />
+      {result.truncated ? (
+        <p className="text-muted-foreground text-sm" role="note">
+          Mostrando as {TASK_LIST_LIMIT} primeiras tarefas. Refine os filtros
+          para ver as demais.
+        </p>
+      ) : null}
+      <BatchSelection
+        projectId={projectId}
+        enabled={canBatch}
+        options={{
+          statuses: result.statuses,
+          lists: result.lists,
+          members: result.members,
+          labels: result.labels,
+        }}
+        timeZone={actor.organization.timezone}
+      >
+        <TaskTable
+          projectId={projectId}
+          groups={result.groups}
+          filtered={filtered}
+          archived={filters.archived}
+          canCreate={canCreate}
+          selectable={canBatch}
+          groupBy={filters.groupBy}
+          lists={result.lists}
+        />
+      </BatchSelection>
+    </PageContainer>
   );
 }

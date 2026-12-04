@@ -28,22 +28,25 @@ export function QuickCreate({
   /** Lista do grupo onde o rodapé aparece. */
   group?: { id: string; name: string };
 }) {
-  const [state, formAction] = useSafeAction(quickCreateTaskAction);
+  // O aviso sai aqui, quando o resultado é conhecido: o formulário pode desmontar na mesma hora (a primeira
+  // tarefa troca o estado vazio pelos grupos) e um efeito não rodaria.
+  const [state, formAction] = useSafeAction(async (previous, data) => {
+    const result = await quickCreateTaskAction(previous, data);
+    if (result.status === "success") toast.success(result.message);
+    return result;
+  });
   const formRef = useRef<HTMLFormElement>(null);
   const failure = state.status === "error" ? state : null;
   useFocusFirstError(formRef, failure);
-  // Cada resultado de ação é tratado uma só vez, mesmo que o pai re-renderize (recolher, criar em outro grupo).
   const grouped = Boolean(group);
-  const handled = useRef<unknown>(null);
   useEffect(() => {
-    if (state.status !== "success" || handled.current === state) return;
-    handled.current = state;
-    toast.success(state.message);
-    // O formulário limpa sozinho ao terminar a ação; o foco fica para a próxima tarefa do mesmo grupo.
-    if (grouped)
-      formRef.current
-        ?.querySelector<HTMLInputElement>('input[name="title"]')
-        ?.focus();
+    if (state.status !== "success" || !grouped) return;
+    // O formulário limpa sozinho ao terminar a ação; o foco fica para a próxima tarefa do mesmo grupo, mas só se
+    // ninguém o levou para outro lugar (digitando em outro grupo, por exemplo).
+    const form = formRef.current;
+    const active = document.activeElement;
+    if (!form || (active !== document.body && !form.contains(active))) return;
+    form.querySelector<HTMLInputElement>('input[name="title"]')?.focus();
   }, [state, grouped]);
   const title = failure?.values?.title ?? "";
   const listId =
@@ -78,7 +81,9 @@ export function QuickCreate({
           autoComplete="off"
           required
           maxLength={200}
-          placeholder="O que precisa ser feito?"
+          placeholder={
+            group ? `Nova tarefa em ${group.name}` : "O que precisa ser feito?"
+          }
           defaultValue={title}
           errors={failure?.fieldErrors?.title}
         />
@@ -104,9 +109,12 @@ export function QuickCreate({
         </SubmitButton>
       </div>
       {(group || lists.length <= 1) && failure?.fieldErrors?.listId ? (
-        <p className="text-destructive text-sm">
-          {failure.fieldErrors.listId.join(" ")}
-        </p>
+        <FormMessage
+          state={{
+            status: "error",
+            message: failure.fieldErrors.listId.join(" "),
+          }}
+        />
       ) : null}
     </form>
   );

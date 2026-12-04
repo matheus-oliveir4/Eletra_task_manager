@@ -17,7 +17,6 @@ type Props = {
   groupBy?: "list" | "status";
   /** Listas ativas e a do filtro, para a criação rápida completa do estado vazio. */
   lists?: { id: string; name: string }[];
-  defaultListId?: string;
 };
 
 function Empty({
@@ -26,16 +25,7 @@ function Empty({
   archived,
   canCreate,
   lists = [],
-  defaultListId,
-}: Pick<
-  Props,
-  | "projectId"
-  | "filtered"
-  | "archived"
-  | "canCreate"
-  | "lists"
-  | "defaultListId"
->) {
+}: Pick<Props, "projectId" | "filtered" | "archived" | "canCreate" | "lists">) {
   if (filtered)
     return (
       <EmptyState
@@ -63,13 +53,7 @@ function Empty({
             : "Tarefas e subtarefas do projeto, com responsável, prazo e status. Quando alguém criar tarefas neste projeto, elas aparecem aqui."
         }
       />
-      {canCreate ? (
-        <QuickCreate
-          projectId={projectId}
-          lists={lists}
-          defaultListId={defaultListId}
-        />
-      ) : null}
+      {canCreate ? <QuickCreate projectId={projectId} lists={lists} /> : null}
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { DensityScope } from "@/components/tasks/density-scope";
 import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import AppLayout from "@/app/(app)/layout";
@@ -89,4 +90,18 @@ describe("(app)/layout", () => {
       );
     },
   );
+
+  it("fornece a densidade do cookie às telas (DensityProvider no layout)", async () => {
+    requireUser.mockResolvedValue(user("MEMBER"));
+    getUiPrefs.mockResolvedValue({ barra: "aberta", densidade: "compacta" });
+    render(
+      await AppLayout({
+        children: <DensityScope>lista</DensityScope>,
+      }),
+    );
+    expect(screen.getByText("lista")).toHaveAttribute(
+      "data-densidade",
+      "compacta",
+    );
+  });
 });

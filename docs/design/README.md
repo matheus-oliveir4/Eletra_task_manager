@@ -28,6 +28,8 @@ Definidos em `src/app/globals.css` (variáveis CSS em `:root` e `.dark`, exposta
 
 Cada token acima tem o par `-foreground` correspondente no CSS.
 
+Token derivado `row-highlight` (`bg-row-highlight`): `color-mix(in oklab, var(--muted) 50%, var(--card))`, nos dois temas. É a cor opaca de linha em hover ou expandida nas listas; as células fixas na rolagem horizontal usam o mesmo valor para não destoar do resto da linha (o `muted/50` translúcido deixaria ver o que rola por baixo).
+
 Ajustes de luminosidade (L) para contraste AA ficam permitidos: se o teste de acessibilidade acusar contraste insuficiente, ajuste o L do token (nunca o componente) e registre a mudança aqui.
 
 ### Ajustes de contraste já feitos

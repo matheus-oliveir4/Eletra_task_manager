@@ -42,6 +42,7 @@
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
+  --color-row-highlight: var(--row-highlight);
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -56,6 +57,7 @@
   --background: oklch(0.99 0.004 230);
   --foreground: oklch(0.22 0.03 240);
   --card: oklch(1 0 0);
+  --row-highlight: color-mix(in oklab, var(--muted) 50%, var(--card));
   --card-foreground: oklch(0.22 0.03 240);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.22 0.03 240);
@@ -93,6 +95,7 @@
   --background: oklch(0.18 0.025 245);
   --foreground: oklch(0.95 0.01 230);
   --card: oklch(0.22 0.03 245);
+  --row-highlight: color-mix(in oklab, var(--muted) 50%, var(--card));
   --card-foreground: oklch(0.95 0.01 230);
   --popover: oklch(0.22 0.03 245);
   --popover-foreground: oklch(0.95 0.01 230);

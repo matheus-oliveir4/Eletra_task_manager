@@ -307,7 +307,8 @@ test("linha única nas duas densidades, densidade guardada, criação pelo rodap
   const title =
     "Substituir o disjuntor geral do quadro de distribuição principal da subestação norte";
   await createTaskViaUi(a.page, id, { title });
-  const lateTitle = "Revisar fiação antiga";
+  const lateTitle =
+    "Revisar fiação antiga do alimentador secundário do galpão de ferramentas e almoxarifado";
   await createTaskViaUi(a.page, id, {
     title: lateTitle,
     dueDate: "2020-01-01",
@@ -332,8 +333,29 @@ test("linha única nas duas densidades, densidade guardada, criação pelo rodap
   await page.setViewportSize({ width: 1024, height: 768 });
   await expect(row).toBeVisible();
   expect(await overflow()).toBeLessThanOrEqual(0);
+  // O título nunca some (largura mínima) e nada da linha vaza da célula fixa.
+  const lateLink = page.getByRole("link", { name: lateTitle });
+  const lateBox = await lateLink.boundingBox();
+  expect(lateBox?.width).toBeGreaterThanOrEqual(120);
+  const cellOverflow = await lateLink.evaluate((link) => {
+    const cell = link.closest("td") as HTMLElement;
+    return cell.scrollWidth - cell.clientWidth;
+  });
+  expect(cellOverflow).toBeLessThanOrEqual(1);
+  // Com o lote ativo, a coluna de seleção encosta na coluna Tarefa (sem faixa vazia ao rolar).
+  const selection = page.getByRole("columnheader", { name: "Seleção" });
+  await expect(selection).toBeVisible();
+  const selBox = await selection.boundingBox();
+  const taskBox = await page
+    .getByRole("columnheader", { name: "Tarefa" })
+    .first()
+    .boundingBox();
+  expect((selBox?.x ?? 0) + (selBox?.width ?? 0)).toBeCloseTo(
+    taskBox?.x ?? -1,
+    0,
+  );
   await page.setViewportSize({ width: 1366, height: 768 });
-
+  const comfortable = (await row.boundingBox())?.height ?? 0;
   await toggle.click();
   await expect(toggle).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator("[data-densidade]").first()).toHaveAttribute(
@@ -341,6 +363,7 @@ test("linha única nas duas densidades, densidade guardada, criação pelo rodap
     "compacta",
   );
   expect((await row.boundingBox())?.height).toBeLessThanOrEqual(33);
+  expect((await row.boundingBox())?.height).toBeLessThan(comfortable);
 
   // Critério de aceite 4: a densidade se mantém ao recarregar, já no primeiro render.
   await page.reload();
@@ -368,7 +391,7 @@ test("linha única nas duas densidades, densidade guardada, criação pelo rodap
   await expect(footer).toBeFocused();
 
   // Recolher o grupo esconde as tarefas e o rodapé.
-  const collapse = page.locator('button[aria-controls^="conteudo-"]');
+  const collapse = page.getByRole("button", { name: /^Grupo / });
   await collapse.click();
   await expect(collapse).toHaveAttribute("aria-expanded", "false");
   await expect(page.getByRole("link", { name: created })).toBeHidden();

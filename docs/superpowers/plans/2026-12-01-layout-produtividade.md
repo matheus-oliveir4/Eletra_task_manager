@@ -148,6 +148,13 @@ Testes primeiro:
   rodapé existe só no agrupamento por lista (`listId` = chave do grupo) e não aparece por status, sem `canCreate` nem
   nas arquivadas. O `QuickCreate` saiu do topo; no estado vazio "Nenhuma tarefa ainda" (sem filtro, com `canCreate`)
   aparece a variante completa, com seletor de lista. Listas sem tarefas não ganham grupo vazio.
+- Mudanças intencionais de espaçamento: entre grupos `gap-8 → gap-6` e entre cabeçalho e tabela `gap-3 → gap-2`
+  (densidade).
+- `DensityProvider` fica em `src/app/(app)/layout.tsx` (que já lê `getUiPrefs()`), para servir também ao quadro.
+  O botão de densidade só aparece a partir de `md` (os cartões do celular ignoram a densidade).
+- Pendência: linha selecionada no lote sem fundo nas células fixas (a linha não tem `data-state=selected`); quando
+  houver, usar `group-data-[state=selected]/row:` com cor opaca. Pendência: depois da primeira tarefa criada no estado
+  vazio, o foco não vai ao campo do rodapé do grupo criado (o formulário do estado vazio desmonta).
 - [x] E2E: altura da linha nas duas densidades (critério 3), densidade guardada ao recarregar (critério 4), criar
   pelo rodapé e sem rolagem horizontal em 1366×768 e 390×844 (`e2e/tasks.spec.ts`).
 - [x] Commit `feat: linha única, densidade e criação rápida por grupo`.

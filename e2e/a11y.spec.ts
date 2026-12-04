@@ -143,6 +143,10 @@ for (const theme of ["light", "dark"] as const) {
           expect(await seriousViolations(page, theme), dialog).toEqual([]);
           await page.keyboard.press("Escape");
           await expect(page.getByRole("dialog")).toBeHidden();
+          // O foco volta ao botão que abriu.
+          await expect(
+            page.getByRole("button", { name: trigger, exact: true }),
+          ).toBeFocused();
         }
         await page.getByRole("button", { name: "Editar etiquetas" }).click();
         await expect(
@@ -150,6 +154,12 @@ for (const theme of ["light", "dark"] as const) {
         ).toBeVisible();
         expect(await seriousViolations(page, theme), "etiquetas").toEqual([]);
         await page.keyboard.press("Escape");
+        await expect(
+          page.getByRole("button", { name: "Aplicar etiquetas" }),
+        ).toBeHidden();
+        await expect(
+          page.getByRole("button", { name: "Editar etiquetas" }),
+        ).toBeFocused();
 
         await page.goto(`/projetos/${projectId}/configuracoes`);
         await page
@@ -160,6 +170,9 @@ for (const theme of ["light", "dark"] as const) {
         ).toBeVisible();
         expect(await seriousViolations(page, theme), "opções").toEqual([]);
         await page.keyboard.press("Escape");
+        await expect(
+          page.getByRole("button", { name: "Opções de Fase da obra" }),
+        ).toBeFocused();
 
         await page.goto(`/projetos/${projectId}/tarefas`);
         await page
@@ -171,6 +184,15 @@ for (const theme of ["light", "dark"] as const) {
         await chooseOption(page, bar.locator("#lote-acao"), "Mudar status");
         await expect(bar.locator("#lote-status")).toBeVisible();
         expect(await seriousViolations(page, theme), "lote").toEqual([]);
+
+        // A tarefa aguarda uma predecessora pendente: o lote falha e o resumo lista o motivo, sem
+        // alterar a tarefa (as duas rodadas de tema veem o mesmo estado).
+        await chooseOption(page, bar.locator("#lote-status"), "Em andamento");
+        await bar.getByRole("button", { name: "Aplicar" }).click();
+        await expect(
+          bar.getByRole("list", { name: "Tarefas não alteradas" }),
+        ).toContainText(`T-${taskNumber}:`);
+        expect(await seriousViolations(page, theme), "resumo").toEqual([]);
       });
 
       // As listas dos seletores abrem num portal: o axe só as vê abertas.

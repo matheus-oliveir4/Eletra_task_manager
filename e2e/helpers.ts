@@ -311,6 +311,64 @@ export async function seedTaskDetailViaUi(page: Page, projectId: string) {
 }
 
 /**
+ * Liga pela tela, no detalhe já aberto: esta tarefa aguarda `other` (efeito padrão, Impede iniciar).
+ * Devolve o diálogo, que fecha no sucesso e continua aberto com o erro na recusa.
+ */
+export async function addDependencyViaUi(
+  page: Page,
+  other: { number: number; title: string },
+) {
+  await page
+    .getByRole("region", { name: "Dependências" })
+    .getByRole("button", { name: "Adicionar dependência" })
+    .click();
+  const dialog = page.getByRole("dialog", { name: "Adicionar dependência" });
+  await chooseOption(
+    page,
+    dialog.getByLabel("Tarefa"),
+    `T-${other.number} · ${other.title}`,
+  );
+  await dialog.getByRole("button", { name: "Adicionar" }).click();
+  return dialog;
+}
+
+/** Cria, nas configurações já abertas, um campo de seleção única com as opções dadas. */
+export async function createSelectFieldViaUi(
+  page: Page,
+  name: string,
+  options: string[],
+) {
+  await page.locator("#campo-novo-nome").fill(name);
+  await chooseOption(page, page.locator("#campo-novo-tipo"), "Seleção única");
+  await page.locator("#campo-novo-opcoes").fill(options.join("\n"));
+  await page.getByRole("button", { name: "Criar campo" }).click();
+  const fields = page.getByRole("list", { name: "Campos personalizados" });
+  await expect(fields).toContainText(name);
+  await expect(fields).toContainText(`${options.length} opções`);
+  return fields;
+}
+
+/** Grava, no detalhe já aberto, o valor de um campo de seleção única. */
+export async function setSelectValueViaUi(
+  page: Page,
+  field: string,
+  option: string,
+) {
+  const fields = page.getByRole("region", { name: "Campos" });
+  await fields.getByRole("button", { name: `Editar ${field}` }).click();
+  await chooseOption(
+    page,
+    fields.getByRole("combobox", { name: field }),
+    option,
+  );
+  await fields.getByRole("button", { name: `Salvar ${field}` }).click();
+  await expect(
+    fields.getByRole("button", { name: `Editar ${field}` }),
+  ).toBeVisible();
+  return fields;
+}
+
+/**
  * Elementos da 03b na tarefa auditada (axe e celular): etiqueta, campo de seleção com valor e uma
  * dependência pendente. Cria a etiqueta e o campo nas configurações do projeto.
  */
@@ -325,17 +383,14 @@ export async function seedTask03bViaUi(
   await expect(page.getByRole("list", { name: "Etiquetas" })).toContainText(
     "Cliente prioritário",
   );
-  await page.locator("#campo-novo-nome").fill("Fase da obra");
-  await chooseOption(page, page.locator("#campo-novo-tipo"), "Seleção única");
-  await page.locator("#campo-novo-opcoes").fill("Projeto\nExecução");
-  await page.getByRole("button", { name: "Criar campo" }).click();
-  await expect(
-    page.getByRole("list", { name: "Campos personalizados" }),
-  ).toContainText("Fase da obra");
+  await createSelectFieldViaUi(page, "Fase da obra", ["Projeto", "Execução"]);
 
-  const predecessor = await createTaskViaUi(page, projectId, {
+  const predecessor = {
     title: "Aprovar o projeto executivo",
-  });
+    number: await createTaskViaUi(page, projectId, {
+      title: "Aprovar o projeto executivo",
+    }),
+  };
   // Sobra uma tarefa para ligar: sem ela, o botão "Adicionar dependência" some e o diálogo não é auditado.
   await createTaskViaUi(page, projectId, { title: "Emitir a ART da obra" });
   await openTask(page, projectId, number);
@@ -346,29 +401,11 @@ export async function seedTask03bViaUi(
     page.getByRole("list", { name: "Etiquetas da tarefa" }),
   ).toContainText("Cliente prioritário");
 
-  const fields = page.getByRole("region", { name: "Campos" });
-  await fields.getByRole("button", { name: "Editar Fase da obra" }).click();
-  await chooseOption(
-    page,
-    fields.getByRole("combobox", { name: "Fase da obra" }),
-    "Execução",
-  );
-  await fields.getByRole("button", { name: "Salvar Fase da obra" }).click();
-  await expect(
-    fields.getByRole("button", { name: "Editar Fase da obra" }),
-  ).toBeVisible();
+  await setSelectValueViaUi(page, "Fase da obra", "Execução");
 
-  const dependencies = page.getByRole("region", { name: "Dependências" });
-  await dependencies
-    .getByRole("button", { name: "Adicionar dependência" })
-    .click();
-  const dialog = page.getByRole("dialog", { name: "Adicionar dependência" });
-  await chooseOption(
-    page,
-    dialog.getByLabel("Tarefa"),
-    `T-${predecessor} · Aprovar o projeto executivo`,
-  );
-  await dialog.getByRole("button", { name: "Adicionar" }).click();
+  const dialog = await addDependencyViaUi(page, predecessor);
   await expect(dialog).toBeHidden();
-  await expect(dependencies).toContainText("Aprovar o projeto executivo");
+  await expect(
+    page.getByRole("region", { name: "Dependências" }),
+  ).toContainText(predecessor.title);
 }

@@ -1,34 +1,26 @@
 import { expect, test, type Page } from "@playwright/test";
 import {
+  addDependencyViaUi,
   chooseOption,
   createProjectViaUi,
   createSpaceViaMaster,
+  createSelectFieldViaUi,
   createTaskViaUi,
   openTask,
   person,
+  setSelectValueViaUi,
   signedInUser,
 } from "./helpers";
 
-/** Liga pela tela: a tarefa `number` aguarda `other` (efeito padrão, Impede iniciar). */
-async function waitFor(
+/** Abre a tarefa `number` e liga: ela aguarda `other`. */
+async function linkWaiting(
   page: Page,
   projectId: string,
   number: number,
   other: { number: number; title: string },
 ) {
   await openTask(page, projectId, number);
-  await page
-    .getByRole("region", { name: "Dependências" })
-    .getByRole("button", { name: "Adicionar dependência" })
-    .click();
-  const dialog = page.getByRole("dialog", { name: "Adicionar dependência" });
-  await chooseOption(
-    page,
-    dialog.getByLabel("Tarefa"),
-    `T-${other.number} · ${other.title}`,
-  );
-  await dialog.getByRole("button", { name: "Adicionar" }).click();
-  return dialog;
+  return addDependencyViaUi(page, other);
 }
 
 test("AC-11: dependência circular é recusada com o caminho do ciclo", async ({
@@ -53,13 +45,13 @@ test("AC-11: dependência circular é recusada com o caminho do ciclo", async ({
     [b, a],
     [c, b],
   ] as const) {
-    const dialog = await waitFor(page, id, successor.number, predecessor);
+    const dialog = await linkWaiting(page, id, successor.number, predecessor);
     await expect(dialog).toBeHidden();
     await expect(page.getByText("Dependência adicionada.")).toBeVisible();
   }
 
   // C → A (A aguarda C) fecharia o ciclo: recusado, com as tarefas do caminho, e nada é gravado.
-  const dialog = await waitFor(page, id, a.number, c);
+  const dialog = await linkWaiting(page, id, a.number, c);
   await expect(dialog).toContainText(
     `Criaria um ciclo: T-${c.number} → T-${a.number} → T-${b.number} → T-${c.number}`,
   );
@@ -77,6 +69,7 @@ test("AC-11: dependência circular é recusada com o caminho do ciclo", async ({
 test("AC-21: copiar o campo leva a definição sem valores; arquivar a opção mantém o valor gravado", async ({
   browser,
 }, testInfo) => {
+  // Dois projetos, campo, tarefa e cópia pela tela, com rotas compiladas na hora no `next dev`.
   test.slow();
   const retry = testInfo.retry;
   const owner = person("E2E4602", retry, "Fabi Campos");
@@ -96,31 +89,16 @@ test("AC-21: copiar o campo leva a definição sem valores; arquivar a opção m
 
   // Campo de seleção com duas opções no projeto de origem.
   await page.goto(`/projetos/${origin}/configuracoes`);
-  await page.locator("#campo-novo-nome").fill("Fase da obra");
-  await chooseOption(page, page.locator("#campo-novo-tipo"), "Seleção única");
-  await page.locator("#campo-novo-opcoes").fill("Projeto\nExecução");
-  await page.getByRole("button", { name: "Criar campo" }).click();
-  const originFields = page.getByRole("list", {
-    name: "Campos personalizados",
-  });
-  await expect(originFields).toContainText("Fase da obra");
-  await expect(originFields).toContainText("2 opções");
+  const originFields = await createSelectFieldViaUi(page, "Fase da obra", [
+    "Projeto",
+    "Execução",
+  ]);
 
   // Valor numa tarefa da origem.
   const number = await createTaskViaUi(page, origin, {
     title: "Montar o quadro de distribuição",
   });
-  const fields = page.getByRole("region", { name: "Campos" });
-  await fields.getByRole("button", { name: "Editar Fase da obra" }).click();
-  await chooseOption(
-    page,
-    fields.getByRole("combobox", { name: "Fase da obra" }),
-    "Execução",
-  );
-  await fields.getByRole("button", { name: "Salvar Fase da obra" }).click();
-  await expect(
-    fields.getByRole("button", { name: "Editar Fase da obra" }),
-  ).toBeVisible();
+  const fields = await setSelectValueViaUi(page, "Fase da obra", "Execução");
   await expect(fields.getByRole("listitem")).toContainText("Execução");
 
   // Copiar para o destino: a definição chega com as opções, sem nenhum valor.
@@ -166,6 +144,7 @@ test("AC-21: copiar o campo leva a definição sem valores; arquivar a opção m
 test("duplicar com subtarefas abre a cópia com as subtarefas copiadas", async ({
   browser,
 }, testInfo) => {
+  // Principal, subtarefa e cópia pela tela, com rotas compiladas na hora no `next dev`.
   test.slow();
   const retry = testInfo.retry;
   const owner = person("E2E4603", retry, "Dante Duplica");
@@ -217,6 +196,7 @@ test("duplicar com subtarefas abre a cópia com as subtarefas copiadas", async (
 test("lote de status altera uma tarefa e lista a que falhou por dependência", async ({
   browser,
 }, testInfo) => {
+  // Três tarefas, uma ligação e o lote pela tela, com rotas compiladas na hora no `next dev`.
   test.slow();
   const retry = testInfo.retry;
   const owner = person("E2E4604", retry, "Lia Lote");
@@ -236,7 +216,7 @@ test("lote de status altera uma tarefa e lista a que falhou por dependência", a
   const free = await createTaskViaUi(page, id, {
     title: "Medir as salas da reforma",
   });
-  const dialog = await waitFor(page, id, waiting, predecessor);
+  const dialog = await linkWaiting(page, id, waiting, predecessor);
   await expect(dialog).toBeHidden();
 
   await page.goto(`/projetos/${id}/tarefas`);
@@ -261,17 +241,11 @@ test("lote de status altera uma tarefa e lista a que falhou por dependência", a
   await expect(
     summary.getByRole("list", { name: "Tarefas não alteradas" }),
   ).toContainText(`T-${waiting}: Aguardando T-${predecessor.number}.`);
-  await expect(
-    page.getByRole("link", { name: /Medir as salas/ }).first(),
-  ).toBeVisible();
 
-  // Conferido no detalhe: só a tarefa livre mudou de status.
+  // Conferido no detalhe, pelo valor do seletor (o texto do formulário inclui todas as opções do
+  // <select> oculto do Radix): só a tarefa livre mudou de status.
   await openTask(page, id, free);
-  await expect(page.getByRole("form", { name: "Mudar status" })).toContainText(
-    "Em andamento",
-  );
+  await expect(page.locator("#tarefa-status")).toHaveText("Em andamento");
   await openTask(page, id, waiting);
-  await expect(
-    page.getByRole("form", { name: "Mudar status" }),
-  ).not.toContainText("Em andamento");
+  await expect(page.locator("#tarefa-status")).toHaveText("A fazer");
 });

@@ -62,6 +62,9 @@ Deixar as tarefas no primeiro quadro da tela, abrir a tarefa num painel lateral 
   da 03b, `block-panel.tsx`, `checklist.tsx`, `duplicate-dialog.tsx` e `dependency-section.tsx` passaram a
   devolver o foco ao botão ao fechar o diálogo (lição em `docs/tarefas/03-tarefas.md`); o painel lateral
   (Etapa 5) e o `TaskDetail` (Etapa 4) devem seguir o mesmo padrão. Próximo passo: Etapa 2, numa sessão nova.
+- 2026-12-04: a pessoa deu por aprovadas as duas pendências da Etapa 1 ("etapa 1 ambas aprovadas"): as
+  revisões e a validação no Preview. **Etapa 1 concluída.** Próximo passo: Etapa 2 (cabeçalho de uma linha,
+  barra de ferramentas e chips de filtro), numa sessão nova, com `/retomar_produtividade`.
 
 ## Lições e pendências
 

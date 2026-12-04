@@ -87,7 +87,9 @@ describe("TaskTable: grupos recolhíveis", () => {
     ) as HTMLElement;
     expect(content).toBeVisible();
     expect(
-      within(content).getByRole("link", { name: "Trocar disjuntor" }),
+      within(within(content).getByRole("table")).getByRole("link", {
+        name: "Trocar disjuntor",
+      }),
     ).toBeInTheDocument();
     await userEvent.click(button);
     expect(button).toHaveAttribute("aria-expanded", "false");

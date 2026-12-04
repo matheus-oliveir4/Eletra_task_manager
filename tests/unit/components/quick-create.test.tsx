@@ -26,7 +26,9 @@ describe("QuickCreate (variante de rodapé do grupo)", () => {
     );
     // Sem seletor de lista; o rótulo diz o grupo.
     expect(screen.queryByLabelText("Lista")).toBeNull();
-    const field = screen.getByLabelText("Nova tarefa em Montagem");
+    const field = screen.getByRole("textbox", {
+      name: "Nova tarefa em Montagem",
+    });
     await userEvent.type(field, "Ligar painel");
     await userEvent.click(screen.getByRole("button", { name: "Criar" }));
     await vi.waitFor(() => expect(action).toHaveBeenCalled(), {
@@ -52,7 +54,7 @@ describe("QuickCreate (variante de rodapé do grupo)", () => {
         <QuickCreate projectId="p1" group={{ id: "l2", name: "Obra" }} />
       </>,
     );
-    const second = screen.getByLabelText("Nova tarefa em Obra");
+    const second = screen.getByRole("textbox", { name: "Nova tarefa em Obra" });
     await userEvent.type(second, "Pintar");
     await userEvent.click(screen.getAllByRole("button", { name: "Criar" })[1]);
     await vi.waitFor(() => expect(second).toHaveFocus(), { timeout: 2000 });
@@ -67,8 +69,8 @@ describe("QuickCreate (variante de rodapé do grupo)", () => {
       </>,
     );
     const ids = [
-      screen.getByLabelText("Nova tarefa em Geral").id,
-      screen.getByLabelText("Nova tarefa em Obra").id,
+      screen.getByRole("textbox", { name: "Nova tarefa em Geral" }).id,
+      screen.getByRole("textbox", { name: "Nova tarefa em Obra" }).id,
     ];
     expect(new Set(ids).size).toBe(2);
     expect(
@@ -84,17 +86,19 @@ describe("QuickCreate (variante de rodapé do grupo)", () => {
       values: { title: "ab" },
     });
     render(<QuickCreate projectId="p1" group={{ id: "l1", name: "Geral" }} />);
-    await userEvent.type(screen.getByLabelText("Nova tarefa em Geral"), "ab");
+    await userEvent.type(
+      screen.getByRole("textbox", { name: "Nova tarefa em Geral" }),
+      "ab",
+    );
     await userEvent.click(screen.getByRole("button", { name: "Criar" }));
     await vi.waitFor(
       () =>
-        expect(screen.getByLabelText("Nova tarefa em Geral")).toHaveAttribute(
-          "aria-invalid",
-          "true",
-        ),
+        expect(
+          screen.getByRole("textbox", { name: "Nova tarefa em Geral" }),
+        ).toHaveAttribute("aria-invalid", "true"),
       { timeout: 2000 },
     );
-    const field = screen.getByLabelText("Nova tarefa em Geral");
+    const field = screen.getByRole("textbox", { name: "Nova tarefa em Geral" });
     expect(field).toHaveValue("ab");
     await vi.waitFor(() => expect(field).toHaveFocus(), { timeout: 2000 });
     expect(screen.getByText("Título muito curto.")).toBeInTheDocument();

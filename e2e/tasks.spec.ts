@@ -289,3 +289,90 @@ test("link direto de tarefa sem acesso ao projeto é 404", async ({
   await a.context.close();
   await c.context.close();
 });
+
+test("linha única nas duas densidades, densidade guardada, criação pelo rodapé do grupo e sem rolagem horizontal", async ({
+  browser,
+}, testInfo) => {
+  test.slow();
+  const retry = testInfo.retry;
+  const owner = person("E2E4601", retry, "Ana Gestora Densidade");
+  const space = `Espaço Densidade R${retry}`;
+  const a = await signedInUser(browser, owner, "MEMBER");
+  await createSpaceViaMaster(browser, space);
+  const id = await createProjectViaUi(
+    a.page,
+    `Projeto Densidade R${retry}`,
+    space,
+  );
+  const title =
+    "Substituir o disjuntor geral do quadro de distribuição principal da subestação norte";
+  await createTaskViaUi(a.page, id, { title });
+  const page = a.page;
+  const overflow = () =>
+    page.evaluate(
+      () => document.documentElement.scrollWidth - window.innerWidth,
+    );
+
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto(tasksUrl(id));
+  const row = page.getByRole("row", { name: new RegExp(title.slice(0, 20)) });
+  await expect(row).toBeVisible();
+  const toggle = page.getByRole("button", { name: "Compacta", exact: true });
+  await expect(toggle).toHaveAttribute("aria-pressed", "false");
+  // Critério de aceite 3: confortável até 41 px, compacta até 33 px (título longo continua numa linha).
+  expect((await row.boundingBox())?.height).toBeLessThanOrEqual(41);
+  expect(await overflow()).toBeLessThanOrEqual(0);
+
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("[data-densidade]").first()).toHaveAttribute(
+    "data-densidade",
+    "compacta",
+  );
+  expect((await row.boundingBox())?.height).toBeLessThanOrEqual(33);
+
+  // Critério de aceite 4: a densidade se mantém ao recarregar, já no primeiro render.
+  await page.reload();
+  await expect(page.locator("[data-densidade]").first()).toHaveAttribute(
+    "data-densidade",
+    "compacta",
+  );
+  await expect(
+    page.getByRole("button", { name: "Compacta", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  expect((await row.boundingBox())?.height).toBeLessThanOrEqual(33);
+
+  // Criação rápida no rodapé do grupo (lista); o campo limpa e o foco fica nele.
+  const footer = page.getByRole("textbox", { name: /^Nova tarefa em / });
+  const created = "Instalar relé de proteção";
+  await footer.fill(created);
+  await footer.press("Enter");
+  await expect(page.getByRole("link", { name: created }).first()).toBeVisible();
+  await expect(footer).toHaveValue("");
+  await expect(footer).toBeFocused();
+
+  // Recolher o grupo esconde as tarefas e o rodapé.
+  const collapse = page.locator('button[aria-controls^="conteudo-"]');
+  await collapse.click();
+  await expect(collapse).toHaveAttribute("aria-expanded", "false");
+  await expect(page.getByRole("link", { name: created })).toBeHidden();
+  await collapse.click();
+  await expect(page.getByRole("link", { name: created }).first()).toBeVisible();
+
+  // Por status não há rodapé de criação.
+  await page.goto(`${tasksUrl(id)}?agrupar=status`);
+  await expect(row).toBeVisible();
+  await expect(
+    page.getByRole("textbox", { name: /^Nova tarefa em / }),
+  ).toHaveCount(0);
+
+  // Celular: cartões, sem rolagem horizontal da página.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(tasksUrl(id));
+  await expect(
+    page.getByRole("link", { name: new RegExp(title.slice(0, 20)) }).first(),
+  ).toBeVisible();
+  expect(await overflow()).toBeLessThanOrEqual(0);
+
+  await a.context.close();
+});

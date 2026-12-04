@@ -9,6 +9,7 @@ import { chooseOption } from "../../support/choose";
 
 const actions = vi.hoisted(() => ({ batchUpdateAction: vi.fn() }));
 vi.mock("@/server/tasks/actions", () => ({
+  quickCreateTaskAction: vi.fn(),
   batchUpdateAction: (prev: unknown, data: FormData) =>
     actions.batchUpdateAction(prev, data),
 }));
@@ -128,6 +129,32 @@ describe("seleção e ações em lote (D31)", () => {
     renderList(false);
     expect(screen.queryAllByRole("checkbox")).toEqual([]);
     expect(screen.queryByRole("region", { name: "Ações em lote" })).toBeNull();
+  });
+
+  it("recolher o grupo não perde a seleção: a barra segue contando e o grupo mostra o estado", async () => {
+    renderList();
+    await userEvent.click(
+      screen.getByRole("checkbox", { name: "Selecionar todas de Geral" }),
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: "Recolher Geral" }),
+    );
+    expect(within(bar()).getByRole("heading").textContent).toBe(
+      "2 tarefas selecionadas",
+    );
+    expect(
+      screen
+        .getByRole("checkbox", { name: "Selecionar todas de Geral" })
+        .getAttribute("aria-checked"),
+    ).toBe("true");
+    await userEvent.click(
+      screen.getByRole("button", { name: "Expandir Geral" }),
+    );
+    expect(
+      tableOf("Geral")
+        .getByRole("checkbox", { name: "Selecionar T-12 · Trocar disjuntor" })
+        .getAttribute("aria-checked"),
+    ).toBe("true");
   });
 
   it("marca tarefas pela linha e pelo grupo; a barra conta e limpa", async () => {

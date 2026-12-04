@@ -130,16 +130,25 @@ Testes primeiro:
   criação rápida ligada ao grupo (`listId` do grupo quando agrupado por lista).
 - `tests/unit/components/quick-create.test.tsx`: variante de rodapé envia o mesmo formulário de hoje.
 
-- [ ] `TaskTableRows` numa linha (`truncate` no título, contadores como em `TaskFlags`), altura por
-  `data-densidade` no contêiner (`h-10` ou `h-8`).
-- [ ] Botão de densidade na barra (cookie `eletra-densidade`).
-- [ ] Coluna "Tarefa" com `sticky left-0 bg-card` e sombra de borda; tabela num contêiner com `overflow-x-auto`.
-- [ ] Grupos com botão de recolher (estado só no cliente).
-- [ ] `QuickCreate` no rodapé do grupo; quando agrupado por status, cria na primeira lista ativa com aquele status
-  só se a action atual aceitar status (conferir em `quickCreateTask`); se não aceitar, o rodapé aparece só no
-  agrupamento por lista.
-- [ ] E2E: altura da linha nas duas densidades (critério 3); criar tarefa pelo rodapé.
-- [ ] Commit `feat: linha única, densidade e criação rápida por grupo`.
+- [x] `TaskTableRows` numa linha (`truncate` no título, contadores como em `TaskFlags`), altura por
+  `data-densidade` no contêiner (`h-10` ou `h-8`). Número, título, contadores (`TaskFlags`, agora na própria linha
+  e não mais na coluna Vencimento) e etiquetas ficam no mesmo contêiner flex.
+- [x] Botão de densidade na barra (cookie `eletra-densidade`): `DensityToggle` (`aria-pressed`, rótulo "Compacta")
+  dentro de `DensityProvider`; o servidor lê o cookie em `getUiPrefs()` na página.
+- [x] Coluna "Tarefa" com `sticky left-0 bg-card` e sombra de borda; tabela num contêiner com `overflow-x-auto`.
+  Decisão: com o lote ligado, a coluna de seleção (`w-10`) também fica fixa em `left-0` e a coluna "Tarefa" fixa em
+  `left-10`; sem lote, "Tarefa" fica em `left-0`. A sombra é um `after:` de 1 px (`bg-border`).
+- [x] Grupos com botão de recolher (estado só no cliente), em `task-group.tsx` (arquivo novo, fora do mapa). Recolher
+  usa o atributo `hidden` (não desmonta): a seleção do lote e o formulário não se perdem. Progresso = tarefas
+  principais com status de categoria `DONE` sobre o total do grupo (cancelada não conta).
+- [x] `QuickCreate` no rodapé do grupo. **Desvio de R3 ("ou o status do grupo"):** `quickCreateSchema` só aceita
+  `projectId`, `listId` e `title` e `quickCreateTask` não recebe status; sem action nova nem mudança de schema, o
+  rodapé existe só no agrupamento por lista (`listId` = chave do grupo) e não aparece por status, sem `canCreate` nem
+  nas arquivadas. O `QuickCreate` saiu do topo; no estado vazio "Nenhuma tarefa ainda" (sem filtro, com `canCreate`)
+  aparece a variante completa, com seletor de lista. Listas sem tarefas não ganham grupo vazio.
+- [x] E2E: altura da linha nas duas densidades (critério 3), densidade guardada ao recarregar (critério 4), criar
+  pelo rodapé e sem rolagem horizontal em 1366×768 e 390×844 (`e2e/tasks.spec.ts`).
+- [x] Commit `feat: linha única, densidade e criação rápida por grupo`.
 
 ### Etapa 4: `TaskDetail` em abas (R5)
 

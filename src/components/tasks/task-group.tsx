@@ -1,0 +1,139 @@
+"use client";
+
+import { ChevronDown } from "lucide-react";
+import { useState } from "react";
+import { cn } from "cn";
+import { SelectGroupCheckbox } from "@/components/tasks/batch-selection";
+import { QuickCreate } from "@/components/tasks/quick-create";
+import {
+  STICKY_CELL,
+  TaskCard,
+  TaskTableRows,
+} from "@/components/tasks/task-row";
+import { Button } from "@/components/ui/button";
+import {
+  Table,
+  TableBody,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import type { TaskGroup } from "@/server/tasks/queries";
+
+const countLabel = (count: number) =>
+  count === 1 ? "1 tarefa" : `${count} tarefas`;
+
+/**
+ * Um grupo da lista (L3, L4): cabeçalho com recolher, quantidade e progresso; tabela no desktop e cartões no
+ * celular; criação rápida no rodapé quando `footerCreate`. Recolher só esconde o conteúdo (atributo `hidden`):
+ * as linhas continuam montadas e a seleção do lote não se perde.
+ */
+export function TaskGroupSection({
+  projectId,
+  group,
+  selectable,
+  footerCreate,
+}: {
+  projectId: string;
+  group: TaskGroup;
+  selectable: boolean;
+  /** Mostra a criação rápida no rodapé, ligada à lista do grupo. */
+  footerCreate: boolean;
+}) {
+  const [open, setOpen] = useState(true);
+  const headingId = `grupo-${group.key}`;
+  const contentId = `conteudo-${group.key}`;
+  const done = group.rows.filter(
+    (row) => row.status.category === "DONE",
+  ).length;
+  return (
+    <section aria-labelledby={headingId} className="group/grupo grid gap-2">
+      <div className="flex items-center gap-2">
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          aria-expanded={open}
+          aria-controls={contentId}
+          aria-label={`${open ? "Recolher" : "Expandir"} ${group.label}`}
+          onClick={() => setOpen((value) => !value)}
+          className="aria-expanded:hover:bg-muted aria-expanded:bg-transparent"
+        >
+          <ChevronDown
+            className={cn(
+              "size-4 motion-safe:transition-transform",
+              !open && "-rotate-90",
+            )}
+            aria-hidden
+          />
+        </Button>
+        {selectable ? (
+          <SelectGroupCheckbox rows={group.rows} label={group.label} />
+        ) : null}
+        <h2
+          id={headingId}
+          tabIndex={-1}
+          className="font-display focus-visible:ring-ring/50 flex items-baseline gap-2 rounded-sm text-lg font-semibold outline-none focus-visible:ring-3"
+        >
+          {group.label}
+          <span className="text-muted-foreground text-sm font-normal">
+            {countLabel(group.rows.length)}
+          </span>
+        </h2>
+        <span className="text-muted-foreground text-sm tabular-nums">
+          {done}/{group.rows.length} concluídas
+        </span>
+      </div>
+      <div id={contentId} hidden={!open} className="grid gap-2">
+        <div className="hidden rounded-lg border md:block">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                {selectable ? (
+                  <TableHead className={cn(STICKY_CELL, "left-0 w-10")}>
+                    <span className="sr-only">Seleção</span>
+                  </TableHead>
+                ) : null}
+                <TableHead
+                  className={cn(STICKY_CELL, selectable ? "left-10" : "left-0")}
+                >
+                  Tarefa
+                </TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead>Responsável</TableHead>
+                <TableHead>Prioridade</TableHead>
+                <TableHead>Vencimento</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {group.rows.map((row) => (
+                <TaskTableRows
+                  key={row.id}
+                  row={row}
+                  projectId={projectId}
+                  selectable={selectable}
+                />
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+        <ul className="grid gap-3 md:hidden" aria-label={group.label}>
+          {group.rows.map((row) => (
+            <TaskCard
+              key={row.id}
+              row={row}
+              projectId={projectId}
+              selectable={selectable}
+            />
+          ))}
+        </ul>
+        {footerCreate ? (
+          <QuickCreate
+            projectId={projectId}
+            group={{ id: group.key, name: group.label }}
+          />
+        ) : null}
+      </div>
+    </section>
+  );
+}

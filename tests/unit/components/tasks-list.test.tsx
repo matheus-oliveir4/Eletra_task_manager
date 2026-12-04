@@ -77,6 +77,9 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn() }),
   unstable_rethrow: () => {},
 }));
+vi.mock("@/server/ui-prefs", () => ({
+  getUiPrefs: async () => ({ barra: "aberta", densidade: "confortavel" }),
+}));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 const actor = {
@@ -320,7 +323,10 @@ describe("TaskTable", () => {
     }) => render(<TaskTable projectId="p1" groups={[]} {...props} />).unmount;
     let unmount = empty({ filtered: false, archived: false, canCreate: true });
     expect(screen.getByText("Nenhuma tarefa ainda")).toBeInTheDocument();
-    expect(screen.getByText(/criação rápida/)).toBeInTheDocument();
+    expect(screen.getByText(/campo abaixo/)).toBeInTheDocument();
+    expect(
+      screen.getByRole("form", { name: "Criação rápida de tarefa" }),
+    ).toBeInTheDocument();
     unmount();
     unmount = empty({ filtered: true, archived: false, canCreate: true });
     expect(screen.getByText("Nenhuma tarefa encontrada")).toBeInTheDocument();
@@ -494,7 +500,7 @@ describe("TaskFilters (etiquetas e campos)", () => {
 });
 
 describe("/projetos/[id]/tarefas", () => {
-  it("h1, criação rápida, botão Nova tarefa e filtros validados", async () => {
+  it("h1, criação rápida no rodapé do grupo, botão Nova tarefa e filtros validados", async () => {
     render(
       await TasksPage({
         ...params("p1"),
@@ -512,8 +518,11 @@ describe("/projetos/[id]/tarefas", () => {
       "/projetos/p1/tarefas/nova",
     );
     expect(
-      screen.getByRole("form", { name: "Criação rápida de tarefa" }),
+      screen.getByRole("form", { name: "Nova tarefa em Geral" }),
     ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("form", { name: "Criação rápida de tarefa" }),
+    ).toBeNull();
     expect(listTasks).toHaveBeenCalledWith(
       expect.objectContaining({ id: "u1" }),
       "p1",
@@ -586,7 +595,7 @@ describe("/projetos/[id]/tarefas", () => {
     render(await TasksPage({ ...params("p1"), searchParams: search() }));
     expect(screen.queryByRole("link", { name: "Nova tarefa" })).toBeNull();
     expect(
-      screen.queryByRole("form", { name: "Criação rápida de tarefa" }),
+      screen.queryByRole("form", { name: "Nova tarefa em Geral" }),
     ).toBeNull();
     expect(screen.getByRole("note")).toHaveTextContent(
       "Mostrando as 200 primeiras tarefas",

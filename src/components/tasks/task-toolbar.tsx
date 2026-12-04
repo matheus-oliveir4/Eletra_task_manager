@@ -1,5 +1,6 @@
 import { Search } from "lucide-react";
 import Link from "next/link";
+import { DensityToggle } from "@/components/tasks/density-toggle";
 import { FilterPopover } from "@/components/tasks/filter-popover";
 import { GroupBySelect } from "@/components/tasks/group-by-select";
 import { TaskFilters } from "@/components/tasks/task-filters";
@@ -14,7 +15,7 @@ import type { TaskListFilters } from "@/lib/validation/tasks";
 
 /**
  * Barra de ferramentas da lista (L3), numa linha que quebra no celular: aba Lista, busca, Filtro (popover)
- * e agrupamento. Cada envio mantém os outros parâmetros da URL.
+ * agrupamento e densidade. Cada envio mantém os outros parâmetros da URL.
  */
 export function TaskToolbar({
   basePath,
@@ -70,7 +71,7 @@ export function TaskToolbar({
       <FilterPopover activeCount={activeCount}>
         <TaskFilters filters={filters} view={view} {...options} />
       </FilterPopover>
-      <div className="sm:ml-auto">
+      <div className="flex items-center gap-3 sm:ml-auto">
         <GroupBySelect
           value={filters.groupBy}
           hrefs={{
@@ -78,6 +79,7 @@ export function TaskToolbar({
             status: groupByHref(basePath, filters, view, "status"),
           }}
         />
+        <DensityToggle />
       </div>
     </div>
   );

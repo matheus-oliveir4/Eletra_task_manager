@@ -11,26 +11,39 @@ import { useFocusFirstError } from "@/components/forms/use-focus-first-error";
 import { useSafeAction } from "@/components/forms/use-safe-action";
 import { quickCreateTaskAction } from "@/server/tasks/actions";
 
-/** Criação rápida (R8): só título e lista; o resto se completa no detalhe. */
+/**
+ * Criação rápida (R8): só título e lista; o resto se completa no detalhe. Com `group`, é a variante de rodapé
+ * do grupo (L3): sem seletor de lista, a tarefa vai para a lista do grupo.
+ */
 export function QuickCreate({
   projectId,
-  lists,
+  lists = [],
   defaultListId,
+  group,
 }: {
   projectId: string;
-  lists: { id: string; name: string }[];
+  lists?: { id: string; name: string }[];
   /** Lista do filtro atual, se houver. */
   defaultListId?: string;
+  /** Lista do grupo onde o rodapé aparece. */
+  group?: { id: string; name: string };
 }) {
   const [state, formAction] = useSafeAction(quickCreateTaskAction);
   const formRef = useRef<HTMLFormElement>(null);
   const failure = state.status === "error" ? state : null;
   useFocusFirstError(formRef, failure);
   useEffect(() => {
-    if (state.status === "success") toast.success(state.message);
-  }, [state]);
+    if (state.status !== "success") return;
+    toast.success(state.message);
+    // O formulário limpa sozinho ao terminar a ação; o foco fica para a próxima tarefa do mesmo grupo.
+    if (group)
+      formRef.current
+        ?.querySelector<HTMLInputElement>('input[name="title"]')
+        ?.focus();
+  }, [state, group]);
   const title = failure?.values?.title ?? "";
   const listId =
+    group?.id ??
     failure?.values?.listId ??
     (lists.some((list) => list.id === defaultListId)
       ? defaultListId
@@ -42,7 +55,9 @@ export function QuickCreate({
       ref={formRef}
       action={formAction}
       noValidate
-      aria-label="Criação rápida de tarefa"
+      aria-label={
+        group ? `Nova tarefa em ${group.name}` : "Criação rápida de tarefa"
+      }
       className="grid gap-3"
     >
       {failure && !failure.fieldErrors ? <FormMessage state={failure} /> : null}
@@ -50,8 +65,11 @@ export function QuickCreate({
       <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-end">
         <Field
           key={`title:${title}`}
-          id="tarefa-rapida-titulo"
-          label="Nova tarefa"
+          id={
+            group ? `tarefa-rapida-${group.id}-titulo` : "tarefa-rapida-titulo"
+          }
+          label={group ? `Nova tarefa em ${group.name}` : "Nova tarefa"}
+          labelClassName={group ? "sr-only" : undefined}
           name="title"
           autoComplete="off"
           required
@@ -60,7 +78,7 @@ export function QuickCreate({
           defaultValue={title}
           errors={failure?.fieldErrors?.title}
         />
-        {lists.length > 1 ? (
+        {!group && lists.length > 1 ? (
           <SelectField
             key={`list:${listId}`}
             id="tarefa-rapida-lista"
@@ -81,7 +99,7 @@ export function QuickCreate({
           Criar
         </SubmitButton>
       </div>
-      {lists.length <= 1 && failure?.fieldErrors?.listId ? (
+      {(group || lists.length <= 1) && failure?.fieldErrors?.listId ? (
         <p className="text-destructive text-sm">
           {failure.fieldErrors.listId.join(" ")}
         </p>

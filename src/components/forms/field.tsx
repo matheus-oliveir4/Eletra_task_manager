@@ -7,6 +7,8 @@ type FieldProps = ComponentProps<typeof Input> & {
   name: string;
   errors?: string[];
   hint?: string;
+  /** Classes do rótulo (ex.: `sr-only` quando o contexto já mostra o que o campo é). */
+  labelClassName?: string;
 };
 
 export function Field({
@@ -14,6 +16,7 @@ export function Field({
   name,
   errors,
   hint,
+  labelClassName,
   id,
   "aria-describedby": describedByProp,
   ...inputProps
@@ -28,7 +31,9 @@ export function Field({
       .join(" ") || undefined;
   return (
     <div className="grid gap-1.5">
-      <Label htmlFor={fieldId}>{label}</Label>
+      <Label htmlFor={fieldId} className={labelClassName}>
+        {label}
+      </Label>
       <Input
         id={fieldId}
         name={name}

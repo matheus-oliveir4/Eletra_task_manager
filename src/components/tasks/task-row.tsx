@@ -61,7 +61,14 @@ function Due({ row }: { row: TaskRow }) {
   );
 }
 
-/** Linha da tabela (desktop) com as subtarefas expansíveis, até dois níveis. */
+/** Altura da linha pela densidade do contêiner (`data-densidade`, L4): 40 px ou 32 px. */
+const ROW_HEIGHT = "h-10 group-data-[densidade=compacta]/densidade:h-8";
+
+/** Colunas fixas na rolagem horizontal: seleção do lote (40 px) e, ao lado, a coluna Tarefa. */
+export const STICKY_CELL =
+  "bg-card sticky z-10 after:bg-border after:pointer-events-none after:absolute after:inset-y-0 after:right-0 after:w-px";
+
+/** Linha da tabela (desktop) com as subtarefas expansíveis, até dois níveis. Uma tarefa ocupa uma linha. */
 export function TaskTableRows({
   row,
   projectId,
@@ -74,60 +81,62 @@ export function TaskTableRows({
   const [expanded, setExpanded] = useState(false);
   return (
     <>
-      <TableRow data-depth={row.depth}>
+      <TableRow data-depth={row.depth} className={ROW_HEIGHT}>
         {selectable ? (
-          <TableCell className="w-10 align-top">
-            <div className="flex h-7 items-center">
-              <SelectTaskCheckbox row={row} />
-            </div>
+          <TableCell className={cn(STICKY_CELL, "left-0 w-10 py-0")}>
+            <SelectTaskCheckbox row={row} />
           </TableCell>
         ) : null}
-        <TableCell className="max-w-md whitespace-normal">
-          <div className={cn("flex items-start gap-1", INDENT[row.depth])}>
+        <TableCell
+          className={cn(
+            STICKY_CELL,
+            selectable ? "left-10" : "left-0",
+            "max-w-md py-0",
+          )}
+        >
+          <div
+            className={cn("flex min-w-0 items-center gap-2", INDENT[row.depth])}
+          >
             <Toggle
               row={row}
               expanded={expanded}
               onToggle={() => setExpanded((value) => !value)}
             />
-            <div className="grid min-w-0 gap-0.5 pt-1">
-              <TaskNumber number={row.number} />
-              <Link
-                href={`/projetos/${projectId}/tarefas/${row.number}`}
-                className={cn("font-medium break-words", linkClass)}
-              >
-                {row.title}
-              </Link>
-              {row.labels.length > 0 ? (
-                <div className="pt-1">
-                  <LabelChips
-                    labels={row.labels}
-                    label={`Etiquetas de ${formatTaskNumber(row.number)}`}
-                  />
-                </div>
-              ) : null}
-            </div>
+            <TaskNumber number={row.number} className="shrink-0" />
+            <Link
+              href={`/projetos/${projectId}/tarefas/${row.number}`}
+              title={row.title}
+              className={cn("min-w-0 truncate font-medium", linkClass)}
+            >
+              {row.title}
+            </Link>
+            <span className="flex shrink-0 items-center gap-2 empty:hidden">
+              <TaskFlags
+                overdue={row.overdue}
+                blocked={row.blocked}
+                waiting={row.waiting}
+              />
+            </span>
+            <LabelChips
+              labels={row.labels}
+              label={`Etiquetas de ${formatTaskNumber(row.number)}`}
+              className="shrink-0 flex-nowrap"
+            />
           </div>
         </TableCell>
-        <TableCell>
+        <TableCell className="py-0">
           <StatusBadge name={row.status.name} color={row.status.color} />
         </TableCell>
-        <TableCell>
+        <TableCell className="py-0">
           {row.assignee?.name ?? (
             <span className="text-muted-foreground">Sem responsável</span>
           )}
         </TableCell>
-        <TableCell>
+        <TableCell className="py-0">
           <ProjectPriorityBadge priority={row.priority} />
         </TableCell>
-        <TableCell>
-          <div className="grid justify-items-start gap-1">
-            <Due row={row} />
-            <TaskFlags
-              overdue={row.overdue}
-              blocked={row.blocked}
-              waiting={row.waiting}
-            />
-          </div>
+        <TableCell className="py-0">
+          <Due row={row} />
         </TableCell>
       </TableRow>
       {expanded

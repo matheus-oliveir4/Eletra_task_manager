@@ -42,18 +42,20 @@ export function LabelChips({
   labels,
   label,
   max = 3,
+  className,
 }: {
   labels: Array<{ id: string; name: string; color: StatusColor }>;
   /** Nome acessível da lista ("Etiquetas de T-12"). */
   label: string;
   max?: number;
+  className?: string;
 }) {
   if (labels.length === 0) return null;
   const shown = labels.slice(0, max);
   const rest = labels.slice(max);
   const restNames = rest.map((item) => item.name).join(", ");
   return (
-    <ul className="flex flex-wrap gap-1" aria-label={label}>
+    <ul className={cn("flex flex-wrap gap-1", className)} aria-label={label}>
       {shown.map((item) => (
         <li key={item.id} className="max-w-48">
           <LabelChip name={item.name} color={item.color} />

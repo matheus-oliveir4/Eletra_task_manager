@@ -17,6 +17,7 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
+  DialogTrigger,
 } from "@/components/ui/dialog";
 import { formatDateTime } from "@/lib/dates";
 import type { FormState } from "@/lib/form-state";
@@ -212,15 +213,13 @@ export function BlockButton({
   const [open, setOpen] = useState(false);
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <Button
-        type="button"
-        variant="outline"
-        className="justify-self-start"
-        onClick={() => setOpen(true)}
-      >
-        <OctagonAlert className="size-4" aria-hidden />
-        Bloquear
-      </Button>
+      {/* Trigger: ao fechar, o Radix devolve o foco a este botão. */}
+      <DialogTrigger asChild>
+        <Button type="button" variant="outline" className="justify-self-start">
+          <OctagonAlert className="size-4" aria-hidden />
+          Bloquear
+        </Button>
+      </DialogTrigger>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Bloquear tarefa</DialogTitle>

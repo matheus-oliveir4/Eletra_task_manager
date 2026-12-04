@@ -19,6 +19,7 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
+  AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -196,16 +197,18 @@ function RemoveItem({ item }: { item: ChecklistEntry }) {
   );
   return (
     <AlertDialog open={open} onOpenChange={setOpen}>
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon"
-        aria-label={`Remover ${item.text}`}
-        title="Remover"
-        onClick={() => setOpen(true)}
-      >
-        <Trash2 className="size-4" aria-hidden />
-      </Button>
+      {/* Trigger: ao cancelar, o Radix devolve o foco a este botão. */}
+      <AlertDialogTrigger asChild>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          aria-label={`Remover ${item.text}`}
+          title="Remover"
+        >
+          <Trash2 className="size-4" aria-hidden />
+        </Button>
+      </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>Remover o item da checklist?</AlertDialogTitle>

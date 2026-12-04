@@ -14,6 +14,7 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
+  DialogTrigger,
 } from "@/components/ui/dialog";
 import { formatTaskNumber } from "@/lib/tasks";
 import { duplicateTaskAction } from "@/server/tasks/actions";
@@ -122,15 +123,13 @@ export function DuplicateTaskButton({
   const [open, setOpen] = useState(false);
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <Button
-        type="button"
-        variant="outline"
-        className="justify-self-start"
-        onClick={() => setOpen(true)}
-      >
-        <Copy className="size-4" aria-hidden />
-        Duplicar
-      </Button>
+      {/* Trigger: ao fechar, o Radix devolve o foco a este botão. */}
+      <DialogTrigger asChild>
+        <Button type="button" variant="outline" className="justify-self-start">
+          <Copy className="size-4" aria-hidden />
+          Duplicar
+        </Button>
+      </DialogTrigger>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Duplicar {formatTaskNumber(number)}</DialogTitle>

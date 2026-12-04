@@ -90,6 +90,33 @@ Deixar as tarefas no primeiro quadro da tela, abrir a tarefa num painel lateral 
   - CI `verificar` verde e Vercel "Deployment has completed" em `e04d522` e `ebfe723`.
   - **Validada pela pessoa no Preview em 2026-12-04. Etapa 2 concluída.** Próximo passo: Etapa 3 (linha
     única, densidade, grupos recolhíveis e criação no rodapé), numa sessão nova, com `/retomar_produtividade`.
+- 2026-12-04: **Etapa 3 implementada, revisada e publicada.** Commits `7e7aad2` (test), `27e7636` (feat),
+  correções da conformidade `6bd3e3c` e da qualidade `79943de` e `3ed2a0f`. Entrega: `TaskTableRows` numa linha
+  (número, título `truncate` com `min-w-32`, contadores e etiquetas limitadas a 1/3 com `title`), altura por
+  `data-densidade` (`h-10`/`h-8`); `DensityProvider` em `src/app/(app)/layout.tsx` (cookie `eletra-densidade`
+  lido uma vez) e `DensityToggle` na barra só a partir de `md`; seleção do lote (`w-10 min-w-10`) e coluna
+  Tarefa fixas com `sticky`; token `--row-highlight` (`bg-row-highlight`) para a linha e as células fixas
+  terem o mesmo tom; `task-group.tsx` com grupo recolhível (`hidden`, sem desmontar; nome fixo "Grupo {lista}"
+  com `aria-expanded`), quantidade e "X de Y concluídas" (só `DONE`); `QuickCreate` no rodapé de cada grupo
+  quando agrupado por lista (`listId` do grupo, placeholder "Nova tarefa em {lista}", aviso de sucesso no
+  wrapper da action, foco só se não estiver em outro campo); estado vazio com a criação completa.
+  - **Desvio de R3 (decisão do orquestrador):** `quickCreateSchema` não aceita status e a tarefa não cria
+    action nova, então agrupado por status não há rodapé (a criação fica em "Nova tarefa").
+  - Revisões: conformidade ✅ na segunda rodada (efeito do `QuickCreate` repetindo aviso e foco; página
+    rolando na horizontal entre 768 e ~1100 px por falta de `min-w-0`); qualidade aprovada na terceira rodada
+    (título sumindo com etiquetas, faixa vazia entre seleção e Tarefa, tom das colunas fixas no escuro,
+    estado pressionado invisível no escuro, aviso perdido na primeira criação, foco do toggle cortado).
+  - Primeira etapa com a regra "testes só do que mudou" (2026-12-04): implementador e revisores rodaram só os
+    testes da etapa; a suíte inteira rodou uma vez, no fechamento.
+  - Verificação de fechamento: lint, typecheck, format e build verdes; 1706 testes (125 arquivos); E2E 79/82
+    na suíte inteira e os 3 restantes (AC-03/AC-06, filtro pelo popover e o E2E novo da etapa) passaram
+    isolados — falharam no preparo (helper do convite do master e `ERR_NETWORK_IO_SUSPENDED`), não no
+    comportamento da etapa.
+  - Capturas (1366×768 confortável e compacta, 1024×768 e 390×844, claro e escuro) comparadas com
+    `07-lista-compacta-barra-recolhida` e `10-celular-lista`: linha única, densidade, tabela rolando só no
+    contêiner com a coluna fixa e cartões no celular conferem. Diferenças: rodapé como campo + botão (não
+    linha "+ Nova tarefa" dentro da tabela), progresso em texto (sem barra), sem soma de pontos.
+  - **Pendente:** CI `verificar`, Vercel e validação da pessoa no Preview.
 
 ## Lições e pendências
 
@@ -125,3 +152,23 @@ com separador em `sr-only`)
   - `tasks.spec.ts` (filtro pelo popover; link direto 404) falharam uma vez só na suíte inteira (helper do
     convite e `goto` abortado) e passaram isolados; observar no CI. Na primeira rodada da suíte unitária,
     com a máquina disputada, 5 testes pesados de formulário estouraram os 5 s; na rodada limpa, não.
+- 2026-12-04 (Etapa 3):
+  - Efeito que reage ao resultado de `useActionState` não pode depender de objeto criado no render do pai
+    (`group={{...}}`): re-render repete o efeito com o mesmo `state`. Aviso de sucesso vai no wrapper da action
+    (depois do `await`), porque o formulário pode desmontar no mesmo commit da revalidação.
+  - Tabela dentro de grids: cada ancestral grid precisa de `grid-cols-[minmax(0,1fr)]`/`min-w-0`, senão a
+    largura mínima da tabela empurra a página (o E2E só em 1366 e 390 px não pegava; agora mede 1024).
+  - Coluna fixa: largura com `min-w-*` (o `w-*` encolhe na tabela que rola) e fundo opaco igual ao da linha
+    (token `--row-highlight`); `overflow-hidden` na linha corta anel de foco: usar `ring-inset`.
+  - No escuro, variantes `dark:` do `Button outline` vencem `aria-pressed:`: repetir com `dark:aria-pressed:`.
+  - `page.screenshot` do Playwright põe `caret-color: transparent` nos campos e gera aviso de hidratação no
+    servidor de desenvolvimento; não aparece no E2E sem capturas.
+- Pendências da Etapa 3:
+  - Título curto deixa espaço vazio (área do link) até as etiquetas por causa do `min-w-32`.
+  - `title` na lista de etiquetas pode fazer o leitor de tela ler os nomes duas vezes; também vale no cartão.
+  - Linha selecionada no lote sem fundo nas células fixas (não há `data-state=selected`; quando houver,
+    `group-data-[state=selected]/row:` com cor opaca).
+  - Depois da primeira tarefa no estado vazio o foco não vai para o rodapé do grupo criado.
+  - E2E de título longo sem etiquetas (não há helper para criar etiqueta pela interface).
+  - Nas capturas, "Agrupar por" aparece vazio logo após carregar (provável captura antes da hidratação do
+    `GroupBySelect`, da Etapa 2); conferir no Preview.

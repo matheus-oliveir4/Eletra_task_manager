@@ -181,6 +181,46 @@ Deixar as tarefas no primeiro quadro da tela, abrir a tarefa num painel lateral 
   - **Validada pela pessoa no Preview em 2026-12-09, com as revisões do orquestrador (sem subagentes). Etapa 5
     concluída.** Próximo passo: Etapa 6 (quadro Kanban, `?visao=quadro`, arrastar só entre status e "Mover
     para…", D-L3), numa sessão nova, com `/retomar_produtividade`.
+- 2026-12-09: **Etapa 6 implementada** (quadro Kanban), feita pelo orquestrador sozinho, **sem subagentes e sem as
+  duas revisões formais**, a pedido da pessoa (economia de tokens); revisão própria do diff. Commit `63f8190`.
+  Entrega: aba **Quadro** na barra (`?visao=quadro`; a aba Lista volta agrupada por lista e a densidade some no
+  quadro); `parseTaskListFilters` dá `groupBy` "status" ao quadro, salvo `agrupar=list` (que passa a ir explícito ao
+  endereço no quadro); `boardTabHref` em `task-filter-chips.ts`; `src/lib/task-board.ts` (`boardColumns`: por
+  status, uma coluna por status do fluxo, inclusive vazias); `TaskBoard` (cliente: colunas com rolagem horizontal
+  só no contêiner, `snap` e uma coluna por tela no celular, `useOptimistic` + `changeTaskStatusAction` com a
+  `version` do cartão, aviso do `sonner` em sucesso e recusa, `router.refresh()` no conflito) e `BoardCard`
+  (arrasta por eventos nativos de HTML, sem dependência; menu `DropdownMenu` "Mover para…"; título abre o painel da
+  Etapa 5). Sem migration, sem action nova.
+  - **Desvios decididos pelo orquestrador (registrar):** (1) "pode mover" = `canBatch` (nível Editar, projeto ativo,
+    tarefas não arquivadas); quem só está envolvido na tarefa (`task.progress` no nível Ver) muda o status pelo
+    painel, não pelo quadro: a lista não traz `involved` por linha e a Etapa não cria consulta nova. (2) Sem
+    rodapé de criação por coluna de status (mesmo desvio de R3: `quickCreateSchema` não recebe status); só por
+    lista. (3) Quadro sem tarefas cai no estado vazio da lista (com a criação completa). (4) Só tarefas principais
+    viram cartões; subtarefas aparecem como contador.
+  - Verificação de fechamento: lint, typecheck, format e build verdes; 1744 testes (131 arquivos); E2E 92/96 na
+    suíte inteira. Dos 4: filtro pelo popover e densidade (helper do convite, preparo) passaram isolados; AC-20 e
+    "link direto 404" estouravam 30 s já antes das etapas e ganharam `test.slow()` (passam). E2E novos: arrastar
+    com o mouse e menu pelo teclado mudam o status e persistem após recarregar, cartão abre o painel, agrupar por
+    lista sem mover (`tasks.spec.ts`); axe do quadro no claro e no escuro (`a11y.spec.ts`); 390 px sem rolagem
+    da página e uma coluna por tela (`responsive.spec.ts`).
+  - **Não feito:** capturas comparadas ao protótipo (`03`, `10`; desktop e celular, claro e escuro): ficam para a
+    validação da pessoa no Preview. Sem teste de toque (HTML5 drag não existe em tela de toque; no celular o
+    caminho é o menu Mover para…).
+  - **Próximo passo:** validação da pessoa no Preview; depois Etapa 7 (paleta Ctrl+K, `GET /api/busca`, D-L2),
+    numa sessão nova, com `/retomar_produtividade`.
+- Lições da Etapa 6:
+  - O E2E de arrastar precisa esperar o servidor responder (o menu do cartão some enquanto `pending` e volta) antes
+    de recarregar ou de nova ação: o estado otimista mostra a coluna nova antes de gravar, e recarregar cedo
+    aborta a action.
+  - `useOptimistic` basta para "devolver o cartão": a coluna otimista volta sozinha quando a transição termina sem
+    a prop ter mudado; o teste espera com `waitFor`.
+  - O aviso sai dentro do wrapper de `useSafeAction` (o resultado é conhecido ali); efeito sobre o `state` perderia
+    falhas repetidas (a constante de falha de rede é o mesmo objeto).
+- Pendências da Etapa 6:
+  - Sem arrastar por toque; sem reordenar cartões dentro da coluna (a ordem é a da consulta: vencimento e número).
+  - Quem só está envolvido na tarefa não move pelo quadro (desvio 1).
+  - O quadro agrupado por lista limita-se a 200 tarefas como a lista (aviso de truncamento já aparece acima).
+
 - 2026-12-09 (Etapa 5):
   - Rota interceptada `(.)[numero]` captura também `nova` na navegação suave; `children` fica na lista e o
     `notFound()` do slot vira 404 da página toda. Link para `nova` = `<a>` comum.

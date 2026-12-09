@@ -136,9 +136,9 @@ Deixar as tarefas no primeiro quadro da tela, abrir a tarefa num painel lateral 
   - **Não feito:** capturas de tela comparadas ao protótipo (desktop e celular, claro e escuro). a11y (axe, claro
     e escuro) e rolagem horizontal em 390 px cobrem as quatro abas, mas a comparação visual fica para a
     validação da pessoa no Preview.
-  - **Pendente:** CI `verificar` e Vercel `Ready` no commit publicado; validação da pessoa no Preview; decidir se
-    rodam as duas revisões formais da etapa. Próximo passo: Etapa 5 (painel lateral por rota interceptada), numa
-    sessão nova.
+  - 2026-12-09: CI `verificar` verde e Vercel `success` no commit `98a03d4` (API pública do GitHub).
+  - **Validada pela pessoa em 2026-12-09, só com a revisão do orquestrador (sem as duas revisões formais).
+    Etapa 4 concluída.** Próximo passo: Etapa 5 (painel lateral por rota interceptada), numa sessão nova.
 
 ## Lições e pendências
 

@@ -118,7 +118,8 @@ Deixar as tarefas no primeiro quadro da tela, abrir a tarefa num painel lateral 
     linha "+ Nova tarefa" dentro da tabela), progresso em texto (sem barra), sem soma de pontos.
   - 2026-12-09: CI `verificar` verde e Vercel `Ready` no commit `34a46ef` (conferidos pela API pública do
     GitHub).
-  - **Pendente:** validação da pessoa no Preview.
+  - **Validada pela pessoa no Preview em 2026-12-09. Etapa 3 concluída.** Próximo passo: Etapa 4
+    (`TaskDetail` em abas), numa sessão nova.
 
 ## Lições e pendências
 

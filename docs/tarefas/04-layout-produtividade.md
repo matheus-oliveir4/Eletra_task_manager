@@ -120,6 +120,25 @@ Deixar as tarefas no primeiro quadro da tela, abrir a tarefa num painel lateral 
     GitHub).
   - **Validada pela pessoa no Preview em 2026-12-09. Etapa 3 concluída.** Próximo passo: Etapa 4
     (`TaskDetail` em abas), numa sessão nova.
+- 2026-12-09: **Etapa 4 implementada e publicada** (`a1deae0`), feita pelo orquestrador sozinho, **sem
+  subagentes e sem as duas revisões formais**, a pedido da pessoa (economia de tokens; ela pediu "leitura mais
+  profunda" feita por mim). Entrega: `TaskDetail` (`src/components/tasks/task-detail.tsx`, servidor) com
+  cabeçalho e avisos fora das abas e as abas Detalhes, Subtarefas (com Dependências), Checklist e Atividade
+  (`TaskTabs`, cliente, `ui/tabs.tsx` do shadcn); `src/lib/task-tabs.ts` (`parseTaskTab`: inválida cai em
+  Detalhes); `TaskProperties` (rótulo à esquerda, valor à direita; campos vazios atrás de "Mostrar N campos
+  vazios" com `aria-expanded`); `page.tsx` virou casca fina que lê `?aba=`. Ações (Bloquear, Duplicar, Arquivar)
+  ficam no fim de Detalhes. Sem migration, sem action nova.
+  - Revisão própria: `router.replace` refazia a página no servidor a cada aba e podia piscar; trocado por
+    `history.replaceState` (documentado no Next 16). `key={task.id}` evita a aba vazar entre tarefas pela trilha.
+  - Verificação de fechamento: lint, typecheck, format e build verdes; 1716 testes (um de `tasks-form` estourou
+    os 5 s na suíte inteira e passou isolado); E2E 85/88 na suíte inteira e os 3 restantes (filtro pelo
+    popover, link direto 404, E2E da Etapa 3) passaram isolados (helper do convite, já registrado).
+  - **Não feito:** capturas de tela comparadas ao protótipo (desktop e celular, claro e escuro). a11y (axe, claro
+    e escuro) e rolagem horizontal em 390 px cobrem as quatro abas, mas a comparação visual fica para a
+    validação da pessoa no Preview.
+  - **Pendente:** CI `verificar` e Vercel `Ready` no commit publicado; validação da pessoa no Preview; decidir se
+    rodam as duas revisões formais da etapa. Próximo passo: Etapa 5 (painel lateral por rota interceptada), numa
+    sessão nova.
 
 ## Lições e pendências
 
@@ -175,3 +194,19 @@ com separador em `sr-only`)
   - E2E de título longo sem etiquetas (não há helper para criar etiqueta pela interface).
   - Nas capturas, "Agrupar por" aparece vazio logo após carregar (provável captura antes da hidratação do
     `GroupBySelect`, da Etapa 2); conferir no Preview.
+- 2026-12-09 (Etapa 4):
+  - Conteúdo que saiu da página para uma aba muda o caminho de todo E2E e helper: `openTab(page, nome)` abre a
+    aba e espera `aria-selected`; `showEmptyFields(page)` expande os campos vazios (etiqueta, responsável sem
+    valor ficam escondidos). Dependências, subtarefas e progresso estão em Subtarefas; checklist em Checklist;
+    status, etiquetas, campos, "Editar dados", Bloquear, Duplicar e Arquivar em Detalhes.
+  - Troca de aba que só muda a URL usa `window.history.replaceState` (sincroniza `useSearchParams`, não refaz a
+    página no servidor); `router.replace` refaz a página `force-dynamic` inteira.
+  - `createProjectViaUi` esperava `/\/projetos\/[^/]+$/`, que casa com `/projetos/novo` (corrida no servidor
+    lento): agora `(?!novo$)`. Escape em script Python pode virar caractere de controle (`` virou retrocesso).
+  - Sem JavaScript, abas e "Mostrar N campos vazios" não funcionam (`?aba=` direto funciona); decisão da pessoa
+    ainda não registrada.
+- Pendências da Etapa 4:
+  - Trocar de aba descarta o que estiver digitado (Radix desmonta a aba inativa).
+  - Atribuir o primeiro responsável ou etiqueta custa um clique a mais (campo vazio recolhido).
+  - O painel lateral (Etapa 5) deve reutilizar `TaskDetail`; como `TaskTabs` usa `window.location`, conferir o
+    comportamento dentro da rota interceptada.

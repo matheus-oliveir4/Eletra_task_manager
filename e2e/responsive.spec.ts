@@ -116,6 +116,25 @@ test("painel da tarefa no celular ocupa a tela e nenhuma aba rola na horizontal"
   }
 });
 
+test("paleta de busca no celular cabe na tela", async ({ page }) => {
+  await page.goto(`/projetos/${projectId}/tarefas`);
+  await page.getByRole("button", { name: "Busca rápida (Ctrl+K)" }).click();
+  const palette = page.getByRole("dialog", { name: "Busca rápida" });
+  await palette
+    .getByRole("combobox", { name: "Buscar tarefa ou ação" })
+    .fill(`T-${taskNumber}`);
+  await expect(
+    palette.getByRole("option", { name: new RegExp(`^T-${taskNumber} `) }),
+  ).toBeVisible();
+  const box = await palette.boundingBox();
+  expect(box!.x).toBeGreaterThanOrEqual(0);
+  expect(box!.x + box!.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - window.innerWidth,
+  );
+  expect(overflow).toBeLessThanOrEqual(0);
+});
+
 test("barra de lote no celular sem rolagem horizontal", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`/projetos/${projectId}/tarefas`);

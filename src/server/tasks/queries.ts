@@ -4,6 +4,7 @@ import type { CustomFieldType, FieldValueData } from "@/lib/custom-fields";
 import { dateOnlyToDate, dateToDateOnly } from "@/lib/dates";
 import type { ProjectPermission } from "@/lib/permission-levels";
 import type { ProjectPriority } from "@/lib/projects";
+import { SEARCH_TASK_LIMIT, type SearchTask } from "@/lib/search";
 import {
   MAX_DEPENDENCY_OPTIONS,
   isPendingPredecessor,
@@ -28,6 +29,7 @@ import {
 } from "@/server/authz/project-access";
 import { getTaskAccess, visibleTasksWhere } from "@/server/authz/task-access";
 import { db } from "@/server/db";
+import { DomainError } from "@/server/errors";
 import { storedFieldValue } from "@/server/tasks/fields";
 import { byPosition } from "@/server/tasks/workflow";
 
@@ -1071,4 +1073,70 @@ export async function getTaskFormContext(
     parent: { number: task.number, title: task.title },
     blockedReason,
   };
+}
+
+const searchSelect = {
+  id: true,
+  number: true,
+  title: true,
+  project: { select: { id: true, name: true } },
+  status: { select: { name: true, color: true } },
+} satisfies Prisma.TaskSelect;
+
+/**
+ * Tarefas do Ctrl+K (R8): em todos os projetos visíveis, por título ou número, inclusive subtarefas.
+ * Arquivadas e tarefas de projetos arquivados ficam fora. O número exato vem primeiro; o resto segue a
+ * ordem da lista (D10).
+ */
+export async function searchTasks(
+  actor: Actor,
+  query: string,
+  number: number | null,
+): Promise<SearchTask[]> {
+  // Remove curingas do LIKE, como em listTasks.
+  const q = query.replace(/[%_\\]/g, "").trim();
+  if (!q) return [];
+  const active: Prisma.TaskWhereInput[] = [
+    visibleTasksWhere(actor),
+    { archivedAt: null, project: { archivedAt: null } },
+  ];
+  const exact = number
+    ? await db.task.findMany({
+        where: { AND: [...active, { number }] },
+        select: searchSelect,
+      })
+    : [];
+  const byTitle = await db.task.findMany({
+    where: {
+      AND: [
+        ...active,
+        { title: { contains: q, mode: "insensitive" } },
+        { id: { notIn: exact.map((task) => task.id) } },
+      ],
+    },
+    orderBy: taskOrder,
+    take: SEARCH_TASK_LIMIT - exact.length,
+    select: searchSelect,
+  });
+  return [...exact, ...byTitle];
+}
+
+/** Para a ação "Nova tarefa" da paleta: a mesma regra de `canCreate` da lista; sem acesso, false. */
+export async function canCreateTaskIn(
+  actor: Actor,
+  projectId: string,
+): Promise<boolean> {
+  try {
+    const { project, permission } = await getProjectAccess(actor, projectId);
+    return can(actor, "task.create", {
+      permission,
+      archived: Boolean(project.archivedAt),
+      taskArchived: false,
+      involved: false,
+    });
+  } catch (error) {
+    if (error instanceof DomainError && error.code === "NOT_FOUND")
+      return false;
+    throw error;
+  }
 }

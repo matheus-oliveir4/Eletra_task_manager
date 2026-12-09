@@ -586,3 +586,86 @@ test("quadro: aba Quadro agrupa por status, arrastar com o mouse e o menu Mover 
   await expect(page.getByRole("button", { name: /^Mover/ })).toHaveCount(0);
   await expect(page.getByPlaceholder("Nova tarefa em Geral")).toBeVisible();
 });
+
+test("Ctrl+K: busca a tarefa pela tecla, abre no painel ou na página e faz as ações do projeto", async ({
+  browser,
+}, testInfo) => {
+  test.slow();
+  const retry = testInfo.retry;
+  const owner = person("E2E4901", retry, "Duda Gestora CtrlK");
+  const space = `Espaço CtrlK R${retry}`;
+  const a = await signedInUser(browser, owner, "MEMBER");
+  await createSpaceViaMaster(browser, space);
+  const id = await createProjectViaUi(a.page, `Projeto CtrlK R${retry}`, space);
+  const other = await createProjectViaUi(
+    a.page,
+    `Outro CtrlK R${retry}`,
+    space,
+  );
+  const number = await createTaskViaUi(a.page, id, {
+    title: "Calibrar o religador",
+  });
+  const far = await createTaskViaUi(a.page, other, {
+    title: "Trocar o transformador",
+  });
+
+  const page = a.page;
+  const palette = page.getByRole("dialog", { name: "Busca rápida" });
+  const input = palette.getByRole("combobox", {
+    name: "Buscar tarefa ou ação",
+  });
+  const open = async () => {
+    await page.keyboard.press("Control+k");
+    await expect(palette).toBeVisible();
+  };
+
+  // Na lista, o atalho não dispara no campo de busca; fora dele, a tarefa abre no painel (L5).
+  await page.goto(tasksUrl(id));
+  await page.getByRole("searchbox", { name: "Buscar tarefas" }).focus();
+  await page.keyboard.press("Control+k");
+  await expect(palette).toBeHidden();
+  await page.getByRole("heading", { level: 1 }).click();
+  await open();
+  await input.fill("religador");
+  const found = palette.getByRole("option", { name: /Calibrar o religador/ });
+  await expect(found).toHaveAttribute("aria-selected", "true");
+  await page.keyboard.press("Enter");
+  const panel = page.getByRole("dialog", { name: new RegExp(`T-${number}`) });
+  await expect(panel).toBeVisible({ timeout: 15_000 });
+  await expect(page).toHaveURL(new RegExp(`${id}/tarefas/${number}$`));
+  // Com o painel aberto, uma ação que leva à lista também o fecha.
+  await open();
+  await palette.getByRole("option", { name: "Ver em quadro" }).click();
+  await expect(page).toHaveURL(/visao=quadro/);
+  await expect(panel).toBeHidden();
+
+  // Tarefa de outro projeto, a partir da lista deste: abre inteira, sem 404.
+  await open();
+  await input.fill(`T-${far}`);
+  await expect(
+    palette.getByRole("option", { name: /Trocar o transformador/ }),
+  ).toHaveAttribute("aria-selected", "true");
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(new RegExp(`${other}/tarefas/${far}$`), {
+    timeout: 15_000,
+  });
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(
+    "Trocar o transformador",
+  );
+
+  // Ações do projeto atual, pelo botão da barra superior.
+  await page.goto(tasksUrl(id));
+  await page.getByRole("button", { name: "Busca rápida (Ctrl+K)" }).click();
+  await palette.getByRole("option", { name: "Ver em quadro" }).click();
+  await expect(page).toHaveURL(/visao=quadro/);
+  await expect(palette).toBeHidden();
+  await open();
+  await expect(
+    palette.getByRole("option", { name: "Nova tarefa" }),
+  ).toHaveAttribute("aria-selected", "true");
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/tarefas\/nova$/, { timeout: 15_000 });
+  await expect(page.getByLabel("Título")).toBeVisible();
+
+  await a.context.close();
+});

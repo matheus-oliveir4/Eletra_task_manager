@@ -2,6 +2,7 @@ import "server-only";
 import { dateToDateOnly } from "@/lib/dates";
 import type { ProjectPermission } from "@/lib/permission-levels";
 import type { ProjectPriority, ProjectStatus } from "@/lib/projects";
+import { SEARCH_PROJECT_LIMIT, type SearchProject } from "@/lib/search";
 import type { ProjectListFilters } from "@/lib/validation/projects";
 import { authorize, can, type Actor } from "@/server/authz/policy";
 import {
@@ -93,6 +94,26 @@ export async function listProjects(
       archived: Boolean(project.archivedAt),
     }));
   return { rows, truncated: projects.length > PROJECT_LIST_LIMIT, spaces };
+}
+
+/** Projetos do Ctrl+K (R8): visíveis e ativos, por nome. */
+export async function searchProjects(
+  actor: Actor,
+  query: string,
+): Promise<SearchProject[]> {
+  const q = query.replace(/[%_\\]/g, "").trim();
+  if (!q) return [];
+  return db.project.findMany({
+    where: {
+      AND: [
+        visibleProjectsWhere(actor),
+        { archivedAt: null, name: { contains: q, mode: "insensitive" } },
+      ],
+    },
+    orderBy: [{ name: "asc" }, { id: "asc" }],
+    take: SEARCH_PROJECT_LIMIT,
+    ...ref,
+  });
 }
 
 export type ProjectOverview = {

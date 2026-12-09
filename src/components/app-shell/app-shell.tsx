@@ -3,6 +3,7 @@ import { TimeZoneNotice } from "@/components/time-zone-notice";
 import { ROLE_LABELS } from "@/lib/roles";
 import type { SidebarState } from "@/lib/ui-prefs";
 import type { CurrentUser } from "@/server/auth/session";
+import { CommandPalette } from "./command-palette";
 import { MobileNav } from "./mobile-nav";
 import type { NavPermissions } from "./nav-items";
 import { SidebarFrame } from "./sidebar-frame";
@@ -36,6 +37,7 @@ export function AppShell({
           <div className="min-w-0 flex-1">
             <TimeZoneNotice orgTimeZone={user.organization.timezone} />
           </div>
+          <CommandPalette />
           <ThemeToggle />
           <UserMenu
             name={user.name}

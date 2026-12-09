@@ -4,7 +4,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { AppShell } from "@/components/app-shell/app-shell";
 import type { CurrentUser } from "@/server/auth/session";
 
-vi.mock("next/navigation", () => ({ usePathname: () => "/inicio" }));
+vi.mock("next/navigation", () => ({
+  usePathname: () => "/inicio",
+  useRouter: () => ({ push: vi.fn() }),
+}));
 vi.mock("next/image", () => ({
   // eslint-disable-next-line @next/next/no-img-element
   default: ({ alt }: { alt: string }) => <img src="" alt={alt} />,
@@ -62,6 +65,17 @@ describe("AppShell", () => {
       within(aside).getByRole("img", { name: "Eletra" }),
     ).toBeInTheDocument();
     expect(aside).toHaveTextContent("Task Manager");
+  });
+
+  it("tem o botão da busca rápida na barra superior (R8)", () => {
+    render(
+      <AppShell user={user} canManageUsers>
+        <p>x</p>
+      </AppShell>,
+    );
+    expect(screen.getByRole("banner")).toContainElement(
+      screen.getByRole("button", { name: "Busca rápida (Ctrl+K)" }),
+    );
   });
 
   it("repassa a gestão da organização ao menu", () => {

@@ -131,6 +131,29 @@ for (const theme of ["light", "dark"] as const) {
         }
       });
 
+      test("paleta Ctrl+K com resultados e ações sem violações sérias", async ({
+        page,
+      }) => {
+        await page.goto(`/projetos/${projectId}/tarefas`);
+        await page
+          .getByRole("button", { name: "Busca rápida (Ctrl+K)" })
+          .click();
+        const palette = page.getByRole("dialog", { name: "Busca rápida" });
+        await expect(
+          palette.getByRole("option", { name: "Ver em quadro" }),
+        ).toBeVisible();
+        expect(await seriousViolations(page, theme), "ações").toEqual([]);
+        await palette
+          .getByRole("combobox", { name: "Buscar tarefa ou ação" })
+          .fill(`T-${taskNumber}`);
+        await expect(
+          palette.getByRole("option", {
+            name: new RegExp(`^T-${taskNumber} `),
+          }),
+        ).toBeVisible();
+        expect(await seriousViolations(page, theme), "resultados").toEqual([]);
+      });
+
       // Diálogos, popover e barra da 03b só existem abertos: o axe confere cada um.
       test("diálogos, etiquetas e barra de lote da 03b sem violações sérias", async ({
         page,

@@ -4,9 +4,16 @@ import * as React from "react";
 import { Command as CommandPrimitive } from "cmdk";
 import { cn } from "cn";
 import { CheckIcon, SearchIcon } from "lucide-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 
-// Do registro do shadcn (estilo radix-nova), sem o CommandDialog e sem o input-group: o projeto só usa
-// a lista com busca dentro de um Popover (PersonField).
+// Do registro do shadcn (estilo radix-nova), sem o input-group. Usado no PersonField (dentro de um Popover)
+// e na paleta do Ctrl+K (CommandDialog).
 
 function Command({
   className,
@@ -24,8 +31,45 @@ function Command({
   );
 }
 
+/** Diálogo da paleta. O título fica dentro do conteúdo para dar nome ao diálogo. */
+function CommandDialog({
+  title,
+  description,
+  children,
+  className,
+  onCloseAutoFocus,
+  ...props
+}: React.ComponentProps<typeof Dialog> & {
+  title: string;
+  description: string;
+  className?: string;
+  onCloseAutoFocus?: React.ComponentProps<
+    typeof DialogContent
+  >["onCloseAutoFocus"];
+}) {
+  return (
+    <Dialog {...props}>
+      <DialogContent
+        className={cn(
+          "top-1/3 translate-y-0 overflow-hidden rounded-xl p-0",
+          className,
+        )}
+        showCloseButton={false}
+        onCloseAutoFocus={onCloseAutoFocus}
+      >
+        <DialogHeader className="sr-only">
+          <DialogTitle>{title}</DialogTitle>
+          <DialogDescription>{description}</DialogDescription>
+        </DialogHeader>
+        {children}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 function CommandInput({
   className,
+  children,
   ...props
 }: React.ComponentProps<typeof CommandPrimitive.Input>) {
   return (
@@ -42,6 +86,8 @@ function CommandInput({
         )}
         {...props}
       />
+      {/* Complemento à direita do campo (a dica "Esc" da paleta). */}
+      {children}
     </div>
   );
 }
@@ -85,7 +131,10 @@ function CommandGroup({
   return (
     <CommandPrimitive.Group
       data-slot="command-group"
-      className={cn("text-foreground overflow-hidden p-1", className)}
+      className={cn(
+        "text-foreground **:[[cmdk-group-heading]]:text-muted-foreground overflow-hidden p-1 **:[[cmdk-group-heading]]:px-2 **:[[cmdk-group-heading]]:py-1.5 **:[[cmdk-group-heading]]:text-xs **:[[cmdk-group-heading]]:font-medium",
+        className,
+      )}
       {...props}
     />
   );
@@ -116,6 +165,7 @@ function CommandItem({
 
 export {
   Command,
+  CommandDialog,
   CommandEmpty,
   CommandGroup,
   CommandInput,

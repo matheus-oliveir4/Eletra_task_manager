@@ -4,6 +4,7 @@ import {
   createProjectViaUi,
   createSpaceViaMaster,
   MASTER_STATE,
+  openTab,
   seedTask03bViaUi,
   seedTaskDetailViaUi,
 } from "./helpers";
@@ -83,6 +84,36 @@ test("detalhe da tarefa no celular mostra status e pessoas antes do conteúdo", 
     .getByRole("heading", { name: "Descrição" })
     .boundingBox();
   expect(status?.y).toBeLessThan(data?.y ?? 0);
+});
+
+test("painel da tarefa no celular ocupa a tela e nenhuma aba rola na horizontal", async ({
+  page,
+}) => {
+  await page.goto(`/projetos/${projectId}/tarefas`);
+  await page.locator(`a[data-tarefa="${taskNumber}"]:visible`).first().click();
+  const panel = page.getByRole("dialog");
+  await expect(panel).toBeVisible({ timeout: 20_000 });
+  expect((await panel.boundingBox())?.width).toBe(
+    page.viewportSize()?.width ?? 0,
+  );
+  for (const name of [
+    "Detalhes",
+    "Subtarefas",
+    "Checklist",
+    "Atividade",
+  ] as const) {
+    await openTab(page, name);
+    const overflow = await page.evaluate(() => {
+      const scroller = document.querySelector(
+        '[role="dialog"] .overflow-y-auto',
+      ) as HTMLElement;
+      return {
+        page: document.documentElement.scrollWidth - window.innerWidth,
+        panel: scroller.scrollWidth - scroller.clientWidth,
+      };
+    });
+    expect(overflow, name).toEqual({ page: 0, panel: 0 });
+  }
 });
 
 test("barra de lote no celular sem rolagem horizontal", async ({ page }) => {

@@ -467,8 +467,18 @@ test("tarefa em painel lateral: abre por link com a lista atrás, anterior/próx
   // Anterior/próxima trocam a tarefa do painel sem empilhar histórico.
   const forward = panel.getByRole("link", { name: "Próxima tarefa" });
   const backward = panel.getByRole("link", { name: "Tarefa anterior" });
-  const other = (await forward.count()) ? forward : backward;
+  const wentForward = (await forward.count()) > 0;
+  const other = wentForward ? forward : backward;
   await other.click();
+  await expect(page).toHaveURL(new RegExp(`/tarefas/${second}$`));
+  await expect(panel).toContainText("Painel segunda");
+
+  // Setas ↑ ↓ com o foco no painel fazem o mesmo; o foco no link já clicado não impede.
+  const back = wentForward ? "ArrowUp" : "ArrowDown";
+  await page.keyboard.press(back);
+  await expect(page).toHaveURL(new RegExp(`/tarefas/${first}$`));
+  await expect(panel).toContainText("Painel primeira");
+  await page.keyboard.press(back === "ArrowUp" ? "ArrowDown" : "ArrowUp");
   await expect(page).toHaveURL(new RegExp(`/tarefas/${second}$`));
   await expect(panel).toContainText("Painel segunda");
 

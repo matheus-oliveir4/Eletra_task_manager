@@ -8,8 +8,9 @@ import {
 import { TaskSheet } from "@/components/tasks/task-sheet";
 
 const back = vi.fn();
+const replace = vi.fn();
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ back }),
+  useRouter: () => ({ back, replace }),
   useSearchParams: () => new URLSearchParams("aba=checklist"),
 }));
 
@@ -25,7 +26,10 @@ function renderSheet(order: number[] = [], number = 9) {
 }
 
 describe("TaskSheet", () => {
-  beforeEach(() => back.mockClear());
+  beforeEach(() => {
+    back.mockClear();
+    replace.mockClear();
+  });
 
   it("abre como diálogo com o número e o título da tarefa e mostra o conteúdo", () => {
     renderSheet();
@@ -101,5 +105,52 @@ describe("TaskSheet", () => {
     unmount();
     await vi.waitFor(() => expect(link).toHaveFocus(), { timeout: 2000 });
     link.remove();
+  });
+  describe("setas ↑ ↓ com o foco no painel", () => {
+    it("↓ vai para a próxima e ↑ para a anterior, sem empilhar histórico", async () => {
+      const user = userEvent.setup();
+      renderSheet([4, 9, 2]);
+      screen.getByRole("dialog").focus();
+      await user.keyboard("{ArrowDown}");
+      expect(replace).toHaveBeenLastCalledWith("/projetos/p1/tarefas/2", {
+        scroll: false,
+      });
+      await user.keyboard("{ArrowUp}");
+      expect(replace).toHaveBeenLastCalledWith("/projetos/p1/tarefas/4", {
+        scroll: false,
+      });
+    });
+
+    it("nas pontas e sem ordem da lista não navega", async () => {
+      const user = userEvent.setup();
+      renderSheet([9, 2], 9);
+      screen.getByRole("dialog").focus();
+      await user.keyboard("{ArrowUp}");
+      expect(replace).not.toHaveBeenCalled();
+    });
+
+    it("não dispara em campo de texto, nas abas nem com modificador", async () => {
+      const user = userEvent.setup();
+      render(
+        <TaskOrderProvider>
+          <TaskOrderRegistrar numbers={[4, 9, 2]} />
+          <TaskSheet projectId="p1" number={9} title="Trocar disjuntor">
+            <textarea aria-label="Observação" />
+            <div role="tablist">
+              <button role="tab" aria-selected="true">
+                Detalhes
+              </button>
+            </div>
+          </TaskSheet>
+        </TaskOrderProvider>,
+      );
+      await user.click(screen.getByRole("textbox", { name: "Observação" }));
+      await user.keyboard("{ArrowDown}{ArrowUp}");
+      screen.getByRole("tab", { name: "Detalhes" }).focus();
+      await user.keyboard("{ArrowDown}");
+      screen.getByRole("dialog").focus();
+      await user.keyboard("{Alt>}{ArrowDown}{/Alt}");
+      expect(replace).not.toHaveBeenCalled();
+    });
   });
 });

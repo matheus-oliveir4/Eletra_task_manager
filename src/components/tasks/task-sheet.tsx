@@ -18,11 +18,16 @@ function originLink(number: number): HTMLElement | null {
   return Array.from(links).find((link) => link.getClientRects().length) ?? null;
 }
 
+/** Onde as setas já têm função própria (digitar, abas, seletores, menus): o atalho de navegação não interfere. */
+const OWN_ARROWS =
+  'input, textarea, select, [contenteditable="true"], [role="tablist"], [role="tab"], [role="combobox"], [role="listbox"], [role="option"], [role="menu"], [role="menuitem"], [role="radiogroup"], [role="slider"], [role="spinbutton"]';
+
 /**
  * Tarefa em painel lateral (L5). Vive no slot `@painel`, renderizado só quando a navegação suave
  * intercepta a rota da tarefa: por isso o painel existe enquanto estiver montado e "fechar" é voltar no
  * histórico (a lista continua montada atrás, com filtros e rolagem). Recarregar a URL abre a página inteira.
- * Anterior e próxima trocam a entrada do histórico (`replace`), então um voltar só leva à lista.
+ * Anterior e próxima (botões ou setas ↑ ↓ com o foco no painel) trocam a entrada do histórico (`replace`),
+ * então um voltar só leva à lista.
  */
 export function TaskSheet({
   projectId,
@@ -48,8 +53,21 @@ export function TaskSheet({
     <Sheet open onOpenChange={(open) => !open && router.back()}>
       <SheetContent
         aria-describedby={undefined}
-        showCloseButton
         className="data-[side=right]:w-full data-[side=right]:sm:max-w-none data-[side=right]:md:max-w-xl"
+        onKeyDown={(event) => {
+          if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+          if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)
+            return;
+          const target = event.target as HTMLElement;
+          // Eventos de portais aninhados (diálogo, popover) borbulham no React: só vale o que está no painel.
+          if (!event.currentTarget.contains(target)) return;
+          if (event.defaultPrevented || target.closest(OWN_ARROWS)) return;
+          const to =
+            event.key === "ArrowDown" ? neighbors?.next : neighbors?.previous;
+          if (to == null) return;
+          event.preventDefault();
+          router.replace(taskHref(to), { scroll: false });
+        }}
         onOpenAutoFocus={(event) => {
           // O padrão do Radix foca o primeiro campo do conteúdo (ex.: a observação do bloqueio).
           event.preventDefault();

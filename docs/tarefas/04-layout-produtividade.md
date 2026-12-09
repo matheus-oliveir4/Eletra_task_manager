@@ -116,7 +116,9 @@ Deixar as tarefas no primeiro quadro da tela, abrir a tarefa num painel lateral 
     `07-lista-compacta-barra-recolhida` e `10-celular-lista`: linha única, densidade, tabela rolando só no
     contêiner com a coluna fixa e cartões no celular conferem. Diferenças: rodapé como campo + botão (não
     linha "+ Nova tarefa" dentro da tabela), progresso em texto (sem barra), sem soma de pontos.
-  - **Pendente:** CI `verificar`, Vercel e validação da pessoa no Preview.
+  - 2026-12-09: CI `verificar` verde e Vercel `Ready` no commit `34a46ef` (conferidos pela API pública do
+    GitHub).
+  - **Pendente:** validação da pessoa no Preview.
 
 ## Lições e pendências
 

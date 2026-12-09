@@ -9,7 +9,9 @@ import { TaskSheet } from "@/components/tasks/task-sheet";
 
 const back = vi.fn();
 const replace = vi.fn();
+let pathname = "/projetos/p1/tarefas/9";
 vi.mock("next/navigation", () => ({
+  usePathname: () => pathname,
   useRouter: () => ({ back, replace }),
   useSearchParams: () => new URLSearchParams("aba=checklist"),
 }));
@@ -27,6 +29,7 @@ function renderSheet(order: number[] = [], number = 9) {
 
 describe("TaskSheet", () => {
   beforeEach(() => {
+    pathname = "/projetos/p1/tarefas/9";
     back.mockClear();
     replace.mockClear();
   });
@@ -38,6 +41,17 @@ describe("TaskSheet", () => {
     ).toBeInTheDocument();
     expect(screen.getByText("Conteúdo da tarefa")).toBeInTheDocument();
   });
+
+  it.each(["/projetos/p1/tarefas", "/projetos/p1/tarefas/4"])(
+    "some quando o endereço deixa de ser o da tarefa (%s)",
+    (path) => {
+      // Navegação suave (ex.: "Ver em quadro" no Ctrl+K): o Next conserva o slot montado.
+      pathname = path;
+      renderSheet();
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(back).not.toHaveBeenCalled();
+    },
+  );
 
   it("o foco inicial vai para o painel, não para o primeiro campo do conteúdo", () => {
     render(

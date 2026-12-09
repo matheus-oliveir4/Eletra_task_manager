@@ -2,7 +2,7 @@
 
 import { ChevronDown, ChevronUp, Maximize2 } from "lucide-react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import type { ReactNode } from "react";
 import { useTaskOrder } from "@/components/tasks/task-order";
 import { Button } from "@/components/ui/button";
@@ -42,6 +42,7 @@ export function TaskSheet({
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const pathname = usePathname();
   const neighbors = taskNeighbors(useTaskOrder(), number);
 
   const taskHref = (target: number) =>
@@ -49,8 +50,12 @@ export function TaskSheet({
   const aba = searchParams.get("aba");
   const fullPageHref = `${taskHref(number)}${aba ? `?aba=${encodeURIComponent(aba)}` : ""}`;
 
+  // Numa navegação suave para a lista ou o quadro (ex.: "Ver em quadro" no Ctrl+K) o Next conserva o slot
+  // montado: o painel só fica aberto enquanto o endereço é o da tarefa.
+  const open = pathname === taskHref(number);
+
   return (
-    <Sheet open onOpenChange={(open) => !open && router.back()}>
+    <Sheet open={open} onOpenChange={(next) => !next && router.back()}>
       <SheetContent
         aria-describedby={undefined}
         className="data-[side=right]:w-full data-[side=right]:sm:max-w-none data-[side=right]:md:max-w-xl"

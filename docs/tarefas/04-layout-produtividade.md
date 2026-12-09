@@ -176,6 +176,11 @@ Deixar as tarefas no primeiro quadro da tela, abrir a tarefa num painel lateral 
     `Esc` com seletor aberto não fecha o painel por engano (camadas do Radix).
   - **Não feito:** capturas comparadas lado a lado com `02` e `12` depois das duas correções de foco e de link
     de volta (as capturas de desktop e celular, claro e escuro, foram tiradas antes delas).
+  - 2026-12-09: Vercel `success` em `5f58277` (API pública do GitHub); CI `verificar` ainda em andamento na hora
+    do registro (conferir antes de promover).
+  - **Validada pela pessoa no Preview em 2026-12-09, com as revisões do orquestrador (sem subagentes). Etapa 5
+    concluída.** Próximo passo: Etapa 6 (quadro Kanban, `?visao=quadro`, arrastar só entre status e "Mover
+    para…", D-L3), numa sessão nova, com `/retomar_produtividade`.
 - 2026-12-09 (Etapa 5):
   - Rota interceptada `(.)[numero]` captura também `nova` na navegação suave; `children` fica na lista e o
     `notFound()` do slot vira 404 da página toda. Link para `nova` = `<a>` comum.

@@ -203,8 +203,8 @@ com separador em `sr-only`)
     página no servidor); `router.replace` refaz a página `force-dynamic` inteira.
   - `createProjectViaUi` esperava `/\/projetos\/[^/]+$/`, que casa com `/projetos/novo` (corrida no servidor
     lento): agora `(?!novo$)`. Escape em script Python pode virar caractere de controle (`` virou retrocesso).
-  - Sem JavaScript, abas e "Mostrar N campos vazios" não funcionam (`?aba=` direto funciona); decisão da pessoa
-    ainda não registrada.
+  - 2026-12-09 (pessoa): sem JavaScript, abas e "Mostrar N campos vazios" não funcionam (`?aba=` direto
+    funciona). Aceito, mesma consequência já aceita para o popover de filtros em 2026-12-04.
 - Pendências da Etapa 4:
   - Trocar de aba descarta o que estiver digitado (Radix desmonta a aba inativa).
   - Atribuir o primeiro responsável ou etiqueta custa um clique a mais (campo vazio recolhido).

@@ -139,6 +139,33 @@ Deixar as tarefas no primeiro quadro da tela, abrir a tarefa num painel lateral 
   - 2026-12-09: CI `verificar` verde e Vercel `success` no commit `98a03d4` (API pública do GitHub).
   - **Validada pela pessoa em 2026-12-09, só com a revisão do orquestrador (sem as duas revisões formais).
     Etapa 4 concluída.** Próximo passo: Etapa 5 (painel lateral por rota interceptada), numa sessão nova.
+- 2026-12-09: **Etapa 5 implementada** (painel lateral por rota interceptada), feita pelo orquestrador sozinho,
+  **sem subagentes e sem as duas revisões formais**, a pedido da pessoa (economia de tokens). Entrega:
+  `tarefas/layout.tsx` (`children` + slot `painel`, com `TaskOrderProvider`), `@painel/default.tsx` (`null`) e
+  `@painel/(.)[numero]/page.tsx` (mesma consulta da página inteira, `TaskDetail` com `inPanel`);
+  `task-number.ts` (`numberOrNotFound` compartilhado); `TaskSheet` (cliente: `Sheet` à direita, `w-full` até
+  `md` e `md:max-w-xl`, anterior/próxima por `Link replace`, "Abrir em página inteira" por `<a>` comum com a
+  aba do endereço, Esc/Fechar por `router.back()`, foco inicial no painel e devolvido ao link `data-tarefa` ao
+  fechar); `task-order.tsx` (contexto: a lista registra a ordem das principais e o painel lê);
+  `src/lib/task-neighbors.ts`; links das linhas e cartões com `scroll={false}` e `data-tarefa`. Sem migration,
+  sem action nova.
+  - **Desvio decidido pela pessoa (2026-12-09):** a navegação suave para `/tarefas/nova` **é interceptada** pelo
+    `(.)[numero]` (o E2E mostrou "Página não encontrada"). Por decisão da pessoa ("links com recarga", plano B
+    do plano), "Nova tarefa" (lista) e "Nova subtarefa" são `<a>` comuns (recarga completa). Qualquer link novo
+    para `nova` precisa ser `<a>`.
+  - **Revisão própria pelas referências** (README dos protótipos, capturas `02` e `12`, `layout.md`): o foco
+    automático do Radix caía no primeiro campo do conteúdo (observação do bloqueio) e o link "Tarefas de…" era
+    redundante no painel; os dois corrigidos (`onOpenAutoFocus` e `inPanel`) com teste unitário e E2E.
+    `page-width-scan.test.ts` passou a ignorar slots `@…` (o painel é um `Sheet`, não uma página com largura).
+  - Fechamento: lint, typecheck, format e build verdes (o build lista `/projetos/[id]/tarefas/(.)[numero]`);
+    1727 testes (um de `tasks-form` estourou os 5 s e derrubou o seguinte; 10/10 isolado); E2E 87/91 na suíte
+    inteira. Dos 4: o filtro pelo popover e a densidade (Etapa 3) passaram isolados (helper do convite); AC-20 e
+    "link direto 404" estouram os 30 s também **no código sem as mudanças da etapa** (verificado com stash):
+    pendência anterior, não regressão. Axe do painel (Detalhes e Subtarefas) verde no claro e no escuro.
+  - **Não feito:** as duas revisões formais; capturas comparadas lado a lado com `02` e `12` depois das duas
+    correções (as capturas de desktop e celular, claro e escuro, foram tiradas antes delas); `Fechar` sem
+    histórico cai em `router.back()` (o painel só existe depois de navegação suave, então há histórico; o
+    plano previa `router.push` para a lista como reserva, não implementado).
 
 ## Lições e pendências
 
@@ -205,6 +232,22 @@ com separador em `sr-only`)
     lento): agora `(?!novo$)`. Escape em script Python pode virar caractere de controle (`` virou retrocesso).
   - 2026-12-09 (pessoa): sem JavaScript, abas e "Mostrar N campos vazios" não funcionam (`?aba=` direto
     funciona). Aceito, mesma consequência já aceita para o popover de filtros em 2026-12-04.
+- 2026-12-09 (Etapa 5):
+  - Rota interceptada `(.)[numero]` captura também `nova` na navegação suave; `children` fica na lista e o
+    `notFound()` do slot vira 404 da página toda. Link para `nova` = `<a>` comum.
+  - `getClientRects()` é vazio no jsdom: testes que dependem de "link visível" simulam o método.
+  - O foco automático do `Sheet` (Radix) cai no primeiro campo do conteúdo; usar `onOpenAutoFocus` para focar o
+    painel. Sem gatilho, o foco ao fechar vai ao corpo: devolver à linha em `onCloseAutoFocus`.
+  - Na lista há duas versões do link da tarefa (tabela e cartões), uma oculta por CSS: seletores de E2E usam
+    `a[data-tarefa="N"]:visible`.
+  - Primeira visita à rota do painel compila no `next dev`: `toHaveURL` com `timeout` maior no primeiro clique.
+- Pendências da Etapa 5:
+  - Rodar as duas revisões formais (conformidade e qualidade) se a pessoa quiser.
+  - Em Detalhes, o seletor de status mostra o rótulo "Status" duas vezes (linha e campo): vem da Etapa 4.
+  - Sem esqueleto de carregamento no slot: o painel só aparece depois que o servidor responde.
+  - Links internos do `TaskDetail` (trilha, dependências, subtarefas) abrem a outra tarefa no painel por cima
+    da página inteira quando se está nela.
+  - AC-20 e "link direto 404" (`tasks.spec.ts`) estouram 30 s já antes da etapa; precisam de `test.slow()`.
 - Pendências da Etapa 4:
   - Trocar de aba descarta o que estiver digitado (Radix desmonta a aba inativa).
   - Atribuir o primeiro responsável ou etiqueta custa um clique a mais (campo vazio recolhido).

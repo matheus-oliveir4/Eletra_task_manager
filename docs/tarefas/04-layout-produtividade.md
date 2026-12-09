@@ -143,8 +143,8 @@ Deixar as tarefas no primeiro quadro da tela, abrir a tarefa num painel lateral 
   **sem subagentes e sem as duas revisões formais**, a pedido da pessoa (economia de tokens). Entrega:
   `tarefas/layout.tsx` (`children` + slot `painel`, com `TaskOrderProvider`), `@painel/default.tsx` (`null`) e
   `@painel/(.)[numero]/page.tsx` (mesma consulta da página inteira, `TaskDetail` com `inPanel`);
-  `task-number.ts` (`numberOrNotFound` compartilhado); `TaskSheet` (cliente: `Sheet` à direita, `w-full` até
-  `md` e `md:max-w-xl`, anterior/próxima por `Link replace`, "Abrir em página inteira" por `<a>` comum com a
+  `load-task.ts` (autenticação, validação e consultas compartilhadas pela página e pelo painel); `TaskSheet` (cliente: `Sheet` à direita, `w-full` até
+  `md` e `md:max-w-xl`, anterior/próxima por `Link replace` e pelas setas ↑ ↓, "Abrir em página inteira" por `<a>` comum com a
   aba do endereço, Esc/Fechar por `router.back()`, foco inicial no painel e devolvido ao link `data-tarefa` ao
   fechar); `task-order.tsx` (contexto: a lista registra a ordem das principais e o painel lê);
   `src/lib/task-neighbors.ts`; links das linhas e cartões com `scroll={false}` e `data-tarefa`. Sem migration,
@@ -162,76 +162,20 @@ Deixar as tarefas no primeiro quadro da tela, abrir a tarefa num painel lateral 
     inteira. Dos 4: o filtro pelo popover e a densidade (Etapa 3) passaram isolados (helper do convite); AC-20 e
     "link direto 404" estouram os 30 s também **no código sem as mudanças da etapa** (verificado com stash):
     pendência anterior, não regressão. Axe do painel (Detalhes e Subtarefas) verde no claro e no escuro.
-  - **Não feito:** as duas revisões formais; capturas comparadas lado a lado com `02` e `12` depois das duas
-    correções (as capturas de desktop e celular, claro e escuro, foram tiradas antes delas); `Fechar` sem
-    histórico cai em `router.back()` (o painel só existe depois de navegação suave, então há histórico; o
-    plano previa `router.push` para a lista como reserva, não implementado).
-
-## Lições e pendências
-
-(as lições de `docs/tarefas/03-tarefas.md` continuam valendo: foco ao trocar de modo, `useFormReset` nos campos
-com action, ids estáveis e pessoa pela matrícula nos E2E, `aria-label` só em elementos com papel, nome acessível
-com separador em `sr-only`)
-
-- 2026-12-03: a barra recolhível aumentou a casca e o `(app)/loading.tsx` genérico fez o Início sair no fallback
-  sem JavaScript. Quando o HTML antes da página passa de ~12,8 KB (`progressiveChunkSize` do React), a página
-  fora de um `loading.tsx` vai escondida e só aparece com JS, o que quebrava o E2E do convite sem JS. Correção
-  aprovada pela pessoa: remover o `(app)/loading.tsx` (só o Início dependia dele). O Início não pode ficar dentro
-  de nenhum `loading.tsx` (`tests/unit/home-loading-boundary.test.ts`). As próximas etapas aumentam a casca
-  (Ctrl+K, painel): rodar o E2E sem JS a cada etapa.
-- No Windows, `npm test` a partir de `c:\` (drive minúsculo) falha com "Vitest failed to find the runner";
-  rodar de `C:\`.
-- 2026-12-04 (Etapa 2):
-  - Subagentes não gravam arquivos pelo PowerShell (`Set-Content`/`Out-File` põem BOM): usar Edit/Write ou o
-    Git Bash. Conferir BOM no fechamento (`head -c3 <arquivo> | od -An -tx1`).
-  - `PopoverContent` vai para portal: campo fora do `<form>` no DOM não é enviado. Cada formulário GET leva
-    os demais parâmetros como ocultos (`searchFormFields`/`filtersFormFields`).
-  - Grade dentro de popover ou painel usa container query (`@container` + `@md:`), não breakpoints da janela.
-  - Texto com `truncate` dentro de flex ou grade precisa de `min-w-0` em cada ancestral flex/grid, senão a
-    página rola na horizontal no celular.
-  - Nome acessível com contador: `aria-label` diferente do texto visível gera `label-content-name-mismatch` no
-    axe; usar texto visível + `sr-only`. O jsdom e o Chrome calculam espaços entre itens flex de forma
-    diferente: nos testes unitários, regex ancorada com `\s*`.
-  - Tempo: `vi.waitFor` tem limite padrão de 1 s e estoura na suíte completa (dar `{ timeout }` explícito);
-    E2E com duas pessoas e vários passos passa dos 30 s no servidor de desenvolvimento (`test.slow()`).
-- Pendências da Etapa 2:
-  - `GroupBySelect` sem estado otimista: até a navegação terminar, o seletor mostra o valor anterior.
-  - O caso "busca longa" de `e2e/responsive.spec.ts` não foi visto falhar sem a correção (inferido pela
-    revisão de qualidade num modelo de CSS).
-  - `tasks.spec.ts` (filtro pelo popover; link direto 404) falharam uma vez só na suíte inteira (helper do
-    convite e `goto` abortado) e passaram isolados; observar no CI. Na primeira rodada da suíte unitária,
-    com a máquina disputada, 5 testes pesados de formulário estouraram os 5 s; na rodada limpa, não.
-- 2026-12-04 (Etapa 3):
-  - Efeito que reage ao resultado de `useActionState` não pode depender de objeto criado no render do pai
-    (`group={{...}}`): re-render repete o efeito com o mesmo `state`. Aviso de sucesso vai no wrapper da action
-    (depois do `await`), porque o formulário pode desmontar no mesmo commit da revalidação.
-  - Tabela dentro de grids: cada ancestral grid precisa de `grid-cols-[minmax(0,1fr)]`/`min-w-0`, senão a
-    largura mínima da tabela empurra a página (o E2E só em 1366 e 390 px não pegava; agora mede 1024).
-  - Coluna fixa: largura com `min-w-*` (o `w-*` encolhe na tabela que rola) e fundo opaco igual ao da linha
-    (token `--row-highlight`); `overflow-hidden` na linha corta anel de foco: usar `ring-inset`.
-  - No escuro, variantes `dark:` do `Button outline` vencem `aria-pressed:`: repetir com `dark:aria-pressed:`.
-  - `page.screenshot` do Playwright põe `caret-color: transparent` nos campos e gera aviso de hidratação no
-    servidor de desenvolvimento; não aparece no E2E sem capturas.
-- Pendências da Etapa 3:
-  - Título curto deixa espaço vazio (área do link) até as etiquetas por causa do `min-w-32`.
-  - `title` na lista de etiquetas pode fazer o leitor de tela ler os nomes duas vezes; também vale no cartão.
-  - Linha selecionada no lote sem fundo nas células fixas (não há `data-state=selected`; quando houver,
-    `group-data-[state=selected]/row:` com cor opaca).
-  - Depois da primeira tarefa no estado vazio o foco não vai para o rodapé do grupo criado.
-  - E2E de título longo sem etiquetas (não há helper para criar etiqueta pela interface).
-  - Nas capturas, "Agrupar por" aparece vazio logo após carregar (provável captura antes da hidratação do
-    `GroupBySelect`, da Etapa 2); conferir no Preview.
-- 2026-12-09 (Etapa 4):
-  - Conteúdo que saiu da página para uma aba muda o caminho de todo E2E e helper: `openTab(page, nome)` abre a
-    aba e espera `aria-selected`; `showEmptyFields(page)` expande os campos vazios (etiqueta, responsável sem
-    valor ficam escondidos). Dependências, subtarefas e progresso estão em Subtarefas; checklist em Checklist;
-    status, etiquetas, campos, "Editar dados", Bloquear, Duplicar e Arquivar em Detalhes.
-  - Troca de aba que só muda a URL usa `window.history.replaceState` (sincroniza `useSearchParams`, não refaz a
-    página no servidor); `router.replace` refaz a página `force-dynamic` inteira.
-  - `createProjectViaUi` esperava `/\/projetos\/[^/]+$/`, que casa com `/projetos/novo` (corrida no servidor
-    lento): agora `(?!novo$)`. Escape em script Python pode virar caractere de controle (`` virou retrocesso).
-  - 2026-12-09 (pessoa): sem JavaScript, abas e "Mostrar N campos vazios" não funcionam (`?aba=` direto
-    funciona). Aceito, mesma consequência já aceita para o popover de filtros em 2026-12-04.
+  - **Revisões formais feitas pelo orquestrador, sem subagentes (pedido da pessoa, 2026-12-09), sobre
+    `8c10087..ad6d431`.** Conformidade: ❌ numa lacuna, depois ✅. As setas ↑ ↓ com o foco no painel (contrato:
+    "Fora do escopo: atalhos além de Ctrl+K, Esc e setas no painel"; protótipo, marcador 11) não estavam no
+    plano nem no código: implementadas em `TaskSheet` (guardas: só alvos dentro do painel, nada em campos, abas,
+    seletores e menus, sem modificadores), com unitário e E2E. Desvios aceitos como justificados: `md:max-w-xl`
+    com tela cheia abaixo de `md` (L9) no lugar de `sm:max-w-xl`; `router.back()` sem a reserva `router.push`
+    (o painel só existe depois de navegação suave); links para `nova` com recarga (decisão da pessoa).
+    Qualidade: aprovada com menores, corrigidos: carga da tarefa duplicada entre a página e o painel (a política
+    de acesso ficava em dois lugares) extraída para `tarefas/load-task.ts`; `showCloseButton` redundante
+    removido; E2E de largura do painel a 390 px nas quatro abas em `responsive.spec.ts` (medido antes: sem
+    rolagem). Suspeitas verificadas e **não confirmadas**: clicar num toast dentro do painel não o fecha;
+    `Esc` com seletor aberto não fecha o painel por engano (camadas do Radix).
+  - **Não feito:** capturas comparadas lado a lado com `02` e `12` depois das duas correções de foco e de link
+    de volta (as capturas de desktop e celular, claro e escuro, foram tiradas antes delas).
 - 2026-12-09 (Etapa 5):
   - Rota interceptada `(.)[numero]` captura também `nova` na navegação suave; `children` fica na lista e o
     `notFound()` do slot vira 404 da página toda. Link para `nova` = `<a>` comum.
@@ -242,7 +186,12 @@ com separador em `sr-only`)
     `a[data-tarefa="N"]:visible`.
   - Primeira visita à rota do painel compila no `next dev`: `toHaveURL` com `timeout` maior no primeiro clique.
 - Pendências da Etapa 5:
-  - Rodar as duas revisões formais (conformidade e qualidade) se a pessoa quiser.
+  - Setas ↑ ↓ trocam de tarefa com o foco no painel (contrato): quem rola o conteúdo com a seta, com o foco no
+    painel e fora de campos, troca de tarefa; Tab até um campo ou aba restaura o comportamento normal.
+  - Anterior/próxima voltam à aba Detalhes (a aba não segue o endereço entre tarefas).
+  - `aria-label`/título duplicados: o `SheetTitle` oculto repete o `<h1>` do `TaskDetail` (leitor de tela lê duas
+    vezes); considerar `aria-labelledby` no `<h1>`.
+  - Posição de rolagem da lista ao fechar o painel não tem E2E (confiada ao `scroll={false}` e ao voltar).
   - Em Detalhes, o seletor de status mostra o rótulo "Status" duas vezes (linha e campo): vem da Etapa 4.
   - Sem esqueleto de carregamento no slot: o painel só aparece depois que o servidor responde.
   - Links internos do `TaskDetail` (trilha, dependências, subtarefas) abrem a outra tarefa no painel por cima

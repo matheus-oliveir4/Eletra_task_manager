@@ -40,6 +40,10 @@ Deixar as tarefas no primeiro quadro da tela, abrir a tarefa num painel lateral 
   alcançáveis (consequência do `Popover` da L3); a busca da barra e os chips continuam por GET. Aceito.
 - 2026-12-04 (pessoa, regra permanente, registrada no `AGENTS.md` e em `docs/agentes/`): implementador e
   revisores testam só o que mudou; a suíte inteira, o build e o E2E inteiro rodam uma vez, no fechamento.
+- 2026-12-09 (pessoa, regras para as próximas etapas): implementar e validar **sem subagentes** (economia de
+  tokens); **não inventar**: o que plano, especificação, protótipo e código não definirem, perguntar antes.
+- 2026-12-09 (pessoa, Etapa 7): arquivados (inclusive tarefas de projeto arquivado) fora da busca; paleta vazia
+  mostra ações e a dica de 2 caracteres; "Nova tarefa" só para quem pode criar.
 
 ## Estado
 
@@ -214,6 +218,33 @@ Deixar as tarefas no primeiro quadro da tela, abrir a tarefa num painel lateral 
   - **Validada pela pessoa no Preview em 2026-12-09, só com a revisão do orquestrador (sem subagentes). Etapa 6
     concluída.** Próximo passo: Etapa 7 (paleta Ctrl+K, `GET /api/busca`, D-L2), numa sessão nova, com
     `/retomar_produtividade`.
+- 2026-12-09: **Etapa 7 implementada e publicada** (paleta Ctrl+K), feita sem subagentes, com revisão própria do
+  diff, a pedido da pessoa. Commits `ccb59c6` (correção do painel) e `3ba416b` (feat).
+  Entrega: `GET /api/busca?q=&projeto=` (401 sem sessão, 400 entrada inválida, `no-store`), `src/server/search.ts`
+  compondo `searchTasks`/`canCreateTaskIn` (`tasks/queries.ts`) e `searchProjects` (`projects/queries.ts`), assim as
+  varreduras de escopo não mudaram; `src/lib/search.ts` (contrato) e `validation/search.ts`; `CommandPalette` no
+  cabeçalho do `AppShell` (botão "⌘ K", Ctrl+K/⌘K fora de campos de texto, espera de 200 ms com `AbortController`);
+  `CommandDialog` em `ui/command.tsx`, do registro do shadcn. Sem migration, sem action nova.
+  - Busca por título ou número (inclusive subtarefas), número exato primeiro, depois vencimento e número (D10);
+    projetos por nome; 8 e 5.
+  - **Achados e correções:** (1) abrir, a partir das telas de tarefas de um projeto, uma tarefa de **outro** projeto
+    por navegação suave dava 404 (a rota interceptada só atende o projeto atual): nesse caso a paleta carrega a
+    página inteira. (2) Com o painel aberto, "Ver em quadro" não o fechava: `TaskSheet` agora fica aberto só enquanto
+    o endereço é o da tarefa. (3) A correção sugerida pela documentação do Next (`@painel/page.tsx` devolvendo
+    `null`) **provoca um laço de recarga** da lista no `next dev` (6 a 9 carregamentos em 8 s, medido no celular):
+    não recriar esse arquivo.
+  - Verificação de fechamento: lint, typecheck, build e format verdes; 1795 testes, 4 estouraram os 5 s na suíte
+    inteira (`project-form`, `tasks-form`, `user-row-actions`) e passaram isolados (29/29); E2E 98/100 e os 2
+    (filtro pelo popover e densidade, preparo do convite) passaram isolados.
+  - Capturas da paleta (1366×768 e 390×844, claro e escuro) comparadas com `08-ctrl-k`: conferem; diferenças no
+    README dos protótipos.
+  - **Próximo passo:** validação da pessoa no Preview; depois Etapa 8 (fechamento da tarefa), numa sessão nova, com
+    `/retomar_produtividade`.
+- Pendências da Etapa 7:
+  - A busca por título usa `ILIKE` sem índice (sem mudança de schema nesta tarefa).
+  - Sem botão de fechar visível no celular: fecha tocando fora (como no protótipo).
+  - `responsive.spec.ts` "painel da tarefa no celular" falha de forma intermitente por subpixel da animação
+    (411,99998 ou 412,00001 contra 412), também sem as mudanças desta etapa.
 - Lições da Etapa 6:
   - O E2E de arrastar precisa esperar o servidor responder (o menu do cartão some enquanto `pending` e volta) antes
     de recarregar ou de nova ação: o estado otimista mostra a coluna nova antes de gravar, e recarregar cedo

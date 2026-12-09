@@ -38,6 +38,9 @@ Diferenças intencionais em relação ao que deve ser implementado:
 - O protótipo não tem "Mover para…" no cartão; no projeto ele é obrigatório como alternativa ao arrastar (L7).
 - O painel do protótipo é um elemento da página; no projeto é um `Sheet` aberto por rota interceptada (L5).
 - Os textos de anotação e os marcadores verdes numerados não fazem parte da interface.
+- Na paleta Ctrl+K (R8), as ações são só "Nova tarefa", "Ver em lista" e "Ver em quadro" (sem linhas compactas nem
+  recolher barra); há o grupo "Projetos"; cada tarefa mostra o nome do projeto, porque a busca atravessa projetos; e
+  nada é listado antes de 2 caracteres.
 
 ## `capturas/`
 

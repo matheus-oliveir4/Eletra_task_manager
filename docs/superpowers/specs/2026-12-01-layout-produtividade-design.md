@@ -47,6 +47,9 @@ quadro (Kanban), sem mudar o schema do banco.
   superior. Busca no servidor (Route Handler `GET /api/busca?q=` ou Server Action, validado com Zod, mínimo 2 e máximo
   100 caracteres, até 8 tarefas e 5 projetos) com o escopo de acesso de `src/server/` (mesmas regras de
   `listTasks`/`listProjects`). Ações fixas: nova tarefa (no projeto atual), trocar para lista ou quadro.
+  Decisões da pessoa (2026-12-09): tarefas e projetos arquivados, e as tarefas de projetos arquivados, ficam fora da
+  busca; antes de 2 caracteres a paleta mostra só as ações e a dica "Digite ao menos 2 caracteres", sem buscar;
+  "Nova tarefa" só aparece para quem pode criar no projeto atual (a rota informa, com `projeto=`).
 
 ## Restrições
 

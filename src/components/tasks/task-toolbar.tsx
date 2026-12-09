@@ -1,5 +1,6 @@
 import { Search } from "lucide-react";
 import Link from "next/link";
+import { cn } from "cn";
 import { DensityToggle } from "@/components/tasks/density-toggle";
 import { FilterPopover } from "@/components/tasks/filter-popover";
 import { GroupBySelect } from "@/components/tasks/group-by-select";
@@ -7,11 +8,37 @@ import { TaskFilters } from "@/components/tasks/task-filters";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
+  boardTabHref,
   groupByHref,
   listTabHref,
   searchFormFields,
 } from "@/lib/task-filter-chips";
 import type { TaskListFilters } from "@/lib/validation/tasks";
+
+function ViewTab({
+  href,
+  current,
+  children,
+}: {
+  href: string;
+  current: boolean;
+  children: string;
+}) {
+  return (
+    <Link
+      href={href}
+      aria-current={current ? "page" : undefined}
+      className={cn(
+        "focus-visible:ring-ring/50 inline-flex h-8 items-center rounded-lg px-3 text-sm font-medium outline-none focus-visible:ring-3",
+        current
+          ? "bg-muted text-foreground"
+          : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
+      )}
+    >
+      {children}
+    </Link>
+  );
+}
 
 /**
  * Barra de ferramentas da lista (L3), numa linha que quebra no celular: aba Lista, busca, Filtro (popover)
@@ -31,16 +58,23 @@ export function TaskToolbar({
   /** Filtros ativos no popover (sem a busca). */
   activeCount: number;
 } & Omit<Parameters<typeof TaskFilters>[0], "filters" | "view">) {
+  const board = view === "quadro";
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-      <nav aria-label="Visualização">
-        <Link
-          href={listTabHref(basePath, filters)}
-          aria-current="page"
-          className="bg-muted text-foreground focus-visible:ring-ring/50 inline-flex h-8 items-center rounded-lg px-3 text-sm font-medium outline-none focus-visible:ring-3"
+      <nav aria-label="Visualização" className="flex items-center gap-1">
+        <ViewTab
+          href={listTabHref(
+            basePath,
+            // A lista tem o próprio agrupamento: voltar do quadro não leva as colunas por status junto.
+            board ? { ...filters, groupBy: "list" } : filters,
+          )}
+          current={!board}
         >
           Lista
-        </Link>
+        </ViewTab>
+        <ViewTab href={boardTabHref(basePath, filters)} current={board}>
+          Quadro
+        </ViewTab>
       </nav>
       <form
         method="get"
@@ -79,7 +113,7 @@ export function TaskToolbar({
             status: groupByHref(basePath, filters, view, "status"),
           }}
         />
-        <DensityToggle />
+        {board ? null : <DensityToggle />}
       </div>
     </div>
   );

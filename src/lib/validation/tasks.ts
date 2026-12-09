@@ -342,7 +342,12 @@ export function parseTaskListFilters(
     waiting: input.aguardando === "1",
     overdue: input.atrasadas === "1",
     archived: input.arquivadas === "1",
-    groupBy: input.agrupar === "status" ? "status" : "list",
+    // No quadro o padrão é status (colunas do fluxo); `agrupar=list` pede colunas por lista.
+    groupBy:
+      input.agrupar === "status" ||
+      (input.agrupar !== "list" && view.success && view.data === "quadro")
+        ? "status"
+        : "list",
     ...(view.success ? { view: view.data } : {}),
     ...(labelIds.length > 0 ? { labelIds } : {}),
     ...(fieldFilters.length > 0 ? { fieldFilters } : {}),

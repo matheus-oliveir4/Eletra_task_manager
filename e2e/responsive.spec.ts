@@ -150,6 +150,24 @@ test("lista de tarefas com busca longa e filtro ativo não rola na horizontal em
   expect(overflow).toBeLessThanOrEqual(0);
 });
 
+test("quadro no celular rola na horizontal só dentro do contêiner, com uma coluna por tela", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/projetos/${projectId}/tarefas?visao=quadro`);
+  const board = page.getByLabel("Quadro de tarefas");
+  await expect(board).toBeVisible();
+  const sizes = await board.evaluate((element) => ({
+    page: document.documentElement.scrollWidth - window.innerWidth,
+    scrolls: element.scrollWidth > element.clientWidth,
+    column: element.querySelector("section")!.getBoundingClientRect().width,
+  }));
+  expect(sizes.page).toBeLessThanOrEqual(0);
+  expect(sizes.scrolls).toBe(true);
+  expect(sizes.column).toBeGreaterThan(280);
+  expect(sizes.column).toBeLessThanOrEqual(390);
+});
+
 test("em 390 px nenhuma página rola na horizontal", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   for (const [, path] of PATHS) {

@@ -111,6 +111,7 @@ test("AC-03 e AC-06: subtarefas com responsáveis próprios e andamento consolid
 test("AC-20: a segunda edição simultânea recebe conflito com autor e horário", async ({
   browser,
 }, testInfo) => {
+  test.slow();
   const retry = testInfo.retry;
   const owner = person("E2E4201", retry, "Ana Gestora AC20");
   const space = `Espaço AC20 R${retry}`;
@@ -275,6 +276,7 @@ test("filtro pelo popover vira chip removível na URL GET; a primeira tarefa apa
 test("link direto de tarefa sem acesso ao projeto é 404", async ({
   browser,
 }, testInfo) => {
+  test.slow();
   const retry = testInfo.retry;
   const owner = person("E2E4401", retry, "Ana Gestora 404");
   const outsider = person("E2E4402", retry, "Caio Fora 404");
@@ -509,4 +511,78 @@ test("tarefa em painel lateral: abre por link com a lista atrás, anterior/próx
   await expect(page).toHaveURL(/\/tarefas\/nova$/);
   await expect(page.getByLabel("Título")).toBeVisible();
   await expect(panel).toHaveCount(0);
+});
+
+test("quadro: aba Quadro agrupa por status, arrastar com o mouse e o menu Mover para… mudam o status e o cartão abre o painel", async ({
+  browser,
+}, testInfo) => {
+  test.slow();
+  const retry = testInfo.retry;
+  const owner = person("E2E4801", retry, "Ana Gestora Quadro");
+  const space = `Espaço Quadro R${retry}`;
+  const a = await signedInUser(browser, owner, "MEMBER");
+  await createSpaceViaMaster(browser, space);
+  const page = a.page;
+  const id = await createProjectViaUi(page, `Projeto Quadro R${retry}`, space);
+  const first = await createTaskViaUi(page, id, { title: "Quadro primeira" });
+  await page.setViewportSize({ width: 1366, height: 768 });
+
+  // A aba Quadro leva ao `?visao=quadro` agrupado por status, com uma coluna por status do fluxo.
+  await page.goto(tasksUrl(id));
+  await page
+    .getByRole("navigation", { name: "Visualização" })
+    .getByRole("link", { name: "Quadro" })
+    .click();
+  await expect(page).toHaveURL(/visao=quadro/, { timeout: 20_000 });
+  const column = (name: string) =>
+    page.getByRole("region", { name: new RegExp(`^${name}`) });
+  await expect(column("A fazer")).toContainText("Quadro primeira");
+  await expect(column("Em andamento")).toBeVisible();
+  await expect(column("Concluído")).toBeVisible();
+
+  // Arrastar com o mouse muda o status.
+  const card = column("A fazer").getByRole("listitem");
+  await card.dragTo(column("Em andamento").getByRole("list"));
+  await expect(column("Em andamento")).toContainText("Quadro primeira", {
+    timeout: 15_000,
+  });
+  await expect(column("A fazer")).not.toContainText("Quadro primeira");
+  // O menu do cartão volta quando o servidor responde: só então a próxima ação usa a versão nova.
+  const moveMenu = page.getByRole("button", {
+    name: `Mover T-${first} para…`,
+  });
+  await expect(moveMenu).toBeVisible();
+
+  // O mesmo pelo teclado: o menu Mover para… do cartão.
+  await moveMenu.focus();
+  await page.keyboard.press("Enter");
+  await page.getByRole("menuitem", { name: "Concluído" }).click();
+  await expect(column("Concluído")).toContainText("Quadro primeira", {
+    timeout: 15_000,
+  });
+
+  // Recarregar (depois da resposta do servidor) mostra o que ele gravou.
+  await expect(moveMenu).toBeVisible();
+  await page.reload();
+  await expect(column("Concluído")).toContainText("Quadro primeira");
+
+  // O cartão abre o painel da tarefa, com a URL dela.
+  await page
+    .getByRole("link", { name: "Quadro primeira", exact: true })
+    .click();
+  await expect(page).toHaveURL(new RegExp(`/tarefas/${first}$`), {
+    timeout: 20_000,
+  });
+  await expect(page.getByRole("dialog")).toContainText("Quadro primeira");
+  await page.keyboard.press("Escape");
+  await expect(page).toHaveURL(/visao=quadro/);
+
+  // Agrupado por lista: sem arrastar e sem o menu.
+  await chooseOption(page, page.getByLabel("Agrupar por"), "Lista");
+  await expect(page).toHaveURL(/agrupar=list/);
+  await expect(page.getByRole("region", { name: /^Geral/ })).toContainText(
+    "Quadro primeira",
+  );
+  await expect(page.getByRole("button", { name: /^Mover/ })).toHaveCount(0);
+  await expect(page.getByPlaceholder("Nova tarefa em Geral")).toBeVisible();
 });

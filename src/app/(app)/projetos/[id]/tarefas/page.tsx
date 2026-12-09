@@ -5,9 +5,11 @@ import { BackLink } from "@/components/tasks/back-link";
 import { BatchSelection } from "@/components/tasks/batch-selection";
 import { FilterChips } from "@/components/tasks/filter-chips";
 import { TaskOrderRegistrar } from "@/components/tasks/task-order";
+import { TaskBoard } from "@/components/tasks/task-board";
 import { TaskToolbar } from "@/components/tasks/task-toolbar";
 import { TaskTable } from "@/components/tasks/task-table";
 import { Button } from "@/components/ui/button";
+import { boardColumns } from "@/lib/task-board";
 import { filterChips } from "@/lib/task-filter-chips";
 import { parseTaskListFilters } from "@/lib/validation/tasks";
 import { requireUser } from "@/server/auth/session";
@@ -53,6 +55,8 @@ export default async function TasksPage({ params, searchParams }: Props) {
 
   const basePath = `/projetos/${projectId}/tarefas`;
   const view = filters.view;
+  // Quadro só com tarefas: sem nenhuma, vale o estado vazio da lista (com a criação completa).
+  const board = view === "quadro" && result.groups.length > 0;
   const { chips, clearHref, count } = filterChips(
     filters,
     {
@@ -119,28 +123,43 @@ export default async function TasksPage({ params, searchParams }: Props) {
           para ver as demais.
         </p>
       ) : null}
-      <BatchSelection
-        projectId={projectId}
-        enabled={canBatch}
-        options={{
-          statuses: result.statuses,
-          lists: result.lists,
-          members: result.members,
-          labels: result.labels,
-        }}
-        timeZone={actor.organization.timezone}
-      >
-        <TaskTable
+      {board ? (
+        <TaskBoard
           projectId={projectId}
-          groups={result.groups}
-          filtered={filtered}
-          archived={filters.archived}
-          canCreate={canCreate}
-          selectable={canBatch}
-          groupBy={filters.groupBy}
-          lists={result.lists}
+          columns={boardColumns(
+            result.groups,
+            result.statuses,
+            filters.groupBy,
+          )}
+          statuses={result.statuses}
+          // Mover é andamento (Editar); por lista não há mover (D-L3).
+          movable={canBatch && filters.groupBy === "status"}
+          footerCreate={canCreate && filters.groupBy === "list"}
         />
-      </BatchSelection>
+      ) : (
+        <BatchSelection
+          projectId={projectId}
+          enabled={canBatch}
+          options={{
+            statuses: result.statuses,
+            lists: result.lists,
+            members: result.members,
+            labels: result.labels,
+          }}
+          timeZone={actor.organization.timezone}
+        >
+          <TaskTable
+            projectId={projectId}
+            groups={result.groups}
+            filtered={filtered}
+            archived={filters.archived}
+            canCreate={canCreate}
+            selectable={canBatch}
+            groupBy={filters.groupBy}
+            lists={result.lists}
+          />
+        </BatchSelection>
+      )}
     </PageContainer>
   );
 }

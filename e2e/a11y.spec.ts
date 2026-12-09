@@ -233,6 +233,13 @@ for (const theme of ["light", "dark"] as const) {
         await openTab(page, "Subtarefas");
         expect(await seriousViolations(page, theme), "subtarefas").toEqual([]);
       });
+      test("quadro de tarefas sem violações sérias", async ({ page }) => {
+        await page.goto(`/projetos/${projectId}/tarefas?visao=quadro`);
+        await expect(
+          page.getByRole("region", { name: /^A fazer/ }),
+        ).toBeVisible();
+        expect(await seriousViolations(page, theme)).toEqual([]);
+      });
       // As listas dos seletores abrem num portal: o axe só as vê abertas.
       test("listas abertas de Prioridade e Responsável sem violações sérias", async ({
         page,

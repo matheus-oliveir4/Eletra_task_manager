@@ -47,6 +47,31 @@ const hidden = (form: HTMLElement) =>
 beforeEach(() => push.mockClear());
 
 describe("TaskToolbar", () => {
+  it("as abas Lista e Quadro apontam para as duas visões; a atual leva aria-current", () => {
+    toolbar({ q: "x" });
+    expect(screen.getByRole("link", { name: "Quadro" })).toHaveAttribute(
+      "href",
+      `${base}?q=x&agrupar=status&visao=quadro`,
+    );
+    expect(screen.getByRole("link", { name: "Quadro" })).not.toHaveAttribute(
+      "aria-current",
+    );
+  });
+
+  it("no quadro: Quadro é a aba atual, Lista volta agrupada por lista e a densidade some", () => {
+    toolbar({ agrupar: "status", visao: "quadro" }, "quadro");
+    expect(screen.getByRole("link", { name: "Quadro" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    expect(screen.getByRole("link", { name: "Lista" })).toHaveAttribute(
+      "href",
+      base,
+    );
+    expect(screen.queryByRole("group", { name: /densidade/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: /compacta/i })).toBeNull();
+  });
+
   it("a aba Lista é a atual", () => {
     toolbar({});
     expect(screen.getByRole("link", { name: "Lista" })).toHaveAttribute(

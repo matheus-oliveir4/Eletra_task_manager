@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  boardTabHref,
   filterChips,
   filtersFormFields,
   groupByHref,
@@ -187,8 +188,10 @@ describe("envios que preservam os outros parâmetros", () => {
 
   it("trocar o agrupamento mantém os demais parâmetros", () => {
     const href = groupByHref(base, filters, "quadro", "list");
+    // No quadro o padrão é status: voltar para lista precisa estar explícito no endereço.
     expect(pairs(href)).toEqual([
       ["q", "disjuntor"],
+      ["agrupar", "list"],
       ["visao", "quadro"],
       ["status", "s1"],
       ["atrasadas", "1"],
@@ -212,5 +215,29 @@ describe("envios que preservam os outros parâmetros", () => {
       ["campo.c1", "o1"],
     ]);
     expect(listTabHref(base, parseTaskListFilters({}))).toBe(base);
+  });
+});
+
+describe("aba Quadro", () => {
+  it("abre o quadro agrupado por status, com busca e filtros mantidos", () => {
+    const filters = parseTaskListFilters({ q: "x", status: "s1" });
+    expect(pairs(boardTabHref(base, filters))).toEqual([
+      ["q", "x"],
+      ["agrupar", "status"],
+      ["visao", "quadro"],
+      ["status", "s1"],
+    ]);
+  });
+
+  it("agrupar por lista no quadro leva agrupar=list", () => {
+    const filters = parseTaskListFilters({ agrupar: "list", visao: "quadro" });
+    expect(pairs(groupByHref(base, filters, "quadro", "list"))).toEqual([
+      ["agrupar", "list"],
+      ["visao", "quadro"],
+    ]);
+    expect(pairs(groupByHref(base, filters, "quadro", "status"))).toEqual([
+      ["agrupar", "status"],
+      ["visao", "quadro"],
+    ]);
   });
 });

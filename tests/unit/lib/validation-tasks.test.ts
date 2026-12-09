@@ -609,6 +609,17 @@ describe("parseTaskListFilters", () => {
     }
     expect(parseTaskListFilters({})).not.toHaveProperty("view");
   });
+
+  it("no quadro o agrupamento padrão é status; agrupar=list mantém a lista", () => {
+    expect(parseTaskListFilters({}).groupBy).toBe("list");
+    expect(parseTaskListFilters({ visao: "quadro" }).groupBy).toBe("status");
+    expect(
+      parseTaskListFilters({ visao: "quadro", agrupar: "list" }).groupBy,
+    ).toBe("list");
+    expect(
+      parseTaskListFilters({ visao: "lista", agrupar: "status" }).groupBy,
+    ).toBe("status");
+  });
 });
 
 describe("assigneeToParam", () => {

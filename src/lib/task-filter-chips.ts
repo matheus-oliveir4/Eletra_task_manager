@@ -57,8 +57,9 @@ function entriesOf(
 
   if (filters.q)
     out.push({ name: "q", value: filters.q, label: `Busca: ${filters.q}` });
-  if (filters.groupBy === "status")
-    out.push({ name: "agrupar", value: "status", keep: true });
+  // No quadro o padrão é status: lista precisa ser explícita; fora dele, só status vai ao endereço.
+  if (filters.groupBy === "status" || (view === "quadro" && filters.groupBy))
+    out.push({ name: "agrupar", value: filters.groupBy, keep: true });
   if (view) out.push({ name: "visao", value: view, keep: true });
   if (filters.listId)
     filter(
@@ -212,4 +213,12 @@ export function groupByHref(
 /** Aba Lista: a lista com a busca, os filtros e o agrupamento atuais, sem a visão (`visao`). */
 export function listTabHref(basePath: string, filters: TaskListFilters) {
   return hrefOf(basePath, entriesOf(filters, EMPTY_LOOKUPS, undefined));
+}
+
+/** Aba Quadro: busca e filtros atuais, agrupado por status (o padrão do quadro). */
+export function boardTabHref(basePath: string, filters: TaskListFilters) {
+  return hrefOf(
+    basePath,
+    entriesOf({ ...filters, groupBy: "status" }, EMPTY_LOOKUPS, "quadro"),
+  );
 }

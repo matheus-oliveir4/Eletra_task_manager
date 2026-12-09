@@ -190,7 +190,7 @@ export async function createProjectViaUi(
   await page.getByLabel("Nome").fill(name);
   await chooseOption(page, page.getByLabel("Espaço"), spaceName);
   await page.getByRole("button", { name: "Criar projeto" }).click();
-  await expect(page).toHaveURL(/\/projetos\/[^/]+$/);
+  await expect(page).toHaveURL(/\/projetos\/(?!novo$)[^/]+$/);
   await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
   return new URL(page.url()).pathname.split("/").at(-1) ?? "";
 }
@@ -270,6 +270,24 @@ export async function createTaskViaUi(
   return Number(new URL(page.url()).pathname.split("/").at(-1));
 }
 
+/** Abre uma aba da tarefa (L6) e espera ela ficar selecionada; não faz nada se já estiver. */
+export async function openTab(
+  page: Page,
+  name: "Detalhes" | "Subtarefas" | "Checklist" | "Atividade",
+) {
+  const tab = page.getByRole("tab", { name: new RegExp(`^${name}`) });
+  if ((await tab.getAttribute("aria-selected")) !== "true") await tab.click();
+  await expect(tab).toHaveAttribute("aria-selected", "true");
+}
+
+/** Na aba Detalhes, expande os campos vazios (L6), se houver; o botão some quando todos têm valor. */
+export async function showEmptyFields(page: Page) {
+  const toggle = page.getByRole("button", {
+    name: /^Mostrar \d+ campos? vazios?$/,
+  });
+  if (await toggle.count()) await toggle.click();
+}
+
 export async function openTask(page: Page, projectId: string, number: number) {
   await page.goto(`/projetos/${projectId}/tarefas/${number}`);
   await expect(page.getByRole("heading", { level: 1 })).toContainText(
@@ -291,6 +309,7 @@ export async function seedTaskDetailViaUi(page: Page, projectId: string) {
     parentNumber: number,
   });
   await openTask(page, projectId, number);
+  await openTab(page, "Checklist");
   const checklist = page.getByRole("form", {
     name: "Adicionar item à checklist",
   });
@@ -299,6 +318,7 @@ export async function seedTaskDetailViaUi(page: Page, projectId: string) {
   await expect(
     page.getByRole("list", { name: "Itens da checklist" }),
   ).toContainText("Separar ferramentas");
+  await openTab(page, "Detalhes");
   await page.getByRole("button", { name: "Bloquear", exact: true }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Motivo").fill("Aguardando liberação do cliente");
@@ -318,6 +338,7 @@ export async function addDependencyViaUi(
   page: Page,
   other: { number: number; title: string },
 ) {
+  await openTab(page, "Subtarefas");
   await page
     .getByRole("region", { name: "Dependências" })
     .getByRole("button", { name: "Adicionar dependência" })
@@ -394,6 +415,7 @@ export async function seedTask03bViaUi(
   // Sobra uma tarefa para ligar: sem ela, o botão "Adicionar dependência" some e o diálogo não é auditado.
   await createTaskViaUi(page, projectId, { title: "Emitir a ART da obra" });
   await openTask(page, projectId, number);
+  await showEmptyFields(page);
   await page.getByRole("button", { name: "Editar etiquetas" }).click();
   await page.getByRole("checkbox", { name: /Cliente prioritário/ }).check();
   await page.getByRole("button", { name: "Aplicar etiquetas" }).click();

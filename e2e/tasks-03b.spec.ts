@@ -6,6 +6,7 @@ import {
   createSpaceViaMaster,
   createSelectFieldViaUi,
   createTaskViaUi,
+  openTab,
   openTask,
   person,
   setSelectValueViaUi,
@@ -182,12 +183,14 @@ test("duplicar com subtarefas abre a cópia com as subtarefas copiadas", async (
   });
   const heading = page.getByRole("heading", { level: 1 });
   await expect(heading).toContainText("Vistoriar a subestação norte (cópia)");
+  await openTab(page, "Subtarefas");
   await expect(page.getByRole("region", { name: "Subtarefas" })).toContainText(
     "Fotografar os transformadores",
   );
 
   // A original continua com a sua subtarefa.
   await openTask(page, id, number);
+  await openTab(page, "Subtarefas");
   await expect(page.getByRole("region", { name: "Subtarefas" })).toContainText(
     "Fotografar os transformadores",
   );

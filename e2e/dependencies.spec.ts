@@ -4,6 +4,7 @@ import {
   createProjectViaUi,
   createSpaceViaMaster,
   createTaskViaUi,
+  openTab,
   openTask,
   person,
   signedInUser,
@@ -39,6 +40,7 @@ test("D20 a D23: liga, impede o andamento, aparece na lista e desfaz pela tela",
   });
 
   // Sem dependências: estado vazio e o botão de adicionar.
+  await openTab(page, "Subtarefas");
   const section = page.getByRole("region", { name: "Dependências" });
   await expect(section).toContainText("Nenhuma dependência.");
   await section.getByRole("button", { name: "Adicionar dependência" }).click();
@@ -65,6 +67,7 @@ test("D20 a D23: liga, impede o andamento, aparece na lista e desfaz pela tela",
   await shot(page, "dependencias-detalhe-desktop-claro");
 
   // D22: o servidor recusa iniciar enquanto a predecessora está pendente.
+  await openTab(page, "Detalhes");
   const status = page.getByRole("form", { name: "Mudar status" });
   await chooseOption(page, status.getByLabel("Status"), "Em andamento");
   await status.getByRole("button", { name: "Mudar status" }).click();
@@ -72,6 +75,7 @@ test("D20 a D23: liga, impede o andamento, aparece na lista e desfaz pela tela",
 
   // A outra ponta mostra a mesma ligação, em Libera.
   await openTask(page, id, design);
+  await openTab(page, "Subtarefas");
   const releases = page
     .getByRole("region", { name: "Dependências" })
     .getByRole("list", { name: "Libera" });
@@ -105,6 +109,7 @@ test("D20 a D23: liga, impede o andamento, aparece na lista e desfaz pela tela",
 
   // Remover pede confirmação; o aviso some.
   await openTask(page, id, install);
+  await openTab(page, "Subtarefas");
   await page
     .getByRole("button", { name: `Remover dependência com T-${design}` })
     .click();
@@ -116,6 +121,7 @@ test("D20 a D23: liga, impede o andamento, aparece na lista e desfaz pela tela",
   await expect(
     page.getByRole("region", { name: "Aguardando dependência" }),
   ).toHaveCount(0);
+  await openTab(page, "Subtarefas");
   await expect(
     page.getByRole("region", { name: "Dependências" }),
   ).toContainText("Nenhuma dependência.");

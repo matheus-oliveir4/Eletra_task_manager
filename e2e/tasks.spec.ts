@@ -4,6 +4,7 @@ import {
   createProjectViaUi,
   createSpaceViaMaster,
   createTaskViaUi,
+  openTab,
   openTask,
   person,
   shareWithPerson,
@@ -64,6 +65,13 @@ test("AC-03 e AC-06: subtarefas com responsáveis próprios e andamento consolid
     parentNumber: main,
   });
   await openTask(a.page, id, main);
+  await openTab(a.page, "Subtarefas");
+  // A aba vai para o endereço (sem empilhar histórico) e sobrevive ao recarregar.
+  await expect(a.page).toHaveURL(/[?&]aba=subtarefas$/);
+  await a.page.reload();
+  await expect(
+    a.page.getByRole("tab", { name: /^Subtarefas/ }),
+  ).toHaveAttribute("aria-selected", "true");
   const progress = a.page.getByRole("progressbar", {
     name: "Andamento das subtarefas",
   });

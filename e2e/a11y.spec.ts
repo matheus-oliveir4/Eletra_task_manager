@@ -5,6 +5,7 @@ import {
   createProjectViaUi,
   createSpaceViaMaster,
   MASTER_STATE,
+  openTab,
   seedTask03bViaUi,
   seedTaskDetailViaUi,
 } from "./helpers";
@@ -75,6 +76,12 @@ const MASTER_PATHS: [string, () => string][] = [
     "/projetos/[id]/tarefas/[numero]",
     () => `/projetos/${projectId}/tarefas/${taskNumber}`,
   ],
+  ...(["subtarefas", "checklist", "atividade"] as const).map(
+    (aba): [string, () => string] => [
+      `/projetos/[id]/tarefas/[numero]?aba=${aba}`,
+      () => `/projetos/${projectId}/tarefas/${taskNumber}?aba=${aba}`,
+    ],
+  ),
 ];
 
 for (const theme of ["light", "dark"] as const) {
@@ -130,10 +137,11 @@ for (const theme of ["light", "dark"] as const) {
       }) => {
         test.slow();
         await page.goto(`/projetos/${projectId}/tarefas/${taskNumber}`);
-        for (const [trigger, dialog] of [
-          ["Duplicar", `Duplicar T-${taskNumber}`],
-          ["Adicionar dependência", "Adicionar dependência"],
-        ]) {
+        for (const [trigger, dialog, tab] of [
+          ["Duplicar", `Duplicar T-${taskNumber}`, "Detalhes"],
+          ["Adicionar dependência", "Adicionar dependência", "Subtarefas"],
+        ] as const) {
+          await openTab(page, tab);
           await page
             .getByRole("button", { name: trigger, exact: true })
             .click();
@@ -148,6 +156,7 @@ for (const theme of ["light", "dark"] as const) {
             page.getByRole("button", { name: trigger, exact: true }),
           ).toBeFocused();
         }
+        await openTab(page, "Detalhes");
         await page.getByRole("button", { name: "Editar etiquetas" }).click();
         await expect(
           page.getByRole("button", { name: "Aplicar etiquetas" }),

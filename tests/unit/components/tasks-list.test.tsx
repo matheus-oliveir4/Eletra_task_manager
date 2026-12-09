@@ -732,13 +732,30 @@ describe("/projetos/[id]/tarefas/[numero]", () => {
       ),
     ).toBeInTheDocument();
     expect(screen.getByText("Editar dados da tarefa")).toBeInTheDocument();
+    expect(screen.getByLabelText("Status")).toBeInTheDocument();
+    // Subtarefas e Atividade ficam em abas próprias (L6): só aparecem com `?aba=`.
+    expect(screen.queryByRole("link", { name: /Nova subtarefa/ })).toBeNull();
+    expect(screen.queryByText("Status: A fazer → Em andamento")).toBeNull();
+    cleanup();
+    render(
+      await TaskPage({
+        ...params("p1", "12"),
+        searchParams: search({ aba: "subtarefas" }),
+      }),
+    );
     expect(
       screen.getByRole("link", { name: /Nova subtarefa/ }),
     ).toHaveAttribute("href", "/projetos/p1/tarefas/nova?pai=12");
+    cleanup();
+    render(
+      await TaskPage({
+        ...params("p1", "12"),
+        searchParams: search({ aba: "atividade" }),
+      }),
+    );
     expect(
       screen.getByText("Status: A fazer → Em andamento"),
     ).toBeInTheDocument();
-    expect(screen.getByLabelText("Status")).toBeInTheDocument();
     expect(getTaskDetail).toHaveBeenCalledWith(
       expect.objectContaining({ id: "u1" }),
       "p1",
@@ -809,7 +826,12 @@ describe("/projetos/[id]/tarefas/[numero]", () => {
         dependencyOptions: [{ id: "t30", number: 30, title: "Ensaio" }],
       }),
     );
-    render(await TaskPage(params("p1", "12")));
+    render(
+      await TaskPage({
+        ...params("p1", "12"),
+        searchParams: search({ aba: "subtarefas" }),
+      }),
+    );
     expect(
       screen.getByRole("region", { name: "Aguardando dependência" }),
     ).toHaveTextContent(
@@ -830,7 +852,11 @@ describe("/projetos/[id]/tarefas/[numero]", () => {
     getTaskTimeline.mockResolvedValue([]);
     render(await TaskPage(params("p1", "12")));
     expect(screen.queryByRole("region", { name: "Campos" })).toBeNull();
-    expect(screen.getByText("Sem etiquetas.")).toBeInTheDocument();
+    // Sem etiquetas, sem responsável, datas e estimativa: campos vazios recolhidos (L6).
+    expect(screen.queryByText("Sem etiquetas.")).toBeNull();
+    expect(
+      screen.getByRole("button", { name: /Mostrar \d+ campos vazios/ }),
+    ).toHaveAttribute("aria-expanded", "false");
   });
 
   it("bloqueada mostra a faixa com desbloqueio; quem edita vê arquivar; arquivada oferece restaurar", async () => {

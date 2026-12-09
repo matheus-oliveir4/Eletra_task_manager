@@ -208,6 +208,12 @@ Deixar as tarefas no primeiro quadro da tela, abrir a tarefa num painel lateral 
     caminho é o menu Mover para…).
   - **Próximo passo:** validação da pessoa no Preview; depois Etapa 7 (paleta Ctrl+K, `GET /api/busca`, D-L2),
     numa sessão nova, com `/retomar_produtividade`.
+  - Depois da primeira entrega, a pessoa pediu mais respiro sob os cartões (`eb7b805`) e uma barra de rolagem
+    própria, não a do navegador: `src/components/ui/scroll-area.tsx` (Radix `ScrollArea`) no quadro (`3b2b6ab`);
+    o espaço de baixo fica no conteúdo porque a barra se sobrepõe ao fim dele.
+  - **Validada pela pessoa no Preview em 2026-12-09, só com a revisão do orquestrador (sem subagentes). Etapa 6
+    concluída.** Próximo passo: Etapa 7 (paleta Ctrl+K, `GET /api/busca`, D-L2), numa sessão nova, com
+    `/retomar_produtividade`.
 - Lições da Etapa 6:
   - O E2E de arrastar precisa esperar o servidor responder (o menu do cartão some enquanto `pending` e volta) antes
     de recarregar ou de nova ação: o estado otimista mostra a coluna nova antes de gravar, e recarregar cedo

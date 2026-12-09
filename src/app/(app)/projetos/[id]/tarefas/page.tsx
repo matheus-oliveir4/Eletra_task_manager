@@ -1,10 +1,10 @@
 import { Plus } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { PageContainer } from "@/components/app-shell/page-container";
 import { BackLink } from "@/components/tasks/back-link";
 import { BatchSelection } from "@/components/tasks/batch-selection";
 import { FilterChips } from "@/components/tasks/filter-chips";
+import { TaskOrderRegistrar } from "@/components/tasks/task-order";
 import { TaskToolbar } from "@/components/tasks/task-toolbar";
 import { TaskTable } from "@/components/tasks/task-table";
 import { Button } from "@/components/ui/button";
@@ -88,10 +88,11 @@ export default async function TasksPage({ params, searchParams }: Props) {
         </div>
         {canCreate ? (
           <Button asChild>
-            <Link href={`${basePath}/nova`}>
+            {/* Link comum: a rota interceptada do painel (`[numero]`) capturaria `nova` na navegação suave. */}
+            <a href={`${basePath}/nova`}>
               <Plus className="size-4" aria-hidden />
               Nova tarefa
-            </Link>
+            </a>
           </Button>
         ) : null}
       </header>
@@ -105,6 +106,11 @@ export default async function TasksPage({ params, searchParams }: Props) {
         members={result.members}
         labels={result.labels}
         fields={result.filterFields}
+      />
+      <TaskOrderRegistrar
+        numbers={result.groups.flatMap((group) =>
+          group.rows.map((row) => row.number),
+        )}
       />
       <FilterChips chips={chips} clearHref={clearHref} />
       {result.truncated ? (

@@ -83,12 +83,15 @@ export function TaskDetail({
   projectId,
   timeZone,
   tab,
+  inPanel = false,
 }: {
   task: TaskData;
   timeline: TimelineEntry[];
   projectId: string;
   timeZone: string;
   tab: TaskTab;
+  /** No painel lateral o link de volta à lista é redundante (fechar já volta); a trilha das principais fica. */
+  inPanel?: boolean;
 }) {
   const parent = task.trail.at(-1);
 
@@ -358,12 +361,14 @@ export function TaskDetail({
       <header className="grid gap-3">
         <nav
           aria-label="Trilha"
-          className="flex flex-wrap items-center gap-x-3 gap-y-1"
+          className="flex flex-wrap items-center gap-x-3 gap-y-1 empty:hidden"
         >
-          <BackLink
-            href={`/projetos/${projectId}/tarefas`}
-            label={`Tarefas de ${task.project.name}`}
-          />
+          {inPanel ? null : (
+            <BackLink
+              href={`/projetos/${projectId}/tarefas`}
+              label={`Tarefas de ${task.project.name}`}
+            />
+          )}
           {task.trail.map((item) => (
             <Link
               key={item.number}

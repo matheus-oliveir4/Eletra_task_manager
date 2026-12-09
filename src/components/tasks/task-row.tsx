@@ -109,6 +109,8 @@ export function TaskTableRows({
             <TaskNumber number={row.number} className="shrink-0" />
             <Link
               href={`/projetos/${projectId}/tarefas/${row.number}`}
+              scroll={false}
+              data-tarefa={row.number}
               title={row.title}
               className={cn(
                 "min-w-32 truncate font-medium focus-visible:ring-inset",
@@ -191,6 +193,8 @@ export function TaskCard({
           <TaskNumber number={row.number} />
           <Link
             href={`/projetos/${projectId}/tarefas/${row.number}`}
+            scroll={false}
+            data-tarefa={row.number}
             className={cn("font-medium break-words", linkClass)}
           >
             {row.title}

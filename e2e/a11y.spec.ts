@@ -215,6 +215,24 @@ for (const theme of ["light", "dark"] as const) {
         ).toBeVisible();
         expect(await seriousViolations(page, theme)).toEqual([]);
       });
+      // O painel lateral (L5) só existe aberto por navegação suave, por cima da lista.
+      test("tarefa em painel lateral sem violações sérias", async ({
+        page,
+      }) => {
+        await page.goto(`/projetos/${projectId}/tarefas`);
+        await page
+          .locator(`a[data-tarefa="${taskNumber}"]:visible`)
+          .first()
+          .click();
+        // A rota do painel compila na primeira visita no `next dev`.
+        await expect(page).toHaveURL(new RegExp(`/tarefas/${taskNumber}$`), {
+          timeout: 20_000,
+        });
+        await expect(page.getByRole("dialog")).toBeVisible();
+        expect(await seriousViolations(page, theme), "detalhes").toEqual([]);
+        await openTab(page, "Subtarefas");
+        expect(await seriousViolations(page, theme), "subtarefas").toEqual([]);
+      });
       // As listas dos seletores abrem num portal: o axe só as vê abertas.
       test("listas abertas de Prioridade e Responsável sem violações sérias", async ({
         page,

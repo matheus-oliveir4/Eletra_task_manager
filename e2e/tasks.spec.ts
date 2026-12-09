@@ -423,3 +423,80 @@ test("linha única nas duas densidades, densidade guardada, criação pelo rodap
 
   await a.context.close();
 });
+
+test("tarefa em painel lateral: abre por link com a lista atrás, anterior/próxima, Esc devolve o foco, recarregar abre a página inteira e Nova tarefa não é interceptada", async ({
+  browser,
+}, testInfo) => {
+  test.slow();
+  const retry = testInfo.retry;
+  const owner = person("E2E4701", retry, "Ana Gestora Painel");
+  const space = `Espaço Painel R${retry}`;
+  const a = await signedInUser(browser, owner, "MEMBER");
+  await createSpaceViaMaster(browser, space);
+  const page = a.page;
+  const id = await createProjectViaUi(page, `Projeto Painel R${retry}`, space);
+  const first = await createTaskViaUi(page, id, { title: "Painel primeira" });
+  const second = await createTaskViaUi(page, id, { title: "Painel segunda" });
+  const link = (number: number) =>
+    page.locator(`a[data-tarefa="${number}"]:visible`);
+  const panel = page.getByRole("dialog");
+
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto(tasksUrl(id));
+  await link(first).click();
+
+  // Painel com a URL da tarefa; a lista continua montada atrás.
+  await expect(page).toHaveURL(new RegExp(`/tarefas/${first}$`), {
+    timeout: 20_000,
+  });
+  await expect(panel).toBeVisible();
+  await expect(panel).toContainText("Painel primeira");
+  await expect(page.locator("a[data-tarefa]:visible")).toHaveCount(2);
+  // O foco começa no painel e o link de volta à lista (redundante com fechar) não aparece nele.
+  await expect(panel).toBeFocused();
+  await expect(panel.getByRole("link", { name: /^Tarefas de/ })).toHaveCount(0);
+
+  // As abas funcionam dentro do painel e o link da página inteira acompanha a aba do endereço.
+  await openTab(page, "Checklist");
+  await expect(page).toHaveURL(/\?aba=checklist$/);
+  await expect(
+    panel.getByRole("link", { name: "Abrir em página inteira" }),
+  ).toHaveAttribute("href", new RegExp(`/tarefas/${first}\\?aba=checklist$`));
+  await openTab(page, "Detalhes");
+
+  // Anterior/próxima trocam a tarefa do painel sem empilhar histórico.
+  const forward = panel.getByRole("link", { name: "Próxima tarefa" });
+  const backward = panel.getByRole("link", { name: "Tarefa anterior" });
+  const other = (await forward.count()) ? forward : backward;
+  await other.click();
+  await expect(page).toHaveURL(new RegExp(`/tarefas/${second}$`));
+  await expect(panel).toContainText("Painel segunda");
+
+  // Esc fecha, a URL volta à lista e o foco volta ao link da tarefa aberta.
+  await page.keyboard.press("Escape");
+  await expect(panel).toBeHidden();
+  await expect(page).toHaveURL(new RegExp(`${tasksUrl(id)}$`));
+  await expect(link(second)).toBeFocused();
+
+  // Voltar do navegador também fecha o painel; avançar reabre.
+  await link(first).click();
+  await expect(panel).toBeVisible();
+  await page.goBack();
+  await expect(panel).toBeHidden();
+  await page.goForward();
+  await expect(panel).toBeVisible();
+
+  // Recarregar a URL da tarefa abre a página inteira, sem painel.
+  await page.reload();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(
+    `T-${first}`,
+  );
+  await expect(panel).toHaveCount(0);
+
+  // "Nova tarefa" na lista abre a página de criação (não é interceptada pelo painel).
+  await page.goto(tasksUrl(id));
+  await page.getByRole("link", { name: "Nova tarefa" }).click();
+  await expect(page).toHaveURL(/\/tarefas\/nova$/);
+  await expect(page.getByLabel("Título")).toBeVisible();
+  await expect(panel).toHaveCount(0);
+});

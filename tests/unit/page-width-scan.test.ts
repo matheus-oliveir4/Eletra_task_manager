@@ -22,10 +22,13 @@ const EXPECTED: Record<string, "trabalho" | "leitura"> = {
 
 const ROOT = join("src", "app", "(app)");
 
+/** Slots de rotas paralelas (`@painel`) renderizam um `Sheet` sobre a página, não uma tela com largura (L5). */
 const pages = (dir: string): string[] =>
   readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
     entry.isDirectory()
-      ? pages(join(dir, entry.name))
+      ? entry.name.startsWith("@")
+        ? []
+        : pages(join(dir, entry.name))
       : entry.name === "page.tsx"
         ? [relative(ROOT, join(dir, entry.name)).split(sep).join("/")]
         : [],

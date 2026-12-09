@@ -1,5 +1,4 @@
 import { Plus } from "lucide-react";
-import Link from "next/link";
 import { TaskCard } from "@/components/tasks/task-row";
 import { Button } from "@/components/ui/button";
 import {
@@ -117,10 +116,11 @@ export function SubtaskSection({
         </h2>
         {canCreate ? (
           <Button asChild variant="outline" size="sm">
-            <Link href={`/projetos/${projectId}/tarefas/nova?pai=${number}`}>
+            {/* Link comum: a rota interceptada do painel (`[numero]`) capturaria `nova` na navegação suave. */}
+            <a href={`/projetos/${projectId}/tarefas/nova?pai=${number}`}>
               <Plus className="size-4" aria-hidden />
               Nova subtarefa
-            </Link>
+            </a>
           </Button>
         ) : null}
       </div>

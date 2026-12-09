@@ -112,7 +112,7 @@ export function TaskBoard({
 
   return (
     <div
-      className="flex min-w-0 snap-x snap-mandatory items-start gap-3 overflow-x-auto pb-2 md:snap-none"
+      className="flex min-w-0 snap-x snap-mandatory items-start gap-3 overflow-x-auto pb-5 md:snap-none"
       aria-label="Quadro de tarefas"
     >
       {placed.map((column) => (

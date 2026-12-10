@@ -70,7 +70,7 @@ export async function setPasswordViaLink(
   await page
     .getByRole("button", { name: /Definir senha|Salvar nova senha/ })
     .click();
-  await expect(page).toHaveURL(/\/inicio$/);
+  await expect(page).toHaveURL(/\/inicio$/, { timeout: 20_000 });
 }
 
 /** Cada teste cadastra sua própria pessoa; só o master do setup é compartilhado. */
@@ -92,7 +92,8 @@ export async function createViaMaster(
       .getByRole("button", { name: "Cadastrar e gerar convite" })
       .click();
     const linkField = dialog.getByLabel("Link de acesso");
-    await expect(linkField).toHaveValue(/\/convite\//);
+    // Primeira compilação da rota no `next dev`: passava dos 5 s padrão.
+    await expect(linkField).toHaveValue(/\/convite\//, { timeout: 20_000 });
     return await linkField.inputValue();
   } finally {
     await context.close();
@@ -190,7 +191,9 @@ export async function createProjectViaUi(
   await page.getByLabel("Nome").fill(name);
   await chooseOption(page, page.getByLabel("Espaço"), spaceName);
   await page.getByRole("button", { name: "Criar projeto" }).click();
-  await expect(page).toHaveURL(/\/projetos\/(?!novo$)[^/]+$/);
+  await expect(page).toHaveURL(/\/projetos\/(?!novo$)[^/]+$/, {
+    timeout: 20_000,
+  });
   await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
   return new URL(page.url()).pathname.split("/").at(-1) ?? "";
 }

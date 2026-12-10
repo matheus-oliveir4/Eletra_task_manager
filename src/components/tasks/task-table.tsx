@@ -1,6 +1,7 @@
 import { Archive, ListTodo, SearchX } from "lucide-react";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { DensityScope } from "@/components/tasks/density-scope";
+import { ListEditingProvider } from "@/components/tasks/list-editing";
 import { QuickCreate } from "@/components/tasks/quick-create";
 import { TaskGroupSection } from "@/components/tasks/task-group";
 import type { TaskGroup } from "@/server/tasks/queries";
@@ -17,6 +18,9 @@ type Props = {
   groupBy?: "list" | "status";
   /** Listas ativas e a do filtro, para a criação rápida completa do estado vazio. */
   lists?: { id: string; name: string }[];
+  /** Opções da edição na célula. */
+  statuses?: { id: string; name: string }[];
+  members?: { id: string; name: string }[];
 };
 
 function Empty({
@@ -64,21 +68,25 @@ export function TaskTable({
   groups,
   selectable = false,
   groupBy = "list",
+  statuses = [],
+  members = [],
   ...empty
 }: Props) {
   if (groups.length === 0) return <Empty projectId={projectId} {...empty} />;
   const footerCreate = empty.canCreate && !empty.archived && groupBy === "list";
   return (
-    <DensityScope className="grid grid-cols-[minmax(0,1fr)] gap-6">
-      {groups.map((group) => (
-        <TaskGroupSection
-          key={group.key}
-          projectId={projectId}
-          group={group}
-          selectable={selectable}
-          footerCreate={footerCreate}
-        />
-      ))}
-    </DensityScope>
+    <ListEditingProvider statuses={statuses} members={members}>
+      <DensityScope className="grid grid-cols-[minmax(0,1fr)] gap-6">
+        {groups.map((group) => (
+          <TaskGroupSection
+            key={group.key}
+            projectId={projectId}
+            group={group}
+            selectable={selectable}
+            footerCreate={footerCreate}
+          />
+        ))}
+      </DensityScope>
+    </ListEditingProvider>
   );
 }

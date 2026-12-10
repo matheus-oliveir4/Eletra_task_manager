@@ -110,6 +110,7 @@ function row(extra: Partial<TaskRow> = {}): TaskRow {
     waiting: false,
     archived: false,
     labels: [],
+    can: { progress: false, update: false },
     subtasks: [],
     ...extra,
   };
@@ -945,7 +946,9 @@ describe("/projetos/[id]/tarefas/[numero]", () => {
     ).toBeInTheDocument();
     expect(screen.queryByText("Editar dados da tarefa")).toBeNull();
     expect(screen.queryByLabelText("Status")).toBeNull();
-    expect(screen.queryByRole("button", { name: "Atribuir" })).toBeNull();
+    expect(
+      screen.queryByLabelText("Responsável", { selector: "button" }),
+    ).toBeNull();
     expect(screen.queryByRole("link", { name: /Nova subtarefa/ })).toBeNull();
   });
 

@@ -1087,6 +1087,52 @@ describe("listTasks", () => {
     expect(result.canCreate).toBe(true);
   });
 
+  it("cada linha diz o que o ator pode mudar: status também para o envolvido; o resto só para quem edita", async () => {
+    const w = await world();
+    const base = { projectId: w.project.id, createdById: w.manager.id };
+    await createTask({ ...base, title: "Da Vera", assigneeId: w.viewer.id });
+    const shared = await createTask({ ...base, title: "Com a Vera" });
+    await db.taskCollaborator.create({
+      data: {
+        organizationId: w.organizationId,
+        taskId: shared.id,
+        userId: w.viewer.id,
+        addedById: w.manager.id,
+      },
+    });
+    await createTask({ ...base, title: "De ninguém" });
+    await createTask({ ...base, title: "Antiga", archived: true });
+    const canOf = async (user: TestUser, params: Record<string, string> = {}) =>
+      Object.fromEntries(
+        (
+          await listTasks(
+            asActor(user),
+            w.project.id,
+            parseTaskListFilters(params),
+          )
+        ).groups
+          .flatMap((group) => group.rows)
+          .map((row) => [row.title, row.can]),
+      );
+
+    const all = { progress: true, update: true };
+    const progress = { progress: true, update: false };
+    const none = { progress: false, update: false };
+    expect(await canOf(w.editor)).toEqual({
+      "Da Vera": all,
+      "Com a Vera": all,
+      "De ninguém": all,
+    });
+    expect(await canOf(w.viewer)).toEqual({
+      "Da Vera": progress,
+      "Com a Vera": progress,
+      "De ninguém": none,
+    });
+    expect(await canOf(w.editor, { arquivadas: "1" })).toEqual({
+      Antiga: none,
+    });
+  });
+
   it("corta em 200 principais e avisa", async () => {
     const w = await world();
     const status = await statusNamed(w.project.id, "A fazer");

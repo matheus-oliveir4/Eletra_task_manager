@@ -1,6 +1,6 @@
 "use client";
 
-import { useId } from "react";
+import { useId, type KeyboardEvent } from "react";
 import { cn } from "cn";
 import {
   Select,
@@ -31,6 +31,8 @@ export type SelectFieldProps = {
   labelClassName?: string;
   /** Classes da raiz do campo (rótulo e seletor), ex.: lado a lado. */
   frameClassName?: string;
+  /** Teclas no seletor fechado; `preventDefault` impede o que o Radix faria com elas. */
+  onTriggerKeyDown?: (event: KeyboardEvent<HTMLButtonElement>) => void;
 };
 
 /**
@@ -53,6 +55,7 @@ export function SelectField({
   className,
   labelClassName,
   frameClassName,
+  onTriggerKeyDown,
 }: SelectFieldProps) {
   const autoId = useId();
   const fieldId = id ?? (name ? `campo-${name}` : autoId);
@@ -81,6 +84,7 @@ export function SelectField({
           aria-invalid={errors?.length ? true : undefined}
           aria-describedby={describedBy(fieldId, hint, errors, describedByProp)}
           aria-required={required || undefined}
+          onKeyDown={onTriggerKeyDown}
           className={cn("w-full min-w-0", className)}
         >
           <SelectValue />

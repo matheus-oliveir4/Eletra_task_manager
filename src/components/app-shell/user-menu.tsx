@@ -3,6 +3,7 @@
 import { LogOut, UserRound } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
+import { initialsOf } from "@/lib/initials";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -22,12 +23,7 @@ export function UserMenu({
   matricula: string | null;
   roleLabel: string;
 }) {
-  const initials = name
-    .split(" ")
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase())
-    .join("");
+  const initials = initialsOf(name);
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>

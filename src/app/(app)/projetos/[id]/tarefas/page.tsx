@@ -157,6 +157,8 @@ export default async function TasksPage({ params, searchParams }: Props) {
             selectable={canBatch}
             groupBy={filters.groupBy}
             lists={result.lists}
+            statuses={result.statuses}
+            members={result.members}
           />
         </BatchSelection>
       )}

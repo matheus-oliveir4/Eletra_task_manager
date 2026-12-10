@@ -1,7 +1,13 @@
 "use client";
 
 import { UserMinus, UserPlus } from "lucide-react";
-import { useEffect, useRef, type ReactNode } from "react";
+import {
+  startTransition,
+  useEffect,
+  useOptimistic,
+  useRef,
+  type ReactNode,
+} from "react";
 import { toast } from "sonner";
 import { ConflictAlert } from "@/components/forms/conflict-alert";
 import { FormMessage } from "@/components/forms/form-message";
@@ -11,6 +17,7 @@ import { SubmitButton } from "@/components/forms/submit-button";
 import { useFocusFirstError } from "@/components/forms/use-focus-first-error";
 import { useSafeAction } from "@/components/forms/use-safe-action";
 import { Badge } from "@/components/ui/badge";
+import { blockTypeahead } from "@/lib/block-typeahead";
 import type { FormState } from "@/lib/form-state";
 import {
   addCollaboratorAction,
@@ -22,6 +29,9 @@ import type { TaskPerson } from "@/server/tasks/queries";
 
 type Option = { id: string; name: string };
 type Action = (state: FormState, data: FormData) => Promise<FormState>;
+
+/** Grava sem envio de formulário: o valor escolhido já vai, com a mudança otimista na mesma transição. */
+type Save = (values: Record<string, string>, optimistic: () => void) => void;
 
 /** Formulário de uma ação só (status, responsável, colaborador), com aviso de conflito e toast. */
 function ActionForm({
@@ -37,21 +47,32 @@ function ActionForm({
   className?: string;
   children: (
     failure: Extract<FormState, { status: "error" }> | null,
+    save: Save,
   ) => ReactNode;
 }) {
-  const [state, formAction] = useSafeAction(action);
+  const [state, formAction, pending] = useSafeAction(action);
   const formRef = useRef<HTMLFormElement>(null);
   const failure = state.status === "error" ? state : null;
   useFocusFirstError(formRef, failure);
   useEffect(() => {
     if (state.status === "success") toast.success(state.message);
   }, [state]);
+  const save: Save = (values, optimistic) => {
+    if (pending) return;
+    const data = new FormData();
+    for (const [name, value] of Object.entries(values)) data.set(name, value);
+    startTransition(() => {
+      optimistic();
+      formAction(data);
+    });
+  };
   return (
     <form
       ref={formRef}
       action={formAction}
       noValidate
       aria-label={label}
+      aria-busy={pending || undefined}
       className={className ?? "grid gap-3"}
     >
       {failure?.conflict ? (
@@ -63,12 +84,12 @@ function ActionForm({
       ) : failure && !failure.fieldErrors ? (
         <FormMessage state={failure} />
       ) : null}
-      {children(failure)}
+      {children(failure, save)}
     </form>
   );
 }
 
-/** Seletor de status (task.progress): quem edita ou quem está envolvido (decisão 1). */
+/** Seletor de status (task.progress): quem edita ou quem está envolvido (decisão 1). Escolher já grava. */
 export function TaskStatusSelect({
   taskId,
   version,
@@ -82,36 +103,43 @@ export function TaskStatusSelect({
   statuses: Option[];
   timeZone: string;
 }) {
+  const [shown, setShown] = useOptimistic(statusId);
   return (
     <ActionForm
       action={changeTaskStatusAction}
       label="Mudar status"
       timeZone={timeZone}
     >
-      {(failure) => (
-        <>
-          <input type="hidden" name="taskId" value={taskId} />
-          <input type="hidden" name="version" value={version} />
-          <div className="flex flex-wrap items-end gap-2">
-            <SelectField
-              key={`${version}:${statusId}`}
-              id="tarefa-status"
-              label="Status"
-              name="statusId"
-              defaultValue={failure?.values?.statusId ?? statusId}
-              options={statuses.map((status) => ({
-                value: status.id,
-                label: status.name,
-              }))}
-              errors={failure?.fieldErrors?.statusId}
-            />
-            <SubmitButton variant="secondary" pendingLabel="Mudando…">
-              Mudar status
-            </SubmitButton>
-          </div>
-        </>
+      {(failure, save) => (
+        <SelectField
+          id="tarefa-status"
+          label="Status"
+          labelClassName="sr-only"
+          value={shown}
+          onTriggerKeyDown={blockTypeahead}
+          onChange={(event) => {
+            const next = event.target.value;
+            if (next === shown) return;
+            save({ taskId, version: String(version), statusId: next }, () =>
+              setShown(next),
+            );
+          }}
+          options={statuses.map((status) => ({
+            value: status.id,
+            label: status.name,
+          }))}
+          errors={failure?.fieldErrors?.statusId}
+        />
       )}
     </ActionForm>
+  );
+}
+
+function NoAccess() {
+  return (
+    <Badge variant="outline" className="text-muted-foreground w-fit">
+      Sem acesso ao projeto
+    </Badge>
   );
 }
 
@@ -119,16 +147,12 @@ function PersonName({ person }: { person: TaskPerson }) {
   return (
     <span className="inline-flex flex-wrap items-center gap-2">
       <span className="font-medium">{person.name}</span>
-      {person.hasAccess ? null : (
-        <Badge variant="outline" className="text-muted-foreground">
-          Sem acesso ao projeto
-        </Badge>
-      )}
+      {person.hasAccess ? null : <NoAccess />}
     </span>
   );
 }
 
-/** Responsável (D4): mostra quem é; quem edita troca ou remove. */
+/** Responsável (D4): quem edita troca ou remove pelo próprio campo, que grava ao escolher. */
 export function AssigneePicker({
   taskId,
   version,
@@ -144,53 +168,62 @@ export function AssigneePicker({
   canEdit: boolean;
   timeZone: string;
 }) {
+  const [shown, setShown] = useOptimistic(assignee?.id ?? "");
+  // Quem perdeu o acesso continua escolhido: fora da lista, o campo mostraria "Sem responsável".
+  const options =
+    assignee && !members.some((member) => member.id === assignee.id)
+      ? [...members, assignee]
+      : members;
+
+  if (!canEdit)
+    return (
+      <div className="grid gap-2">
+        <h3 className="text-muted-foreground text-sm font-medium">
+          Responsável
+        </h3>
+        <p>
+          {assignee ? (
+            <PersonName person={assignee} />
+          ) : (
+            <span className="text-muted-foreground">Sem responsável</span>
+          )}
+        </p>
+      </div>
+    );
+
   return (
     <div className="grid gap-2">
-      <h3 className="text-muted-foreground text-sm font-medium">Responsável</h3>
-      <p>
-        {assignee ? (
-          <PersonName person={assignee} />
-        ) : (
-          <span className="text-muted-foreground">Sem responsável</span>
+      <ActionForm
+        action={assignTaskAction}
+        label="Trocar responsável"
+        timeZone={timeZone}
+      >
+        {(failure, save) => (
+          <PersonField
+            searchPlaceholder="Buscar por nome"
+            id="tarefa-responsavel"
+            label="Responsável"
+            labelClassName="sr-only"
+            value={shown}
+            onChange={(event) => {
+              const next = event.target.value;
+              if (next === shown) return;
+              save({ taskId, version: String(version), assigneeId: next }, () =>
+                setShown(next),
+              );
+            }}
+            options={[
+              { value: "", label: "Sem responsável" },
+              ...options.map((member) => ({
+                value: member.id,
+                label: member.name,
+              })),
+            ]}
+            errors={failure?.fieldErrors?.assigneeId}
+          />
         )}
-      </p>
-      {canEdit ? (
-        <ActionForm
-          action={assignTaskAction}
-          label="Trocar responsável"
-          timeZone={timeZone}
-        >
-          {(failure) => (
-            <>
-              <input type="hidden" name="taskId" value={taskId} />
-              <input type="hidden" name="version" value={version} />
-              <div className="flex flex-wrap items-end gap-2">
-                <PersonField
-                  searchPlaceholder="Buscar por nome"
-                  key={`${version}:${assignee?.id ?? ""}`}
-                  id="tarefa-responsavel"
-                  label="Novo responsável"
-                  name="assigneeId"
-                  defaultValue={
-                    failure?.values?.assigneeId ?? assignee?.id ?? ""
-                  }
-                  options={[
-                    { value: "", label: "Sem responsável" },
-                    ...members.map((member) => ({
-                      value: member.id,
-                      label: member.name,
-                    })),
-                  ]}
-                  errors={failure?.fieldErrors?.assigneeId}
-                />
-                <SubmitButton variant="secondary" pendingLabel="Salvando…">
-                  Atribuir
-                </SubmitButton>
-              </div>
-            </>
-          )}
-        </ActionForm>
-      ) : null}
+      </ActionForm>
+      {assignee && !assignee.hasAccess ? <NoAccess /> : null}
     </div>
   );
 }

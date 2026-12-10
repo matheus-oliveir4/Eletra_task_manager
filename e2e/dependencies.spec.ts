@@ -70,7 +70,6 @@ test("D20 a D23: liga, impede o andamento, aparece na lista e desfaz pela tela",
   await openTab(page, "Detalhes");
   const status = page.getByRole("form", { name: "Mudar status" });
   await chooseOption(page, status.getByLabel("Status"), "Em andamento");
-  await status.getByRole("button", { name: "Mudar status" }).click();
   await expect(status).toContainText(`Aguardando T-${design}.`);
 
   // A outra ponta mostra a mesma ligação, em Libera.

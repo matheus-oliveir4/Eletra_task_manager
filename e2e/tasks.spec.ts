@@ -16,7 +16,6 @@ const tasksUrl = (id: string) => `/projetos/${id}/tarefas`;
 async function changeStatus(page: Page, status: string) {
   const form = page.getByRole("form", { name: "Mudar status" });
   await chooseOption(page, form.getByLabel("Status"), status);
-  await form.getByRole("button", { name: "Mudar status" }).click();
   await expect(page.getByText("Status atualizado.")).toBeVisible();
 }
 
@@ -181,7 +180,9 @@ test("convidado responsável muda o status e não edita os dados da tarefa", asy
 
   await openTask(g.page, id, number);
   await expect(g.page.getByText("Editar dados da tarefa")).toHaveCount(0);
-  await expect(g.page.getByLabel("Novo responsável")).toHaveCount(0);
+  await expect(
+    g.page.getByRole("combobox", { name: "Responsável" }),
+  ).toHaveCount(0);
   await changeStatus(g.page, "Em andamento");
   await g.page.reload();
   await expect(
@@ -273,6 +274,68 @@ test("filtro pelo popover vira chip removível na URL GET; a primeira tarefa apa
 
   await a.context.close();
 });
+test("edição na lista: status e responsável gravam pela célula, com o foco acompanhando, e persistem", async ({
+  browser,
+}, testInfo) => {
+  test.slow();
+  const retry = testInfo.retry;
+  const owner = person("E2E4901", retry, "Ana Gestora Célula");
+  const mate = person("E2E4902", retry, "Bia Campo Célula");
+  const space = `Espaço Célula R${retry}`;
+
+  const a = await signedInUser(browser, owner, "MEMBER");
+  const b = await signedInUser(browser, mate, "MEMBER");
+  await createSpaceViaMaster(browser, space);
+  const id = await createProjectViaUi(
+    a.page,
+    `Projeto Célula R${retry}`,
+    space,
+  );
+  await shareWithPerson(a.page, id, mate, "EDIT");
+  const number = await createTaskViaUi(a.page, id, {
+    title: "Ajustar o relé de proteção",
+  });
+  const page = a.page;
+  const status = (name: string) =>
+    page.getByRole("combobox", { name: `Status de T-${number}: ${name}` });
+  const assignee = (name: string) =>
+    page.getByRole("combobox", {
+      name: `Responsável de T-${number}: ${name}`,
+    });
+
+  // Agrupada por status: ao gravar, a linha muda de grupo e o foco vai junto. Esperar pelo grupo: o valor
+  // novo aparece antes (otimista), com a célula ainda gravando e sem abrir.
+  const inGroup = (group: string) =>
+    page
+      .getByRole("region", { name: new RegExp(`^${group}`) })
+      .getByRole("combobox", { name: `Status de T-${number}: ${group}` });
+  await page.goto(`${tasksUrl(id)}?agrupar=status`);
+  await chooseOption(page, status("A fazer"), "Em andamento");
+  await expect(inGroup("Em andamento")).toBeFocused({ timeout: 20_000 });
+
+  // Pelo teclado; Esc não grava.
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("option", { name: "A fazer" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(status("Em andamento")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("option", { name: "A fazer" })).toBeVisible();
+  await page.keyboard.press("Home");
+  await page.keyboard.press("Enter");
+  await expect(inGroup("A fazer")).toBeFocused({ timeout: 20_000 });
+
+  await chooseOption(page, assignee("Sem responsável"), mate.name);
+  await expect(page.getByText("Responsável atualizado.")).toBeVisible();
+  await expect(assignee(mate.name)).toBeFocused();
+
+  await page.reload();
+  await expect(status("A fazer")).toBeVisible();
+  await expect(assignee(mate.name)).toBeVisible();
+
+  await a.context.close();
+  await b.context.close();
+});
+
 test("link direto de tarefa sem acesso ao projeto é 404", async ({
   browser,
 }, testInfo) => {

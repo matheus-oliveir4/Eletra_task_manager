@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown } from "lucide-react";
+import { Calendar, ChevronDown, CircleDashed, Flag, User } from "lucide-react";
 import { useState } from "react";
 import { cn } from "cn";
 import { SelectGroupCheckbox } from "@/components/tasks/batch-selection";
@@ -19,6 +19,14 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import type { TaskGroup } from "@/server/tasks/queries";
+
+/** Colunas depois de Tarefa, com o ícone do protótipo. */
+const COLUMNS = [
+  { name: "Status", Icon: CircleDashed },
+  { name: "Responsável", Icon: User },
+  { name: "Prioridade", Icon: Flag },
+  { name: "Vencimento", Icon: Calendar },
+];
 
 const countLabel = (count: number) =>
   count === 1 ? "1 tarefa" : `${count} tarefas`;
@@ -108,10 +116,14 @@ export function TaskGroupSection({
                 >
                   Tarefa
                 </TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Responsável</TableHead>
-                <TableHead>Prioridade</TableHead>
-                <TableHead>Vencimento</TableHead>
+                {COLUMNS.map(({ name, Icon }) => (
+                  <TableHead key={name}>
+                    <span className="inline-flex items-center gap-1.5">
+                      <Icon className="size-3.5" aria-hidden />
+                      {name}
+                    </span>
+                  </TableHead>
+                ))}
               </TableRow>
             </TableHeader>
             <TableBody>

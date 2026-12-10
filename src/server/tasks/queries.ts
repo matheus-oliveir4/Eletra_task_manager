@@ -91,6 +91,8 @@ export type TaskRow = {
   waiting: boolean;
   archived: boolean;
   labels: LabelChip[];
+  /** O que o ator pode mudar nesta linha (edição na célula): andamento e dados. */
+  can: { progress: boolean; update: boolean };
   subtasks: TaskRow[];
 };
 
@@ -134,25 +136,56 @@ const pendingWaitWhere = {
   },
 } satisfies Prisma.TaskDependencyWhereInput;
 
-const rowSelect = {
-  id: true,
-  number: true,
-  title: true,
-  depth: true,
-  version: true,
-  parentId: true,
-  listId: true,
-  priority: true,
-  dueDate: true,
-  blockedAt: true,
-  archivedAt: true,
-  status: statusSelect,
-  assignee: { select: { id: true, name: true } },
-  labelAssignments: { select: { label: labelChipSelect } },
-  predecessorLinks: { where: pendingWaitWhere, select: { id: true }, take: 1 },
-} satisfies Prisma.TaskSelect;
+/** Da linha dos colaboradores só vem a do próprio ator, para saber se está envolvido. */
+const rowSelect = (actorId: string) =>
+  ({
+    id: true,
+    number: true,
+    title: true,
+    depth: true,
+    version: true,
+    parentId: true,
+    listId: true,
+    priority: true,
+    dueDate: true,
+    blockedAt: true,
+    archivedAt: true,
+    status: statusSelect,
+    assignee: { select: { id: true, name: true } },
+    labelAssignments: { select: { label: labelChipSelect } },
+    predecessorLinks: {
+      where: pendingWaitWhere,
+      select: { id: true },
+      take: 1,
+    },
+    collaborators: { where: { userId: actorId }, select: { userId: true } },
+  }) satisfies Prisma.TaskSelect;
 
-type RowData = Prisma.TaskGetPayload<{ select: typeof rowSelect }>;
+type RowData = Prisma.TaskGetPayload<{
+  select: ReturnType<typeof rowSelect>;
+}>;
+
+/** Quem está vendo a lista, para o `can` de cada linha. */
+type RowViewer = {
+  actor: Actor;
+  permission: ProjectPermission | null;
+  /** Projeto arquivado. */
+  archived: boolean;
+};
+
+function rowCan(viewer: RowViewer, task: RowData): TaskRow["can"] {
+  const target = {
+    permission: viewer.permission,
+    archived: viewer.archived,
+    taskArchived: Boolean(task.archivedAt),
+    involved:
+      task.assignee?.id === viewer.actor.id || task.collaborators.length > 0,
+  };
+  return {
+    progress: can(viewer.actor, "task.progress", target),
+    update: can(viewer.actor, "task.update", target),
+  };
+}
 
 /** D10: vencimento (sem data por último) e depois número. */
 const taskOrder: Prisma.TaskOrderByWithRelationInput[] = [
@@ -168,7 +201,7 @@ async function organizationToday(actor: Actor): Promise<string> {
   return todayInTimeZone(org.timezone);
 }
 
-function toRow(task: RowData, today: string): TaskRow {
+function toRow(task: RowData, today: string, viewer: RowViewer): TaskRow {
   const dueDate = dateToDateOnly(task.dueDate);
   return {
     id: task.id,
@@ -185,6 +218,7 @@ function toRow(task: RowData, today: string): TaskRow {
     waiting: task.predecessorLinks.length > 0,
     archived: Boolean(task.archivedAt),
     labels: sortedChips(task.labelAssignments.map((row) => row.label)),
+    can: rowCan(viewer, task),
     subtasks: [],
   };
 }
@@ -295,13 +329,14 @@ function attachSubtasks(
   roots: TaskRow[],
   descendants: RowData[],
   today: string,
+  viewer: RowViewer,
 ): void {
   const byId = new Map<string, TaskRow>(roots.map((row) => [row.id, row]));
   const sorted = [...descendants].sort((a, b) => a.depth - b.depth);
   for (const task of sorted) {
     const parent = task.parentId ? byId.get(task.parentId) : undefined;
     if (!parent) continue;
-    const row = toRow(task, today);
+    const row = toRow(task, today, viewer);
     parent.subtasks.push(row);
     byId.set(row.id, row);
   }
@@ -390,7 +425,7 @@ export async function listTasks(
       },
       orderBy: taskOrder,
       take: TASK_LIST_LIMIT + 1,
-      select: rowSelect,
+      select: rowSelect(actor.id),
     }),
     db.taskStatus.findMany({
       where: { projectId: project.id },
@@ -405,9 +440,10 @@ export async function listTasks(
     membersOf(project),
   ]);
 
+  const viewer = { actor, permission, archived };
   const kept = roots.slice(0, TASK_LIST_LIMIT);
   const rootRows = kept.map((task) => ({
-    ...toRow(task, today),
+    ...toRow(task, today, viewer),
     listId: task.listId,
   }));
   const ids = kept.map((task) => task.id);
@@ -429,9 +465,9 @@ export async function listTasks(
             ],
           },
           orderBy: taskOrder,
-          select: rowSelect,
+          select: rowSelect(actor.id),
         });
-  attachSubtasks(rootRows, descendants, today);
+  attachSubtasks(rootRows, descendants, today, viewer);
 
   // Listas arquivadas aparecem como grupo só quando têm tarefas no resultado (ex.: filtro de arquivadas).
   const usedLists = new Set(rootRows.map((row) => row.listId));
@@ -686,7 +722,7 @@ export async function getTaskDetail(
         ],
       },
       orderBy: taskOrder,
-      select: { ...rowSelect, estimateMinutes: true },
+      select: { ...rowSelect(actor.id), estimateMinutes: true },
     }),
     db.taskStatus.findMany({
       where: { projectId: project.id },
@@ -807,13 +843,15 @@ export async function getTaskDetail(
     hasAccess: memberIds.has(user.id),
   });
 
+  const viewer = { actor, permission, archived: Boolean(project.archivedAt) };
   const children = descendants
     .filter((row) => row.parentId === task.id)
-    .map((row) => toRow(row, today));
+    .map((row) => toRow(row, today, viewer));
   attachSubtasks(
     children,
     descendants.filter((row) => row.parentId !== task.id),
     today,
+    viewer,
   );
   const progress = summarizeProgress(
     descendants.map((row) => {

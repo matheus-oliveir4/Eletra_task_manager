@@ -27,6 +27,52 @@ type PersonFieldProps = SelectFieldProps & {
   emptyText?: string;
 };
 
+/** A lista com busca, sem o campo em volta: a célula da tabela usa a mesma. */
+export function PersonCommand({
+  options,
+  value,
+  searchPlaceholder = "Buscar por nome ou matrícula",
+  emptyText = "Nenhuma pessoa encontrada.",
+  onSelect,
+}: {
+  options: SelectFieldProps["options"];
+  value: string;
+  searchPlaceholder?: string;
+  emptyText?: string;
+  onSelect: (value: string) => void;
+}) {
+  return (
+    <Command
+      defaultValue={toRadix(value)}
+      filter={(_value, search, keywords) =>
+        matchesSearch(keywords?.join(" ") ?? "", search) ? 1 : 0
+      }
+    >
+      <CommandInput
+        placeholder={searchPlaceholder}
+        aria-label={searchPlaceholder}
+      />
+      <CommandList>
+        <CommandEmpty>{emptyText}</CommandEmpty>
+        <CommandGroup>
+          {options.map((option) => (
+            <CommandItem
+              key={option.value}
+              value={toRadix(option.value)}
+              keywords={[option.label]}
+              disabled={option.disabled}
+              data-checked={option.value === value}
+              onSelect={() => onSelect(option.value)}
+            >
+              {option.label}
+            </CommandItem>
+          ))}
+        </CommandGroup>
+      </CommandList>
+    </Command>
+  );
+}
+
 /**
  * Seletor com busca, para listas que crescem (pessoas e equipes). Mesma API do SelectField; a busca
  * ignora acento e maiúsculas e procura em todo o rótulo (nome e, quando aparece, matrícula).
@@ -108,37 +154,16 @@ export function PersonField({
           align="start"
           className="w-(--radix-popover-trigger-width) min-w-60 p-0"
         >
-          <Command
-            defaultValue={toRadix(current)}
-            filter={(_value, search, keywords) =>
-              matchesSearch(keywords?.join(" ") ?? "", search) ? 1 : 0
-            }
-          >
-            <CommandInput
-              placeholder={searchPlaceholder}
-              aria-label={searchPlaceholder}
-            />
-            <CommandList>
-              <CommandEmpty>{emptyText}</CommandEmpty>
-              <CommandGroup>
-                {options.map((option) => (
-                  <CommandItem
-                    key={option.value}
-                    value={toRadix(option.value)}
-                    keywords={[option.label]}
-                    disabled={option.disabled}
-                    data-checked={option.value === current}
-                    onSelect={() => {
-                      setCurrent(option.value);
-                      setOpen(false);
-                    }}
-                  >
-                    {option.label}
-                  </CommandItem>
-                ))}
-              </CommandGroup>
-            </CommandList>
-          </Command>
+          <PersonCommand
+            options={options}
+            value={current}
+            searchPlaceholder={searchPlaceholder}
+            emptyText={emptyText}
+            onSelect={(next) => {
+              setCurrent(next);
+              setOpen(false);
+            }}
+          />
         </PopoverContent>
       </Popover>
       <input

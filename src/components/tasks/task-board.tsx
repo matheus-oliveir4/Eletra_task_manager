@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import {
   startTransition,
   useMemo,
@@ -8,9 +7,8 @@ import {
   useState,
   type DragEvent,
 } from "react";
-import { toast } from "sonner";
 import { cn } from "cn";
-import { useSafeAction } from "@/components/forms/use-safe-action";
+import { useToastAction } from "@/components/forms/use-toast-action";
 import { BoardCard } from "@/components/tasks/board-card";
 import { QuickCreate } from "@/components/tasks/quick-create";
 import { StatusBadge } from "@/components/tasks/status-badge";
@@ -45,23 +43,10 @@ export function TaskBoard({
   /** Rodapé de criação em cada coluna (só por lista: a action não recebe status). */
   footerCreate: boolean;
 }) {
-  const router = useRouter();
-  // O aviso sai aqui, quando o resultado é conhecido: sucesso e recusa viram toast; conflito recarrega a versão atual.
-  const [, formAction, pending] = useSafeAction(async (previous, data) => {
-    let result;
-    try {
-      result = await changeTaskStatusAction(previous, data);
-    } catch (error) {
-      toast.error("Não foi possível mudar o status. Tente de novo.");
-      throw error;
-    }
-    if (result.status === "success") toast.success(result.message);
-    else if (result.status === "error") {
-      toast.error(result.message);
-      if (result.conflict) router.refresh();
-    }
-    return result;
-  });
+  const [formAction, pending] = useToastAction(
+    changeTaskStatusAction,
+    "Não foi possível mudar o status. Tente de novo.",
+  );
   const [moves, addMove] = useOptimistic<Record<string, string>, Move>(
     {},
     (current, move) => ({ ...current, [move.taskId]: move.statusId }),

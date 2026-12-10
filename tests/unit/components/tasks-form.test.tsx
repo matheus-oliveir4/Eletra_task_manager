@@ -367,7 +367,7 @@ describe("controles do detalhe", () => {
     hasAccess,
   });
 
-  it("contrato: mudar status envia tarefa, versão e status", async () => {
+  it("contrato: escolher o status já grava, com tarefa e versão, sem botão", async () => {
     actions.changeTaskStatusAction.mockResolvedValue({
       status: "success",
       message: "Status atualizado.",
@@ -389,7 +389,7 @@ describe("controles do detalhe", () => {
       screen.getByLabelText("Status"),
       "Em andamento",
     );
-    await userEvent.click(screen.getByRole("button", { name: "Mudar status" }));
+    expect(screen.queryByRole("button", { name: "Mudar status" })).toBeNull();
     const data = sentData(actions.changeTaskStatusAction);
     expect(keysOf(data)).toEqual(shapeKeys(statusChangeSchema));
     expect(statusChangeSchema.parse(Object.fromEntries(data))).toEqual({
@@ -402,7 +402,7 @@ describe("controles do detalhe", () => {
     );
   });
 
-  it("contrato: atribuir envia tarefa, versão e pessoa; sem permissão só mostra o nome", async () => {
+  it("contrato: escolher o responsável já grava; sem permissão só mostra o nome", async () => {
     actions.assignTaskAction.mockResolvedValue({
       status: "error",
       message: "Esta pessoa não tem acesso ao projeto.",
@@ -419,12 +419,8 @@ describe("controles do detalhe", () => {
         timeZone={timeZone}
       />,
     );
-    await chooseOption(
-      userEvent,
-      screen.getByLabelText("Novo responsável"),
-      "Caio",
-    );
-    await userEvent.click(screen.getByRole("button", { name: "Atribuir" }));
+    await chooseOption(userEvent, screen.getByLabelText("Responsável"), "Caio");
+    expect(screen.queryByRole("button", { name: "Atribuir" })).toBeNull();
     const data = sentData(actions.assignTaskAction);
     expect(keysOf(data)).toEqual(shapeKeys(assignSchema));
     expect(assignSchema.parse(Object.fromEntries(data))).toEqual({
@@ -447,8 +443,24 @@ describe("controles do detalhe", () => {
         timeZone={timeZone}
       />,
     );
-    expect(screen.queryByRole("button", { name: "Atribuir" })).toBeNull();
+    expect(screen.queryByRole("combobox")).toBeNull();
     expect(screen.getByText("Sem acesso ao projeto")).toBeInTheDocument();
+  });
+
+  it("responsável que perdeu o acesso continua escolhido, marcado, e nada é gravado sozinho", () => {
+    render(
+      <AssigneePicker
+        taskId="t1"
+        version={2}
+        assignee={person("u9", "Dora", false)}
+        members={members}
+        canEdit
+        timeZone={timeZone}
+      />,
+    );
+    expect(screen.getByLabelText("Responsável")).toHaveTextContent("Dora");
+    expect(screen.getByText("Sem acesso ao projeto")).toBeInTheDocument();
+    expect(actions.assignTaskAction).not.toHaveBeenCalled();
   });
 
   it("contrato: colaboradores adiciona quem não está na tarefa e remove pelo nome", async () => {

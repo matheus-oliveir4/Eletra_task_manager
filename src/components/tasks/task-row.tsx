@@ -6,6 +6,11 @@ import { useState } from "react";
 import { cn } from "cn";
 import { ProjectPriorityBadge } from "@/components/projects/project-badges";
 import { SelectTaskCheckbox } from "@/components/tasks/batch-selection";
+import {
+  AssigneeCell,
+  AssigneeValue,
+  StatusCell,
+} from "@/components/tasks/cell-editors";
 import { LabelChips } from "@/components/tasks/label-chip";
 import { StatusBadge } from "@/components/tasks/status-badge";
 import { TaskFlags, TaskNumber } from "@/components/tasks/task-badges";
@@ -134,11 +139,17 @@ export function TaskTableRows({
           </div>
         </TableCell>
         <TableCell className="py-0">
-          <StatusBadge name={row.status.name} color={row.status.color} />
+          {row.can.progress ? (
+            <StatusCell row={row} />
+          ) : (
+            <StatusBadge name={row.status.name} color={row.status.color} />
+          )}
         </TableCell>
         <TableCell className="py-0">
-          {row.assignee?.name ?? (
-            <span className="text-muted-foreground">Sem responsável</span>
+          {row.can.update ? (
+            <AssigneeCell row={row} />
+          ) : (
+            <AssigneeValue name={row.assignee?.name ?? null} />
           )}
         </TableCell>
         <TableCell className="py-0">

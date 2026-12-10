@@ -336,6 +336,127 @@ test("edição na lista: status e responsável gravam pela célula, com o foco a
   await b.context.close();
 });
 
+test("edição na lista: prioridade, vencimento e etiquetas gravam pela célula e no painel, e persistem", async ({
+  browser,
+}, testInfo) => {
+  test.slow();
+  const retry = testInfo.retry;
+  const owner = person("E2E5001", retry, "Ana Gestora Planejamento");
+  const space = `Espaço Planejamento R${retry}`;
+
+  const a = await signedInUser(browser, owner, "MEMBER");
+  await createSpaceViaMaster(browser, space);
+  const page = a.page;
+  const id = await createProjectViaUi(
+    page,
+    `Projeto Planejamento R${retry}`,
+    space,
+  );
+  await page.goto(`/projetos/${id}/configuracoes`);
+  await page.locator("#etiqueta-nova-nome").fill("Cliente prioritário");
+  await page.getByRole("button", { name: "Criar etiqueta" }).click();
+  await expect(page.getByRole("list", { name: "Etiquetas" })).toContainText(
+    "Cliente prioritário",
+  );
+  const first = await createTaskViaUi(page, id, {
+    title: "Calibrar o medidor",
+    dueDate: "2027-03-10",
+  });
+  const second = await createTaskViaUi(page, id, {
+    title: "Emitir o laudo",
+    dueDate: "2027-04-10",
+  });
+
+  const priority = (name: string) =>
+    page.getByRole("combobox", { name: `Prioridade de T-${first}: ${name}` });
+  const due = (number: number, value: string) =>
+    page.getByRole("button", { name: `Vencimento de T-${number}: ${value}` });
+  const dueInput = page.getByLabel(`Vencimento de T-${first}`, {
+    exact: true,
+  });
+  const labels = (names: string) =>
+    page.getByRole("button", { name: `Etiquetas de T-${first}: ${names}` });
+  const titles = page.locator("tbody a[data-tarefa]");
+
+  await page.goto(tasksUrl(id));
+  await chooseOption(page, priority("Média"), "Crítica");
+  await expect(page.getByText("Prioridade atualizada.")).toBeVisible();
+  await expect(priority("Crítica")).toBeFocused();
+  // O valor novo aparece antes (otimista): a próxima edição da mesma tarefa só depois de gravar, senão
+  // vai com a versão antiga.
+  await expect(priority("Crítica")).not.toHaveAttribute("aria-busy", "true");
+
+  // Pelo teclado, o vencimento novo muda a linha de posição e o foco vai junto; Esc não grava.
+  await expect(titles).toHaveText(["Calibrar o medidor", "Emitir o laudo"]);
+  await due(first, "10/03/2027").focus();
+  await page.keyboard.press("Enter");
+  await dueInput.fill("2027-06-30");
+  await page.keyboard.press("Escape");
+  await expect(due(first, "10/03/2027")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await dueInput.fill("2027-05-10");
+  await page.keyboard.press("Enter");
+  await expect(titles).toHaveText(["Emitir o laudo", "Calibrar o medidor"], {
+    timeout: 20_000,
+  });
+  await expect(due(first, "10/05/2027")).toBeFocused();
+
+  // Sair do campo também grava.
+  await due(second, "10/04/2027").click();
+  await page
+    .getByLabel(`Vencimento de T-${second}`, { exact: true })
+    .fill("2027-04-20");
+  await page.getByRole("heading", { level: 1 }).click();
+  await expect(due(second, "20/04/2027")).toBeVisible();
+
+  await labels("Sem etiquetas").click();
+  await page.getByRole("checkbox", { name: "Cliente prioritário" }).check();
+  await page.getByRole("button", { name: "Aplicar etiquetas" }).click();
+  await expect(page.getByText("Etiquetas salvas.")).toBeVisible();
+  await expect(labels("Cliente prioritário")).toBeFocused();
+
+  await page.reload();
+  await expect(priority("Crítica")).toBeVisible();
+  await expect(due(first, "10/05/2027")).toBeVisible();
+  await expect(due(second, "20/04/2027")).toBeVisible();
+  await expect(labels("Cliente prioritário")).toBeVisible();
+
+  // No painel: Esc com mudança só desfaz; sem mudança fecha.
+  await page.locator(`a[data-tarefa="${first}"]:visible`).first().click();
+  const panel = page.getByRole("dialog");
+  await expect(panel).toBeVisible({ timeout: 20_000 });
+  await chooseOption(
+    page,
+    panel.getByRole("combobox", { name: "Prioridade", exact: true }),
+    "Baixa",
+  );
+  // Primeira action pela rota do painel: no `next dev` passa dos 5 s padrão.
+  await expect(page.getByText("Prioridade atualizada.")).toBeVisible({
+    timeout: 20_000,
+  });
+  await expect(
+    panel.getByRole("form", { name: "Mudar prioridade" }),
+  ).not.toHaveAttribute("aria-busy", "true");
+  const panelDue = panel.getByLabel("Vencimento", { exact: true });
+  await panelDue.focus();
+  await panelDue.fill("2027-07-01");
+  await page.keyboard.press("Escape");
+  await expect(panelDue).toHaveValue("2027-05-10");
+  await expect(panel).toBeVisible();
+  await panelDue.fill("2027-07-01");
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("Vencimento atualizado.").first()).toBeVisible({
+    timeout: 20_000,
+  });
+  await expect(panelDue).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(panel).toBeHidden();
+  await expect(due(first, "01/07/2027")).toBeVisible();
+  await expect(priority("Baixa")).toBeVisible();
+
+  await a.context.close();
+});
+
 test("link direto de tarefa sem acesso ao projeto é 404", async ({
   browser,
 }, testInfo) => {

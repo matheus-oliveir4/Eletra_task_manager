@@ -48,9 +48,12 @@ import {
   toggleChecklistItem,
   updateChecklistItem,
 } from "@/server/tasks/checklist";
-import { addDependency, removeDependency } from "@/server/tasks/dependencies";
+import {
+  addDependency,
+  removeDependency,
+  type DateImpact,
+} from "@/server/tasks/dependencies";
 import { batchUpdate } from "@/server/tasks/batch";
-import type { DateImpact } from "@/server/tasks/dependencies";
 import { duplicateTask } from "@/server/tasks/duplicate";
 import { setTaskFieldValue } from "@/server/tasks/fields";
 import { setTaskLabels } from "@/server/tasks/labels";

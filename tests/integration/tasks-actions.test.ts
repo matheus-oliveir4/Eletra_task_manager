@@ -1032,29 +1032,6 @@ describe.each<{
   });
 });
 
-describe("listTasks: o que cada pessoa edita na linha", () => {
-  it("editor tudo; envolvido sem edição só o andamento; visualizador nada", async () => {
-    const w = await world();
-    await createTask({
-      projectId: w.project.id,
-      createdById: w.manager.id,
-      assigneeId: w.guest.id,
-    });
-    for (const [user, expected] of [
-      [w.editor, { progress: true, update: true, labels: true }],
-      [w.guest, { progress: true, update: false, labels: false }],
-      [w.viewer, { progress: false, update: false, labels: false }],
-    ] as const) {
-      const list = await listTasks(
-        asActor(user),
-        w.project.id,
-        parseTaskListFilters({}),
-      );
-      expect(list.groups[0].rows[0].can).toEqual(expected);
-    }
-  });
-});
-
 describe("changeTaskDueDateAction: datas", () => {
   const send = (taskId: string, dueDate: string) =>
     changeTaskDueDateAction(IDLE, form({ taskId, version: "1", dueDate }));
@@ -1301,9 +1278,9 @@ describe("listTasks", () => {
           .map((row) => [row.title, row.can]),
       );
 
-    const all = { progress: true, update: true };
-    const progress = { progress: true, update: false };
-    const none = { progress: false, update: false };
+    const all = { progress: true, update: true, labels: true };
+    const progress = { progress: true, update: false, labels: false };
+    const none = { progress: false, update: false, labels: false };
     expect(await canOf(w.editor)).toEqual({
       "Da Vera": all,
       "Com a Vera": all,

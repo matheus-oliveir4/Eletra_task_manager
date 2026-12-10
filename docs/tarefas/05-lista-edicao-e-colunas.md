@@ -16,6 +16,7 @@ checklist visual em `docs/design/layout.md`; referência em `docs/design/prototi
   leitura e sem campos personalizados (edição pelo painel). **D2** no painel, status e responsável gravam ao
   escolher, sem os botões "Mudar status" e "Atribuir". **D3** na Etapa 3, "+ Nova tarefa" vira linha da própria
   tabela, ao lado das somas.
+- 2026-12-10 (pessoa): **D4** etiquetas editáveis na linha, ao lado do título, na Etapa 2.
 
 ## Estado
 
@@ -38,8 +39,15 @@ checklist visual em `docs/design/layout.md`; referência em `docs/design/prototi
     inteira e 7 que estouraram a espera com a máquina carregada (31 min de suíte, 1,2 GB livres) passaram
     isolados (56/56 nos 5 arquivos). E2E 98/101 na suíte inteira; os 3 restantes falharam no preparo (link de
     convite do master, mais de 20 s) e passaram isolados.
-- **Próximo passo:** validação da pessoa no Preview; depois Etapa 2 (prioridade e vencimento na célula e no
-  painel), numa sessão nova.
+  - 2026-12-10: push `71d3fbc..ab790c0`; CI `verificar` verde. **Deploy Preview falhou** na Vercel
+    (`dpl_2aCtX4xqGFTpVpJvaRgG6mJPgAwW`) com "internal Vercel error" (tela do deploy, vista pela pessoa), sem
+    duração nem log de build: falha da Vercel, não do código.
+  - 2026-12-10: Redeploy do mesmo commit pela pessoa, sem cache: `Deployment completed` (log colado por ela). O
+    status no GitHub continuou mostrando a falha antiga.
+- 2026-12-10: **Etapa 1 validada pela pessoa no Preview. Concluída.** A pessoa aprovou também a inclusão das
+  etiquetas na Etapa 2 (D4).
+- **Próximo passo:** Etapa 2 (prioridade e vencimento na célula e no painel, e etiquetas na linha), numa sessão
+  nova.
 
 ## Pendências da Etapa 1
 

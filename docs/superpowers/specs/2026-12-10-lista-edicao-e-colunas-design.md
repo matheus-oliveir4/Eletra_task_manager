@@ -7,7 +7,7 @@ em `docs/tarefas/05-lista-edicao-e-colunas.md`.
 
 ## Objetivo
 
-Mudar status, responsável, prioridade, vencimento e campos personalizados sem abrir a tarefa, ver os campos do
+Mudar status, responsável, prioridade, vencimento, etiquetas e campos personalizados sem abrir a tarefa, ver os campos do
 projeto como colunas da lista, com soma, e criar uma coluna sem sair da tela.
 
 ## Referências de design
@@ -35,11 +35,15 @@ projeto como colunas da lista, com soma, e criar uma coluna sem sair da tela.
 | Responsável | pessoa, com busca | `task.update` | `assignTaskAction` |
 | Prioridade | seleção | `task.update` | **nova** |
 | Vencimento | data | `task.update` | **nova** |
+| Etiquetas (ao lado do título) | busca, caixas de seleção e "Aplicar etiquetas" | `task.labels` | `setTaskLabelsAction` |
 | Campo personalizado | pelo tipo | `task.fields` | `setTaskFieldValueAction` |
 
 - Texto e seleção múltipla abrem num `Popover` (o protótipo edita dentro da célula; aqui o texto aceita várias
   linhas e a lista de opções quebraria a linha única da L4). Caixa de seleção marca direto na célula.
 - Cabeçalhos com ícone e responsável com avatar de iniciais, como no protótipo.
+- Etiquetas continuam na célula da tarefa, ao lado do título (L4), sem coluna própria. Clicar nelas abre a
+  mesma escolha do painel; sem etiqueta, um botão discreto com ícone no mesmo lugar. Sem permissão, ou sem
+  nenhuma etiqueta ativa no projeto e nenhuma na tarefa, nada muda.
 
 ### R2. Prioridade e vencimento
 
@@ -74,7 +78,7 @@ projeto como colunas da lista, com soma, e criar uma coluna sem sair da tela.
 
 ## Critérios de aceite
 
-1. Cada célula da tabela de R1 grava e persiste após recarregar, pelo mouse e pelo teclado (E2E); Esc não grava
+1. Cada célula da tabela de R1 (e as etiquetas) grava e persiste após recarregar, pelo mouse e pelo teclado (E2E); Esc não grava
    (unitário).
 2. Sem permissão não há botão de edição, e a action recusa (integração): editor, envolvido sem edição,
    visualizador, projeto e tarefa arquivados.
@@ -96,7 +100,7 @@ acabamentos anotados na Tarefa 04.
 Uma etapa por sessão, sem subagentes, TDD, com verificação completa e validação no Preview ao fim de cada uma.
 
 1. Status e responsável na célula, ícones e avatar (R1).
-2. Prioridade e vencimento: actions novas, célula e painel (R2).
+2. Prioridade e vencimento (actions novas, célula e painel, R2) e etiquetas na linha (R1).
 3. Colunas de campos com edição e soma (R3).
 4. Diálogo "Nova coluna" (R4) e fechamento.
 
@@ -107,3 +111,4 @@ Uma etapa por sessão, sem subagentes, TDD, com verificação completa e valida�
 - **D2. Painel.** Status e responsável gravam ao escolher, como no protótipo, sem "Mudar status" e "Atribuir"
   (Etapa 1).
 - **D3. Rodapé do grupo.** "+ Nova tarefa" vira uma linha da própria tabela, ao lado das somas (Etapa 3).
+- **D4. Etiquetas.** Editáveis na linha, ao lado do título, na Etapa 2 junto com prioridade e vencimento.

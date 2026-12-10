@@ -14,6 +14,8 @@ import {
   collaboratorSchema,
   convertItemSchema,
   createTaskSchema,
+  dueDateChangeSchema,
+  priorityChangeSchema,
   quickCreateSchema,
   removeChecklistItemSchema,
   reorderChecklistSchema,
@@ -48,6 +50,7 @@ import {
 } from "@/server/tasks/checklist";
 import { addDependency, removeDependency } from "@/server/tasks/dependencies";
 import { batchUpdate } from "@/server/tasks/batch";
+import type { DateImpact } from "@/server/tasks/dependencies";
 import { duplicateTask } from "@/server/tasks/duplicate";
 import { setTaskFieldValue } from "@/server/tasks/fields";
 import { setTaskLabels } from "@/server/tasks/labels";
@@ -58,6 +61,7 @@ import {
   blockTask,
   changeTaskStatus,
   createTask,
+  patchTask,
   quickCreateTask,
   removeCollaborator,
   restoreTask,
@@ -74,11 +78,14 @@ function revalidateTasks(projectId: string) {
   revalidatePath(`/projetos/${projectId}`, "layout");
 }
 
-/** Sessão → Zod → serviço → revalidação → FormState. */
+/**
+ * Sessão → Zod → serviço → revalidação → FormState. D24: quando o serviço devolve as tarefas afetadas,
+ * nada foi gravado e a tela pede a confirmação.
+ */
 async function run<S extends z.ZodType>(
   formData: FormData,
   schema: S,
-  service: (actor: Actor, input: z.output<S>) => Promise<TaskRef>,
+  service: (actor: Actor, input: z.output<S>) => Promise<TaskRef | DateImpact>,
   message: (ref: TaskRef) => string,
 ): Promise<FormState<{ number: number }>> {
   const actor = await requireUser();
@@ -87,6 +94,7 @@ async function run<S extends z.ZodType>(
   if (!parsed.success) return validationError(parsed.error, values);
   try {
     const ref = await service(actor, parsed.data);
+    if ("affected" in ref) return { ...ref, values };
     revalidateTasks(ref.projectId);
     return {
       status: "success",
@@ -138,22 +146,33 @@ export async function updateTaskAction(
   _prev: FormState,
   formData: FormData,
 ): Promise<FormState> {
-  const actor = await requireUser();
-  const values = formValues(formData);
-  const parsed = updateTaskSchema.safeParse(values);
-  if (!parsed.success) return validationError(parsed.error, values);
-  try {
-    const result = await updateTask(actor, parsed.data);
-    if ("affected" in result) return { ...result, values };
-    revalidateTasks(result.projectId);
-    return {
-      status: "success",
-      message: "Tarefa salva.",
-      data: { number: result.number },
-    };
-  } catch (error) {
-    return toErrorState(error, values);
-  }
+  return run(formData, updateTaskSchema, updateTask, () => "Tarefa salva.");
+}
+
+/** Prioridade na célula e no painel: muda só esse campo. */
+export async function changeTaskPriorityAction(
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  return run(
+    formData,
+    priorityChangeSchema,
+    patchTask,
+    () => "Prioridade atualizada.",
+  );
+}
+
+/** Vencimento na célula e no painel: muda só esse campo, com a confirmação de D24. */
+export async function changeTaskDueDateAction(
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  return run(
+    formData,
+    dueDateChangeSchema,
+    patchTask,
+    () => "Vencimento atualizado.",
+  );
 }
 
 export async function assignTaskAction(

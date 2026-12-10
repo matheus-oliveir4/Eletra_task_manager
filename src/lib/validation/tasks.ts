@@ -75,6 +75,9 @@ const taskFieldsObject = z.object({
   estimate: estimateSchema,
 });
 
+export const DUE_BEFORE_START_MESSAGE =
+  "O vencimento não pode ser anterior ao início.";
+
 /** O vencimento não pode ser anterior ao início (datas ISO se comparam como texto). */
 function withDateOrder<
   T extends z.ZodType<{ startDate: string | null; dueDate: string | null }>,
@@ -83,7 +86,7 @@ function withDateOrder<
     (data) =>
       !data.startDate || !data.dueDate || data.dueDate >= data.startDate,
     {
-      message: "O vencimento não pode ser anterior ao início.",
+      message: DUE_BEFORE_START_MESSAGE,
       path: ["dueDate"],
     },
   );
@@ -130,17 +133,19 @@ export const quickCreateSchema = z.object({
 });
 export type QuickCreateInput = z.infer<typeof quickCreateSchema>;
 
+/** D24: confirma o vencimento depois do início de sucessoras. */
+const confirmImpactSchema = z
+  .enum(["", "true"])
+  .optional()
+  .transform((value) => value === "true");
+
 /** A lista só vale para a tarefa principal; na subtarefa o serviço ignora o campo (D5). */
 export const updateTaskSchema = withDateOrder(
   taskFieldsObject.extend({
     taskId: idSchema,
     version: versionSchema,
     listId: optionalId,
-    /** D24: confirma o vencimento depois do início de sucessoras. */
-    confirmImpact: z
-      .enum(["", "true"])
-      .optional()
-      .transform((value) => value === "true"),
+    confirmImpact: confirmImpactSchema,
   }),
 );
 export type UpdateTaskInput = z.infer<typeof updateTaskSchema>;
@@ -151,6 +156,28 @@ export const assignSchema = z.object({
   assigneeId: optionalId,
 });
 export type AssignInput = z.infer<typeof assignSchema>;
+
+export const priorityChangeSchema = z.object({
+  taskId: idSchema,
+  version: versionSchema,
+  priority: z.enum(PROJECT_PRIORITIES, "Escolha uma prioridade válida."),
+});
+export type PriorityChangeInput = z.infer<typeof priorityChangeSchema>;
+
+/** O campo é obrigatório no envio: vazio tira a data, ausente é erro. */
+export const dueDateChangeSchema = z.object({
+  taskId: idSchema,
+  version: versionSchema,
+  dueDate: z.union(
+    [
+      z.literal("").transform(() => null),
+      z.iso.date("Informe uma data válida."),
+    ],
+    "Informe uma data válida.",
+  ),
+  confirmImpact: confirmImpactSchema,
+});
+export type DueDateChangeInput = z.infer<typeof dueDateChangeSchema>;
 
 /** Sem `version`: adicionar e remover são idempotentes (repetido → DUPLICATE; ausente → NOT_FOUND). */
 export const collaboratorSchema = z.object({

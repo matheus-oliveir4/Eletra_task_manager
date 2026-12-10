@@ -15,6 +15,8 @@ import { parseTaskListFilters } from "@/lib/validation/tasks";
 import {
   addCollaboratorAction,
   assignTaskAction,
+  changeTaskDueDateAction,
+  changeTaskPriorityAction,
   changeTaskStatusAction,
   createTaskAction,
   quickCreateTaskAction,
@@ -893,6 +895,167 @@ describe("changeTaskStatusAction", () => {
         form({ taskId: task.id, version: 1, statusId: done.id }),
       ),
     ).toMatchObject({ status: "error", conflict: { by: "Edu Editor" } });
+  });
+});
+
+describe.each<{
+  name: string;
+  action: typeof changeTaskPriorityAction;
+  input: Record<string, string>;
+  message: string;
+  saved: object;
+  before: object;
+  after: object;
+  invalid: Record<string, string>;
+  field: string;
+}>([
+  {
+    name: "changeTaskPriorityAction",
+    action: changeTaskPriorityAction,
+    input: { priority: "CRITICAL" },
+    message: "Prioridade atualizada.",
+    saved: { priority: "CRITICAL" },
+    before: { priority: "MEDIUM" },
+    after: { priority: "CRITICAL" },
+    invalid: { priority: "URGENTE" },
+    field: "priority",
+  },
+  {
+    name: "changeTaskDueDateAction",
+    action: changeTaskDueDateAction,
+    input: { dueDate: "2026-12-20" },
+    message: "Vencimento atualizado.",
+    saved: { dueDate: new Date("2026-12-20T00:00:00.000Z") },
+    before: { dueDate: null },
+    after: { dueDate: "2026-12-20" },
+    invalid: { dueDate: "20/12/2026" },
+    field: "dueDate",
+  },
+])("$name", (change) => {
+  const send = (taskId: string, extra: Record<string, string> = {}) =>
+    change.action(
+      IDLE,
+      form({ taskId, version: "1", ...change.input, ...extra }),
+    );
+
+  it("quem edita muda só esse campo, sobe a versão e audita como task.update", async () => {
+    const w = await world();
+    const task = await createTask({
+      projectId: w.project.id,
+      createdById: w.manager.id,
+      title: "Original",
+      assigneeId: w.guest.id,
+    });
+    expect(await send(task.id)).toMatchObject({
+      status: "success",
+      message: change.message,
+      data: { number: task.number },
+    });
+    const saved = await db.task.findUniqueOrThrow({ where: { id: task.id } });
+    expect(saved).toMatchObject({
+      ...change.saved,
+      title: "Original",
+      assigneeId: w.guest.id,
+      listId: task.listId,
+      version: 2,
+    });
+    const [log] = await auditOf("task.update");
+    expect(log.before).toEqual(change.before);
+    expect(log.after).toEqual(change.after);
+    expect(revalidatePath).toHaveBeenCalledWith(
+      `/projetos/${w.project.id}`,
+      "layout",
+    );
+  });
+
+  it("envolvido sem edição, visualizador e quem não tem acesso são recusados", async () => {
+    const w = await world();
+    const task = await createTask({
+      projectId: w.project.id,
+      createdById: w.manager.id,
+      assigneeId: w.guest.id,
+    });
+    for (const user of [w.guest, w.viewer]) {
+      actAs(user);
+      expect(await send(task.id)).toMatchObject({ message: FORBIDDEN_MESSAGE });
+    }
+    actAs(w.outsider);
+    expect(await send(task.id)).toMatchObject({ message: NOT_FOUND_MESSAGE });
+    expect(
+      (await db.task.findUniqueOrThrow({ where: { id: task.id } })).version,
+    ).toBe(1);
+    expect(await auditOf("task.update")).toHaveLength(0);
+  });
+
+  it("tarefa e projeto arquivados são só leitura", async () => {
+    const w = await world();
+    const archivedTask = await createTask({
+      projectId: w.project.id,
+      createdById: w.manager.id,
+      archived: true,
+    });
+    expect(await send(archivedTask.id)).toMatchObject({
+      message: TASK_ARCHIVED,
+    });
+    const inArchived = await createTask({
+      projectId: w.archived.id,
+      createdById: w.manager.id,
+    });
+    actAs(w.manager);
+    expect(await send(inArchived.id)).toMatchObject({
+      message: PROJECT_ARCHIVED,
+    });
+  });
+
+  it("versão velha recebe o conflito; valor inválido é recusado no campo", async () => {
+    const w = await world();
+    const task = await createTask({
+      projectId: w.project.id,
+      createdById: w.manager.id,
+    });
+    const invalid = await send(task.id, change.invalid);
+    expect(
+      invalid.status === "error" && invalid.fieldErrors?.[change.field],
+    ).toBeTruthy();
+    // Sem o campo no envio: nada é apagado.
+    const missing = await change.action(
+      IDLE,
+      form({ taskId: task.id, version: "1" }),
+    );
+    expect(
+      missing.status === "error" && missing.fieldErrors?.[change.field],
+    ).toBeTruthy();
+    await db.task.update({ where: { id: task.id }, data: { version: 2 } });
+    const stale = await send(task.id);
+    expect(stale.status === "error" && stale.conflict).toBeTruthy();
+    expect(await auditOf("task.update")).toHaveLength(0);
+  });
+});
+
+describe("changeTaskDueDateAction: datas", () => {
+  const send = (taskId: string, dueDate: string) =>
+    changeTaskDueDateAction(IDLE, form({ taskId, version: "1", dueDate }));
+
+  it("vencimento anterior ao início é recusado no campo; vazio tira a data", async () => {
+    const w = await world();
+    const task = await createTask({
+      projectId: w.project.id,
+      createdById: w.manager.id,
+      startDate: "2026-12-10",
+      dueDate: "2026-12-15",
+    });
+    const early = await send(task.id, "2026-12-09");
+    expect(early).toMatchObject({
+      status: "error",
+      message: "O vencimento não pode ser anterior ao início.",
+      fieldErrors: {
+        dueDate: ["O vencimento não pode ser anterior ao início."],
+      },
+    });
+    expect(await send(task.id, "")).toMatchObject({ status: "success" });
+    expect(
+      (await db.task.findUniqueOrThrow({ where: { id: task.id } })).dueDate,
+    ).toBeNull();
   });
 });
 

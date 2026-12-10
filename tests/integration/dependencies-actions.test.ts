@@ -15,6 +15,7 @@ import { FORBIDDEN_MESSAGE, NOT_FOUND_MESSAGE } from "@/server/errors";
 import {
   addDependencyAction,
   archiveTaskAction,
+  changeTaskDueDateAction,
   changeTaskStatusAction,
   removeDependencyAction,
   updateTaskAction,
@@ -761,6 +762,38 @@ describe("impacto de datas (D24)", () => {
     const b = await db.task.findUniqueOrThrow({ where: { id: w.b.id } });
     expect(b.startDate?.toISOString().slice(0, 10)).toBe("2026-12-10");
     expect(b.version).toBe(1);
+  });
+
+  it("só o vencimento: pede a mesma confirmação e grava quando confirmada", async () => {
+    const w = await world();
+    await chain(w);
+    vi.mocked(revalidatePath).mockClear();
+    const send = async (extra: Record<string, string> = {}) =>
+      changeTaskDueDateAction(
+        IDLE,
+        form({
+          taskId: w.a.id,
+          version: await versionOf(w.a.id),
+          dueDate: "2026-12-15",
+          ...extra,
+        }),
+      );
+    expect(await send()).toEqual({
+      status: "needs_confirmation",
+      message: `O novo vencimento passa do início de 1 tarefa que aguarda ${n(w.a)}.`,
+      affected: [
+        { number: w.b.number, title: w.b.title, startDate: "2026-12-10" },
+      ],
+      values: expect.objectContaining({ dueDate: "2026-12-15" }),
+    });
+    expect(await versionOf(w.a.id)).toBe(1);
+    expect(revalidatePath).not.toHaveBeenCalled();
+    expect(await send({ confirmImpact: "true" })).toMatchObject({
+      status: "success",
+      message: "Vencimento atualizado.",
+    });
+    const a = await db.task.findUniqueOrThrow({ where: { id: w.a.id } });
+    expect(a.dueDate?.toISOString().slice(0, 10)).toBe("2026-12-15");
   });
 
   it("sem sucessora afetada, sem vencimento novo ou sem mudar o vencimento não pergunta", async () => {

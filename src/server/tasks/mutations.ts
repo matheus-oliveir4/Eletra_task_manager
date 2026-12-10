@@ -2,16 +2,17 @@ import "server-only";
 import { dateOnlyToDate, dateToDateOnly } from "@/lib/dates";
 import type { ProjectPriority } from "@/lib/projects";
 import { MAX_TASK_DEPTH, formatTaskNumber } from "@/lib/tasks";
-import type {
-  ArchiveTaskInput,
-  AssignInput,
-  BlockInput,
-  CollaboratorInput,
-  CreateTaskInput,
-  QuickCreateInput,
-  StatusChangeInput,
-  UnblockInput,
-  UpdateTaskInput,
+import {
+  DUE_BEFORE_START_MESSAGE,
+  type ArchiveTaskInput,
+  type AssignInput,
+  type BlockInput,
+  type CollaboratorInput,
+  type CreateTaskInput,
+  type QuickCreateInput,
+  type StatusChangeInput,
+  type UnblockInput,
+  type UpdateTaskInput,
 } from "@/lib/validation/tasks";
 import { conflictError, recordAudit } from "@/server/audit/audit";
 import { authorize, type Actor } from "@/server/authz/policy";
@@ -387,8 +388,8 @@ export async function updateTask(
 }
 
 /**
- * Lote (D31): muda só a prioridade ou a lista, com os demais campos como estão na versão vista (a mesma
- * conferida por `writableTask`). Não muda datas, então nunca pede a confirmação de D24.
+ * Muda um campo só (edição no lugar e lote, D31), com os demais como estão na versão vista (a mesma
+ * conferida por `writableTask`). Só o vencimento pode pedir a confirmação de D24.
  */
 export async function patchTask(
   actor: Actor,
@@ -397,15 +398,23 @@ export async function patchTask(
     version: number;
     priority?: ProjectPriority;
     listId?: string;
+    dueDate?: string | null;
+    confirmImpact?: boolean;
   },
-): Promise<TaskRef> {
+): Promise<TaskRef | DateImpact> {
   const { task } = await writableTask(
     actor,
     input.taskId,
     "task.update",
     input.version,
   );
-  await updateTask(actor, {
+  const startDate = dateToDateOnly(task.startDate);
+  // O formulário completo confere a ordem das datas no Zod; aqui o início vem do banco.
+  if (input.dueDate && startDate && input.dueDate < startDate)
+    throw new DomainError("INVALID_STATE", DUE_BEFORE_START_MESSAGE, {
+      field: "dueDate",
+    });
+  return updateTask(actor, {
     taskId: task.id,
     version: input.version,
     title: task.title,
@@ -413,13 +422,15 @@ export async function patchTask(
     type: task.type,
     acceptanceCriteria: task.acceptanceCriteria,
     priority: input.priority ?? task.priority,
-    startDate: dateToDateOnly(task.startDate),
-    dueDate: dateToDateOnly(task.dueDate),
+    startDate,
+    dueDate:
+      input.dueDate === undefined
+        ? dateToDateOnly(task.dueDate)
+        : input.dueDate,
     estimate: task.estimateMinutes,
     listId: input.listId ?? task.listId,
-    confirmImpact: true,
+    confirmImpact: input.confirmImpact ?? false,
   });
-  return refOf(task);
 }
 
 /** D4: o novo responsável precisa ter acesso; se colaborava, sai da lista de colaboradores. */

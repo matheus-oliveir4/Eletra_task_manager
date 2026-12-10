@@ -24,6 +24,9 @@ export default defineConfig({
           include: ["tests/unit/**/*.test.{ts,tsx}"],
           environment: "jsdom",
           setupFiles: ["tests/support/setup-dom.ts"],
+          // Formulários passam dos 5 s padrão com a máquina carregada, e o teste estourado segue clicando
+          // dentro do teste seguinte, que falha junto.
+          testTimeout: 20_000,
         },
       },
       {

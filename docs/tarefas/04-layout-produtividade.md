@@ -256,6 +256,8 @@ Deixar as tarefas no primeiro quadro da tela, abrir a tarefa num painel lateral 
     máquina lenta no `next dev`; vale aumentar a espera desses passos numa próxima tarefa.
   - **Próximo passo:** validação final da pessoa na URL da branch; depois, PR de `homologacao` para `main` (só com a
     aprovação dela). A Fase 2 do plano pede especificação própria.
+- 2026-12-10: **Validada pela pessoa no Preview. Tarefa 04 concluída.** Próximo passo: promover `homologacao` para
+  `main` por Pull Request, com CI verde.
 - Pendências da Etapa 7:
   - A busca por título usa `ILIKE` sem índice (sem mudança de schema nesta tarefa).
   - Sem botão de fechar visível no celular: fecha tocando fora (como no protótipo).

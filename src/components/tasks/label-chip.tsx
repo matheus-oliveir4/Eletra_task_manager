@@ -37,36 +37,43 @@ export function LabelChip({
   );
 }
 
-/** Etiquetas de uma linha da lista (R2): as primeiras `max` e o resto como "+N", com os nomes no título. */
+/**
+ * Etiquetas de uma linha da lista (R2): as primeiras `max` e o resto como "+N", com os nomes no título.
+ * `inline` usa só `span`, para caber dentro do botão da edição na linha (que já tem o nome acessível).
+ */
 export function LabelChips({
   labels,
   label,
   max = 3,
   className,
+  inline = false,
 }: {
   labels: Array<{ id: string; name: string; color: StatusColor }>;
-  /** Nome acessível da lista ("Etiquetas de T-12"). */
-  label: string;
+  /** Nome acessível da lista ("Etiquetas de T-12"); sem uso com `inline`. */
+  label?: string;
   max?: number;
   className?: string;
+  inline?: boolean;
 }) {
   if (labels.length === 0) return null;
   const shown = labels.slice(0, max);
   const rest = labels.slice(max);
   const restNames = rest.map((item) => item.name).join(", ");
+  const List = inline ? "span" : "ul";
+  const Item = inline ? "span" : "li";
   return (
-    <ul
-      className={cn("flex flex-wrap gap-1", className)}
-      aria-label={label}
+    <List
+      className={cn(inline ? "flex gap-1" : "flex flex-wrap gap-1", className)}
+      aria-label={inline ? undefined : label}
       title={labels.map((item) => item.name).join(", ")}
     >
       {shown.map((item) => (
-        <li key={item.id} className="max-w-48">
+        <Item key={item.id} className="max-w-48">
           <LabelChip name={item.name} color={item.color} />
-        </li>
+        </Item>
       ))}
       {rest.length > 0 ? (
-        <li>
+        <Item>
           <span
             aria-hidden
             title={restNames}
@@ -77,8 +84,8 @@ export function LabelChips({
           <span className="sr-only">
             Mais {rest.length} etiquetas: {restNames}
           </span>
-        </li>
+        </Item>
       ) : null}
-    </ul>
+    </List>
   );
 }

@@ -91,8 +91,8 @@ export type TaskRow = {
   waiting: boolean;
   archived: boolean;
   labels: LabelChip[];
-  /** O que o ator pode mudar nesta linha (edição na célula): andamento e dados. */
-  can: { progress: boolean; update: boolean };
+  /** O que o ator pode mudar nesta linha (edição na célula): andamento, dados e etiquetas. */
+  can: { progress: boolean; update: boolean; labels: boolean };
   subtasks: TaskRow[];
 };
 
@@ -184,6 +184,7 @@ function rowCan(viewer: RowViewer, task: RowData): TaskRow["can"] {
   return {
     progress: can(viewer.actor, "task.progress", target),
     update: can(viewer.actor, "task.update", target),
+    labels: can(viewer.actor, "task.labels", target),
   };
 }
 

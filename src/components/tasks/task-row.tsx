@@ -9,6 +9,9 @@ import { SelectTaskCheckbox } from "@/components/tasks/batch-selection";
 import {
   AssigneeCell,
   AssigneeValue,
+  DueDateCell,
+  LabelsCell,
+  PriorityCell,
   StatusCell,
 } from "@/components/tasks/cell-editors";
 import { LabelChips } from "@/components/tasks/label-chip";
@@ -131,11 +134,15 @@ export function TaskTableRows({
                 waiting={row.waiting}
               />
             </span>
-            <LabelChips
-              labels={row.labels}
-              label={`Etiquetas de ${formatTaskNumber(row.number)}`}
-              className="max-w-1/3 min-w-0 flex-nowrap overflow-hidden"
-            />
+            {row.can.labels ? (
+              <LabelsCell row={row} />
+            ) : (
+              <LabelChips
+                labels={row.labels}
+                label={`Etiquetas de ${formatTaskNumber(row.number)}`}
+                className="max-w-1/3 min-w-0 flex-nowrap overflow-hidden"
+              />
+            )}
           </div>
         </TableCell>
         <TableCell className="py-0">
@@ -153,10 +160,14 @@ export function TaskTableRows({
           )}
         </TableCell>
         <TableCell className="py-0">
-          <ProjectPriorityBadge priority={row.priority} />
+          {row.can.update ? (
+            <PriorityCell row={row} />
+          ) : (
+            <ProjectPriorityBadge priority={row.priority} />
+          )}
         </TableCell>
         <TableCell className="py-0">
-          <Due row={row} />
+          {row.can.update ? <DueDateCell row={row} /> : <Due row={row} />}
         </TableCell>
       </TableRow>
       {expanded

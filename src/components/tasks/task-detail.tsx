@@ -21,6 +21,10 @@ import { SubtaskSection } from "@/components/tasks/subtask-section";
 import { TaskFlags, TaskNumber } from "@/components/tasks/task-badges";
 import { TaskForm } from "@/components/tasks/task-form";
 import {
+  TaskDueDateField,
+  TaskPrioritySelect,
+} from "@/components/tasks/task-planning";
+import {
   AssigneePicker,
   Collaborators,
   TaskStatusSelect,
@@ -129,6 +133,21 @@ export function TaskDetail({
       ),
     },
     {
+      id: "prioridade",
+      label: "Prioridade",
+      control: task.can.update,
+      value: task.can.update ? (
+        <TaskPrioritySelect
+          taskId={task.id}
+          version={task.version}
+          priority={task.priority}
+          timeZone={timeZone}
+        />
+      ) : (
+        <ProjectPriorityBadge priority={task.priority} />
+      ),
+    },
+    {
       id: "colaboradores",
       label: "Colaboradores",
       control: true,
@@ -177,7 +196,17 @@ export function TaskDetail({
       id: "vencimento",
       label: "Vencimento",
       empty: !task.dueDate,
-      value: <DateValue value={task.dueDate} />,
+      control: task.can.update,
+      value: task.can.update ? (
+        <TaskDueDateField
+          taskId={task.id}
+          version={task.version}
+          dueDate={task.dueDate}
+          timeZone={timeZone}
+        />
+      ) : (
+        <DateValue value={task.dueDate} />
+      ),
     },
     {
       id: "estimativa",

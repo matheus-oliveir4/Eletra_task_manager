@@ -62,6 +62,8 @@ vi.mock("@/server/tasks/actions", () => ({
   archiveTaskAction: vi.fn(),
   restoreTaskAction: vi.fn(),
   changeTaskStatusAction: vi.fn(),
+  changeTaskPriorityAction: vi.fn(),
+  changeTaskDueDateAction: vi.fn(),
   setTaskLabelsAction: vi.fn(),
   setTaskFieldValueAction: vi.fn(),
   addDependencyAction: vi.fn(),
@@ -110,7 +112,7 @@ function row(extra: Partial<TaskRow> = {}): TaskRow {
     waiting: false,
     archived: false,
     labels: [],
-    can: { progress: false, update: false },
+    can: { progress: false, update: false, labels: false },
     subtasks: [],
     ...extra,
   };

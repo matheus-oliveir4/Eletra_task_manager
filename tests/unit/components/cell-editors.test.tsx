@@ -1,15 +1,24 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { toast } from "sonner";
 import { TaskTable } from "@/components/tasks/task-table";
-import { assignSchema, statusChangeSchema } from "@/lib/validation/tasks";
+import { taskLabelsSchema } from "@/lib/validation/task-extras";
+import {
+  assignSchema,
+  dueDateChangeSchema,
+  priorityChangeSchema,
+  statusChangeSchema,
+} from "@/lib/validation/tasks";
 import type { TaskGroup, TaskRow } from "@/server/tasks/queries";
 import { chooseOption } from "../../support/choose";
 
 const actions = vi.hoisted(() => ({
   changeTaskStatusAction: vi.fn(),
   assignTaskAction: vi.fn(),
+  changeTaskPriorityAction: vi.fn(),
+  changeTaskDueDateAction: vi.fn(),
+  setTaskLabelsAction: vi.fn(),
   quickCreateTaskAction: vi.fn(),
   batchUpdateAction: vi.fn(),
 }));
@@ -33,6 +42,10 @@ const doing = {
   color: "PRIMARY" as const,
   category: "IN_PROGRESS" as const,
 };
+const projectLabels = [
+  { id: "e1", name: "Cliente", color: "INFO" as const },
+  { id: "e2", name: "Urgente", color: "DANGER" as const },
+];
 const members = [
   { id: "u2", name: "Ana Lima" },
   { id: "u3", name: "Caio Souza" },
@@ -54,7 +67,7 @@ function row(extra: Partial<TaskRow> = {}): TaskRow {
     waiting: false,
     archived: false,
     labels: [],
-    can: { progress: true, update: true },
+    can: { progress: true, update: true, labels: true },
     subtasks: [],
     ...extra,
   };
@@ -64,34 +77,20 @@ const groupsOf = (...rows: TaskRow[]): TaskGroup[] => [
   { key: "l1", label: "Geral", rows },
 ];
 
-function renderTable(...rows: TaskRow[]) {
-  const view = render(
-    <TaskTable
-      projectId="p1"
-      groups={groupsOf(...rows)}
-      filtered={false}
-      archived={false}
-      canCreate={false}
-      statuses={[todo, doing]}
-      members={members}
-    />,
-  );
-  return {
-    ...view,
-    update: (...next: TaskRow[]) =>
-      view.rerender(
-        <TaskTable
-          projectId="p1"
-          groups={groupsOf(...next)}
-          filtered={false}
-          archived={false}
-          canCreate={false}
-          statuses={[todo, doing]}
-          members={members}
-        />,
-      ),
-  };
-}
+const table = (rows: TaskRow[], labels = projectLabels) => (
+  <TaskTable
+    projectId="p1"
+    groups={groupsOf(...rows)}
+    filtered={false}
+    archived={false}
+    canCreate={false}
+    statuses={[todo, doing]}
+    members={members}
+    labels={labels}
+  />
+);
+
+const renderTable = (...rows: TaskRow[]) => render(table(rows));
 
 const sent = (action: ReturnType<typeof vi.fn>) =>
   Object.fromEntries(action.mock.calls[0][1] as FormData);
@@ -155,13 +154,15 @@ describe("célula de status", () => {
   });
 
   it("sem permissão o valor aparece sem controle", () => {
-    renderTable(row({ can: { progress: false, update: false } }));
+    renderTable(
+      row({ can: { progress: false, update: false, labels: false } }),
+    );
     expect(screen.queryByRole("combobox")).toBeNull();
     expect(screen.getAllByText("A fazer").length).toBeGreaterThan(0);
   });
 
   it("quem só está envolvido muda o status e não o responsável", () => {
-    renderTable(row({ can: { progress: true, update: false } }));
+    renderTable(row({ can: { progress: true, update: false, labels: false } }));
     expect(statusCell()).toBeInTheDocument();
     expect(
       screen.queryByRole("combobox", { name: /Responsável de/ }),
@@ -259,5 +260,258 @@ describe("cabeçalho da tabela", () => {
         "true",
       );
     }
+  });
+});
+
+describe("célula de prioridade", () => {
+  const cell = (label = "Alta") =>
+    screen.getByRole("combobox", { name: `Prioridade de T-12: ${label}` });
+
+  it("escolher grava só a prioridade, com a versão da linha", async () => {
+    actions.changeTaskPriorityAction.mockResolvedValue({
+      status: "success",
+      message: "Prioridade atualizada.",
+    });
+    renderTable(row());
+    await chooseOption(userEvent, cell(), "Crítica");
+    expect(
+      priorityChangeSchema.parse(sent(actions.changeTaskPriorityAction)),
+    ).toEqual({ taskId: "t1", version: 4, priority: "CRITICAL" });
+    await vi.waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith("Prioridade atualizada."),
+    );
+  });
+
+  it("Esc e letra digitada não gravam", async () => {
+    renderTable(row());
+    cell().focus();
+    await userEvent.keyboard("b");
+    await userEvent.keyboard("{Enter}");
+    await screen.findByRole("option", { name: "Baixa" });
+    await userEvent.keyboard("{Escape}");
+    expect(actions.changeTaskPriorityAction).not.toHaveBeenCalled();
+    expect(cell()).toHaveFocus();
+  });
+});
+
+describe("célula de vencimento", () => {
+  const button = (text = "10/12/2026") =>
+    screen.getByRole("button", { name: `Vencimento de T-12: ${text}` });
+  const input = () => screen.getByLabelText("Vencimento de T-12");
+  const withDate = () => row({ dueDate: "2026-12-10" });
+  const type = (value: string) =>
+    fireEvent.change(input(), { target: { value } });
+  const saved = () => {
+    actions.changeTaskDueDateAction.mockResolvedValue({
+      status: "success",
+      message: "Vencimento atualizado.",
+    });
+  };
+
+  it("abre o campo de data com o valor e o foco; Enter grava e devolve o foco", async () => {
+    saved();
+    renderTable(withDate());
+    button().focus();
+    await userEvent.keyboard("{Enter}");
+    expect(input()).toHaveValue("2026-12-10");
+    expect(input()).toHaveFocus();
+    type("2026-12-18");
+    await userEvent.keyboard("{Enter}");
+    expect(
+      dueDateChangeSchema.parse(sent(actions.changeTaskDueDateAction)),
+    ).toEqual({
+      taskId: "t1",
+      version: 4,
+      dueDate: "2026-12-18",
+      confirmImpact: false,
+    });
+    expect(screen.queryByLabelText("Vencimento de T-12")).toBeNull();
+    expect(
+      screen.getByRole("button", { name: /^Vencimento de T-12/ }),
+    ).toHaveFocus();
+    expect(actions.changeTaskDueDateAction).toHaveBeenCalledTimes(1);
+  });
+
+  it("sair do campo grava sem puxar o foco de volta", async () => {
+    saved();
+    renderTable(withDate());
+    await userEvent.click(button());
+    type("2026-12-18");
+    await userEvent.tab();
+    expect(sent(actions.changeTaskDueDateAction).dueDate).toBe("2026-12-18");
+    expect(
+      screen.getByRole("button", { name: /^Vencimento de T-12/ }),
+    ).not.toHaveFocus();
+  });
+
+  it("Esc não grava, volta ao valor e devolve o foco", async () => {
+    renderTable(withDate());
+    await userEvent.click(button());
+    type("2026-12-18");
+    await userEvent.keyboard("{Escape}");
+    expect(actions.changeTaskDueDateAction).not.toHaveBeenCalled();
+    expect(button()).toHaveFocus();
+  });
+
+  it("sem mudança não grava; limpar a data grava vazio", async () => {
+    saved();
+    renderTable(withDate());
+    await userEvent.click(button());
+    await userEvent.keyboard("{Enter}");
+    expect(actions.changeTaskDueDateAction).not.toHaveBeenCalled();
+    await userEvent.click(button());
+    type("");
+    await userEvent.keyboard("{Enter}");
+    expect(sent(actions.changeTaskDueDateAction).dueDate).toBe("");
+  });
+
+  it("data digitada pela metade não apaga o vencimento", async () => {
+    renderTable(withDate());
+    await userEvent.click(button());
+    type("");
+    Object.defineProperty(input(), "validity", { value: { badInput: true } });
+    await userEvent.keyboard("{Enter}");
+    expect(actions.changeTaskDueDateAction).not.toHaveBeenCalled();
+    expect(button()).toBeInTheDocument();
+  });
+
+  it("D24: pede a confirmação e reenvia com ela; o foco volta à célula", async () => {
+    actions.changeTaskDueDateAction
+      .mockResolvedValueOnce({
+        status: "needs_confirmation",
+        message:
+          "O novo vencimento passa do início de 1 tarefa que aguarda T-12.",
+        affected: [{ number: 13, title: "Ligar", startDate: "2026-12-15" }],
+        values: { dueDate: "2026-12-18" },
+      })
+      .mockResolvedValueOnce({
+        status: "success",
+        message: "Vencimento atualizado.",
+      });
+    renderTable(withDate());
+    await userEvent.click(button());
+    type("2026-12-18");
+    await userEvent.keyboard("{Enter}");
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Salvar mesmo assim" }),
+    );
+    expect(
+      Object.fromEntries(
+        actions.changeTaskDueDateAction.mock.calls[1][1] as FormData,
+      ),
+    ).toEqual({
+      taskId: "t1",
+      version: "4",
+      dueDate: "2026-12-18",
+      confirmImpact: "true",
+    });
+    await vi.waitFor(() =>
+      expect(screen.queryByRole("alertdialog")).toBeNull(),
+    );
+    // Pelo começo do nome: enquanto grava, o botão já mostra a data nova (otimista).
+    expect(
+      screen.getByRole("button", { name: /^Vencimento de T-12/ }),
+    ).toHaveFocus();
+  });
+
+  it("D24: voltar e ajustar não grava e mantém a data", async () => {
+    actions.changeTaskDueDateAction.mockResolvedValue({
+      status: "needs_confirmation",
+      message:
+        "O novo vencimento passa do início de 1 tarefa que aguarda T-12.",
+      affected: [{ number: 13, title: "Ligar", startDate: "2026-12-15" }],
+      values: { dueDate: "2026-12-18" },
+    });
+    renderTable(withDate());
+    await userEvent.click(button());
+    type("2026-12-18");
+    await userEvent.keyboard("{Enter}");
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Voltar e ajustar" }),
+    );
+    await vi.waitFor(() => expect(button()).toHaveFocus());
+    expect(actions.changeTaskDueDateAction).toHaveBeenCalledTimes(1);
+  });
+
+  it("sem data o botão diz que não há vencimento", () => {
+    renderTable(row());
+    expect(button("Sem vencimento")).toHaveTextContent("—");
+  });
+});
+
+describe("etiquetas na linha", () => {
+  const trigger = (names: string) =>
+    screen.getByRole("button", { name: `Etiquetas de T-12: ${names}` });
+  const tagged = () => row({ labels: [projectLabels[0]] });
+
+  it("clicar nas etiquetas abre a escolha e aplicar grava o conjunto", async () => {
+    actions.setTaskLabelsAction.mockResolvedValue({
+      status: "success",
+      message: "Etiquetas salvas.",
+    });
+    renderTable(tagged());
+    await userEvent.click(trigger("Cliente"));
+    expect(screen.getByRole("checkbox", { name: "Cliente" })).toBeChecked();
+    await userEvent.click(screen.getByRole("checkbox", { name: "Urgente" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Aplicar etiquetas" }),
+    );
+    expect(taskLabelsSchema.parse(sent(actions.setTaskLabelsAction))).toEqual({
+      taskId: "t1",
+      version: 4,
+      labelIds: ["e1", "e2"],
+    });
+    expect(screen.queryByRole("checkbox", { name: "Urgente" })).toBeNull();
+    await vi.waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith("Etiquetas salvas."),
+    );
+  });
+
+  it("Esc, Cancelar e aplicar sem mudança não gravam; o foco volta", async () => {
+    renderTable(tagged());
+    await userEvent.click(trigger("Cliente"));
+    await userEvent.click(screen.getByRole("checkbox", { name: "Urgente" }));
+    await userEvent.keyboard("{Escape}");
+    expect(trigger("Cliente")).toHaveFocus();
+    await userEvent.click(trigger("Cliente"));
+    expect(screen.getByRole("checkbox", { name: "Urgente" })).not.toBeChecked();
+    await userEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+    await userEvent.click(trigger("Cliente"));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Aplicar etiquetas" }),
+    );
+    expect(actions.setTaskLabelsAction).not.toHaveBeenCalled();
+  });
+
+  it("sem etiqueta há um botão discreto; a arquivada aplicada continua na escolha", async () => {
+    const view = renderTable(row());
+    expect(trigger("Sem etiquetas")).toBeInTheDocument();
+    view.rerender(
+      table([
+        row({ labels: [{ id: "e9", name: "Antiga", color: "NEUTRAL" }] }),
+      ]),
+    );
+    await userEvent.click(trigger("Antiga"));
+    expect(
+      screen.getByRole("checkbox", { name: /Antiga.*arquivada/ }),
+    ).toBeChecked();
+  });
+
+  it("sem permissão ou sem nenhuma etiqueta no projeto e na tarefa, nada muda", () => {
+    const view = renderTable(
+      row({
+        labels: [projectLabels[0]],
+        can: { progress: false, update: false, labels: false },
+      }),
+    );
+    expect(screen.queryByRole("button", { name: /^Etiquetas de/ })).toBeNull();
+    // A tabela e os cartões do celular estão os dois no DOM.
+    expect(
+      within(screen.getByRole("table")).getByRole("list", {
+        name: "Etiquetas de T-12",
+      }),
+    ).toBeInTheDocument();
+    view.rerender(table([row()], []));
+    expect(screen.queryByRole("button", { name: /^Etiquetas de/ })).toBeNull();
   });
 });

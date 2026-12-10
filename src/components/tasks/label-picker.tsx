@@ -22,36 +22,24 @@ import type { TaskLabel } from "@/server/tasks/queries";
 
 /**
  * Escolha das etiquetas (D25): busca e uma caixa de seleção por etiqueta, e "Aplicar" envia o conjunto
- * inteiro. Caixas de seleção reais (não itens de lista com destaque) para o leitor de tela anunciar
- * marcada ou não em cada uma.
+ * inteiro em `labelIds`. Caixas de seleção reais (não itens de lista com destaque) para o leitor de tela
+ * anunciar marcada ou não em cada uma. Fica dentro do formulário de quem usa (detalhe e linha da lista).
  */
-function LabelForm({
+export function LabelChoices({
   taskId,
-  version,
   labels,
   options,
-  timeZone,
-  onDone,
+  onCancel,
 }: {
   taskId: string;
-  version: number;
   labels: TaskLabel[];
   options: TaskLabel[];
-  timeZone: string;
-  onDone: () => void;
+  onCancel: () => void;
 }) {
-  const [state, formAction] = useSafeAction(setTaskLabelsAction);
-  const failure = state.status === "error" ? state : null;
   const [selected, setSelected] = useState(() =>
     labels.map((label) => label.id),
   );
   const [search, setSearch] = useState("");
-  useEffect(() => {
-    if (state.status === "success") {
-      toast.success(state.message);
-      onDone();
-    }
-  }, [state, onDone]);
   const visible = options.filter((option) =>
     matchesSearch(option.name, search),
   );
@@ -60,18 +48,7 @@ function LabelForm({
     .filter((option) => selected.includes(option.id))
     .map((option) => option.id);
   return (
-    <form action={formAction} noValidate className="grid gap-3">
-      {failure?.conflict ? (
-        <ConflictAlert
-          conflict={failure.conflict}
-          subject="Esta tarefa foi alterada"
-          timeZone={timeZone}
-        />
-      ) : failure ? (
-        <FormMessage state={failure} />
-      ) : null}
-      <input type="hidden" name="taskId" value={taskId} />
-      <input type="hidden" name="version" value={version} />
+    <>
       <input type="hidden" name="labelIds" value={chosen.join(",")} />
       <div className="relative">
         <Search
@@ -140,10 +117,56 @@ function LabelForm({
         <SubmitButton size="sm" pendingLabel="Aplicando…">
           Aplicar etiquetas
         </SubmitButton>
-        <Button type="button" size="sm" variant="ghost" onClick={onDone}>
+        <Button type="button" size="sm" variant="ghost" onClick={onCancel}>
           Cancelar
         </Button>
       </span>
+    </>
+  );
+}
+
+function LabelForm({
+  taskId,
+  version,
+  labels,
+  options,
+  timeZone,
+  onDone,
+}: {
+  taskId: string;
+  version: number;
+  labels: TaskLabel[];
+  options: TaskLabel[];
+  timeZone: string;
+  onDone: () => void;
+}) {
+  const [state, formAction] = useSafeAction(setTaskLabelsAction);
+  const failure = state.status === "error" ? state : null;
+  useEffect(() => {
+    if (state.status === "success") {
+      toast.success(state.message);
+      onDone();
+    }
+  }, [state, onDone]);
+  return (
+    <form action={formAction} noValidate className="grid gap-3">
+      {failure?.conflict ? (
+        <ConflictAlert
+          conflict={failure.conflict}
+          subject="Esta tarefa foi alterada"
+          timeZone={timeZone}
+        />
+      ) : failure ? (
+        <FormMessage state={failure} />
+      ) : null}
+      <input type="hidden" name="taskId" value={taskId} />
+      <input type="hidden" name="version" value={version} />
+      <LabelChoices
+        taskId={taskId}
+        labels={labels}
+        options={options}
+        onCancel={onDone}
+      />
     </form>
   );
 }

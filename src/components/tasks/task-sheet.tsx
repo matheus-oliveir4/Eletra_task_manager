@@ -78,6 +78,11 @@ export function TaskSheet({
           event.preventDefault();
           (event.currentTarget as HTMLElement).focus();
         }}
+        onEscapeKeyDown={(event) => {
+          // Num campo com mudança ainda não gravada, o Esc cancela a mudança e o painel fica.
+          if ((event.target as HTMLElement).closest("[data-edicao]"))
+            event.preventDefault();
+        }}
         onCloseAutoFocus={(event) => {
           // Sem gatilho no Sheet, o foco iria ao corpo da página: devolve à linha de origem.
           const origin = originLink(number);

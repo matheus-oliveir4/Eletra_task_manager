@@ -9,11 +9,15 @@ import {
   type RefObject,
 } from "react";
 
+import type { LabelChip } from "@/server/tasks/queries";
+
 type Option = { id: string; name: string };
 
 type ListEditing = {
   statuses: Option[];
   members: Option[];
+  /** Etiquetas ativas do projeto, para a escolha na linha. */
+  labels: LabelChip[];
   /** Célula que gravou e deve receber o foco de volta se for montada de novo (a linha mudou de grupo). */
   focusRef: RefObject<string | null>;
 };
@@ -21,6 +25,7 @@ type ListEditing = {
 const Context = createContext<ListEditing>({
   statuses: [],
   members: [],
+  labels: [],
   focusRef: { current: null },
 });
 
@@ -28,16 +33,18 @@ const Context = createContext<ListEditing>({
 export function ListEditingProvider({
   statuses,
   members,
+  labels,
   children,
 }: {
   statuses: Option[];
   members: Option[];
+  labels: LabelChip[];
   children: ReactNode;
 }) {
   const focusRef = useRef<string | null>(null);
   const value = useMemo(
-    () => ({ statuses, members, focusRef }),
-    [statuses, members],
+    () => ({ statuses, members, labels, focusRef }),
+    [statuses, members, labels],
   );
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }

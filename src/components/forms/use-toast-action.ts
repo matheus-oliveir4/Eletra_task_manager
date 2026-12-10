@@ -15,7 +15,7 @@ export function useToastAction(
   failureMessage: string,
 ) {
   const router = useRouter();
-  const [, formAction, pending] = useSafeAction(async (previous, data) => {
+  const [state, formAction, pending] = useSafeAction(async (previous, data) => {
     let result;
     try {
       result = await action(previous, data);
@@ -30,5 +30,6 @@ export function useToastAction(
     }
     return result;
   });
-  return [formAction, pending] as const;
+  // O estado serve a quem precisa da confirmação de D24.
+  return [formAction, pending, state] as const;
 }

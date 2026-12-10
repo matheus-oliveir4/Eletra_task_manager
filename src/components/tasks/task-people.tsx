@@ -33,8 +33,8 @@ type Action = (state: FormState, data: FormData) => Promise<FormState>;
 /** Grava sem envio de formulário: o valor escolhido já vai, com a mudança otimista na mesma transição. */
 type Save = (values: Record<string, string>, optimistic: () => void) => void;
 
-/** Formulário de uma ação só (status, responsável, colaborador), com aviso de conflito e toast. */
-function ActionForm({
+/** Formulário de uma ação só (status, responsável, planejamento), com aviso de conflito e toast. */
+export function ActionForm({
   action,
   label,
   timeZone,
@@ -48,6 +48,7 @@ function ActionForm({
   children: (
     failure: Extract<FormState, { status: "error" }> | null,
     save: Save,
+    state: FormState,
   ) => ReactNode;
 }) {
   const [state, formAction, pending] = useSafeAction(action);
@@ -84,7 +85,7 @@ function ActionForm({
       ) : failure && !failure.fieldErrors ? (
         <FormMessage state={failure} />
       ) : null}
-      {children(failure, save)}
+      {children(failure, save, state)}
     </form>
   );
 }

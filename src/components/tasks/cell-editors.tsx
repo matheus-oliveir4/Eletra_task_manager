@@ -1,5 +1,6 @@
 "use client";
 
+import { Tags } from "lucide-react";
 import {
   startTransition,
   useEffect,
@@ -10,10 +11,16 @@ import {
 } from "react";
 import { PersonCommand } from "@/components/forms/person-field";
 import { useToastAction } from "@/components/forms/use-toast-action";
+import { ProjectPriorityBadge } from "@/components/projects/project-badges";
+import { DateImpactDialog } from "@/components/tasks/date-impact-dialog";
+import { useDateDraft, useDateImpact } from "@/components/tasks/date-draft";
+import { LabelChips } from "@/components/tasks/label-chip";
+import { LabelChoices } from "@/components/tasks/label-picker";
 import { useListEditing } from "@/components/tasks/list-editing";
 import { PersonAvatar } from "@/components/tasks/person-avatar";
 import { StatusBadge } from "@/components/tasks/status-badge";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import {
   Popover,
   PopoverContent,
@@ -27,10 +34,19 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { blockTypeahead } from "@/lib/block-typeahead";
+import { formatDateOnly } from "@/lib/dates";
+import {
+  PROJECT_PRIORITIES,
+  PROJECT_PRIORITY_LABELS,
+  type ProjectPriority,
+} from "@/lib/projects";
 import { formatTaskNumber } from "@/lib/tasks";
 import {
   assignTaskAction,
+  changeTaskDueDateAction,
+  changeTaskPriorityAction,
   changeTaskStatusAction,
+  setTaskLabelsAction,
 } from "@/server/tasks/actions";
 import type { TaskRow } from "@/server/tasks/queries";
 
@@ -56,7 +72,7 @@ function useCellSave({
 }) {
   const { focusRef } = useListEditing();
   const key = `${cell}:${row.id}`;
-  const [formAction, pending] = useToastAction(action, failureMessage);
+  const [formAction, pending, state] = useToastAction(action, failureMessage);
   const [shown, setShown] = useOptimistic(value);
   const ref = useRef<HTMLButtonElement>(null);
 
@@ -75,12 +91,13 @@ function useCellSave({
     saving.current = pending;
   }, [focusRef, key, pending]);
 
-  function save(next: string) {
+  function save(next: string, extra: Record<string, string> = {}) {
     if (pending || next === shown) return;
     const data = new FormData();
     data.set("taskId", row.id);
     data.set("version", String(row.version));
     data.set(name, next);
+    for (const [field, text] of Object.entries(extra)) data.set(field, text);
     focusRef.current = key;
     startTransition(() => {
       setShown(next);
@@ -88,7 +105,7 @@ function useCellSave({
     });
   }
 
-  return { ref, shown, pending, save };
+  return { ref, shown, pending, state, save };
 }
 
 const TRIGGER = "hover:bg-accent -ms-1.5 max-w-56 px-1.5 font-normal";
@@ -214,6 +231,219 @@ export function AssigneeCell({ row }: { row: TaskRow }) {
             save(next);
           }}
         />
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+export function PriorityCell({ row }: { row: TaskRow }) {
+  const { ref, shown, pending, save } = useCellSave({
+    row,
+    cell: "prioridade",
+    name: "priority",
+    value: row.priority,
+    action: changeTaskPriorityAction,
+    failureMessage: "Não foi possível mudar a prioridade. Tente de novo.",
+  });
+  const [open, setOpen] = useState(false);
+  const priority = shown as ProjectPriority;
+  return (
+    <Select
+      value={shown}
+      onValueChange={save}
+      open={open}
+      onOpenChange={(next) => setOpen(next && !pending)}
+    >
+      <SelectTrigger
+        ref={ref}
+        size="sm"
+        aria-label={`Prioridade de ${formatTaskNumber(row.number)}: ${PROJECT_PRIORITY_LABELS[priority]}`}
+        aria-busy={pending || undefined}
+        onKeyDown={blockTypeahead}
+        className={`${TRIGGER} border-transparent dark:bg-transparent [&>svg]:hidden`}
+      >
+        <SelectValue>
+          <ProjectPriorityBadge priority={priority} />
+        </SelectValue>
+      </SelectTrigger>
+      <SelectContent>
+        {PROJECT_PRIORITIES.map((value) => (
+          <SelectItem key={value} value={value}>
+            {PROJECT_PRIORITY_LABELS[value]}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
+
+function DueDateInput({
+  label,
+  value,
+  onSave,
+  onClose,
+}: {
+  label: string;
+  value: string;
+  onSave: (next: string) => void;
+  onClose: (refocus: boolean) => void;
+}) {
+  const draft = useDateDraft(value, onSave, onClose);
+  const { ref } = draft;
+  // O botão saiu do lugar: o campo recebe o foco.
+  useEffect(() => ref.current?.focus(), [ref]);
+  return (
+    <Input
+      {...draft}
+      type="date"
+      aria-label={label}
+      className="-ms-1.5 h-7 w-36 px-1.5"
+    />
+  );
+}
+
+/** O botão vira o campo de data na própria célula; passando do início de quem aguarda, confirma (D24). */
+export function DueDateCell({ row }: { row: TaskRow }) {
+  const { ref, shown, pending, state, save } = useCellSave({
+    row,
+    cell: "vencimento",
+    name: "dueDate",
+    value: row.dueDate ?? "",
+    action: changeTaskDueDateAction,
+    failureMessage: "Não foi possível mudar o vencimento. Tente de novo.",
+  });
+  const { impact, pendingDate, close } = useDateImpact(state);
+  const [editing, setEditing] = useState(false);
+  const refocus = useRef(false);
+  useEffect(() => {
+    if (editing || !refocus.current) return;
+    refocus.current = false;
+    ref.current?.focus();
+  }, [editing, ref]);
+  const label = `Vencimento de ${formatTaskNumber(row.number)}`;
+
+  return (
+    <>
+      {editing ? (
+        <DueDateInput
+          label={label}
+          value={shown}
+          onSave={save}
+          onClose={(back) => {
+            refocus.current = back;
+            setEditing(false);
+          }}
+        />
+      ) : (
+        <Button
+          ref={ref}
+          type="button"
+          variant="ghost"
+          size="sm"
+          aria-label={`${label}: ${shown ? formatDateOnly(shown) : "Sem vencimento"}`}
+          aria-busy={pending || undefined}
+          onClick={() => setEditing(!pending)}
+          className={`${TRIGGER} min-w-16 justify-start tabular-nums`}
+        >
+          {shown ? (
+            formatDateOnly(shown)
+          ) : (
+            <span className="text-muted-foreground">—</span>
+          )}
+        </Button>
+      )}
+      <DateImpactDialog
+        impact={impact}
+        onCancel={close}
+        onConfirm={() => {
+          close();
+          if (pendingDate !== undefined)
+            save(pendingDate, { confirmImpact: "true" });
+        }}
+        onClosed={() => ref.current?.focus()}
+      />
+    </>
+  );
+}
+
+const idsKey = (ids: string[]) => [...ids].sort().join(",");
+
+/** Etiquetas ao lado do título (L4): clicar nelas, ou no ícone quando não há, abre a escolha. */
+export function LabelsCell({ row }: { row: TaskRow }) {
+  const { labels: active } = useListEditing();
+  const current = idsKey(row.labels.map((label) => label.id));
+  const { ref, shown, pending, save } = useCellSave({
+    row,
+    cell: "etiquetas",
+    name: "labelIds",
+    value: current,
+    action: setTaskLabelsAction,
+    failureMessage: "Não foi possível salvar as etiquetas. Tente de novo.",
+  });
+  const [open, setOpen] = useState(false);
+
+  // Aplicada que não está entre as ativas do projeto é arquivada (D25): pode sair, não volta.
+  const options = [
+    ...active.map((label) => ({ ...label, archived: false })),
+    ...row.labels
+      .filter((label) => !active.some((item) => item.id === label.id))
+      .map((label) => ({ ...label, archived: true })),
+  ];
+  if (options.length === 0) return null;
+  const chosen =
+    shown === current
+      ? options.filter((option) =>
+          row.labels.some((label) => label.id === option.id),
+        )
+      : options.filter((option) => shown.split(",").includes(option.id));
+  const names = chosen.map((label) => label.name).join(", ");
+
+  return (
+    <Popover open={open} onOpenChange={(next) => setOpen(next && !pending)}>
+      <PopoverTrigger asChild>
+        <Button
+          ref={ref}
+          type="button"
+          variant="ghost"
+          size="sm"
+          aria-label={`Etiquetas de ${formatTaskNumber(row.number)}: ${names || "Sem etiquetas"}`}
+          aria-busy={pending || undefined}
+          title={names || "Adicionar etiquetas"}
+          className={
+            chosen.length > 0
+              ? "h-7 max-w-1/3 min-w-0 shrink justify-start overflow-hidden px-0.5 font-normal focus-visible:ring-inset"
+              : "text-muted-foreground size-7 shrink-0 px-0 focus-visible:ring-inset"
+          }
+        >
+          {chosen.length > 0 ? (
+            <LabelChips labels={chosen} inline />
+          ) : (
+            <Tags className="size-4" aria-hidden />
+          )}
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="start" className="w-72 p-3">
+        <form
+          noValidate
+          aria-label={`Etiquetas de ${formatTaskNumber(row.number)}`}
+          className="grid gap-3"
+          // Sem `action`: fechar não pode esperar a gravação.
+          onSubmit={(event) => {
+            event.preventDefault();
+            const ids = String(
+              new FormData(event.currentTarget).get("labelIds"),
+            );
+            setOpen(false);
+            save(idsKey(ids ? ids.split(",") : []));
+          }}
+        >
+          <LabelChoices
+            taskId={row.id}
+            labels={chosen}
+            options={options}
+            onCancel={() => setOpen(false)}
+          />
+        </form>
       </PopoverContent>
     </Popover>
   );

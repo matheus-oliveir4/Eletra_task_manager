@@ -159,6 +159,7 @@ export default async function TasksPage({ params, searchParams }: Props) {
             lists={result.lists}
             statuses={result.statuses}
             members={result.members}
+            labels={result.labels}
           />
         </BatchSelection>
       )}

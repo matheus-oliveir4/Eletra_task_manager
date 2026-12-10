@@ -4,7 +4,7 @@ import { DensityScope } from "@/components/tasks/density-scope";
 import { ListEditingProvider } from "@/components/tasks/list-editing";
 import { QuickCreate } from "@/components/tasks/quick-create";
 import { TaskGroupSection } from "@/components/tasks/task-group";
-import type { TaskGroup } from "@/server/tasks/queries";
+import type { LabelChip, TaskGroup } from "@/server/tasks/queries";
 
 type Props = {
   projectId: string;
@@ -21,6 +21,7 @@ type Props = {
   /** Opções da edição na célula. */
   statuses?: { id: string; name: string }[];
   members?: { id: string; name: string }[];
+  labels?: LabelChip[];
 };
 
 function Empty({
@@ -70,12 +71,13 @@ export function TaskTable({
   groupBy = "list",
   statuses = [],
   members = [],
+  labels = [],
   ...empty
 }: Props) {
   if (groups.length === 0) return <Empty projectId={projectId} {...empty} />;
   const footerCreate = empty.canCreate && !empty.archived && groupBy === "list";
   return (
-    <ListEditingProvider statuses={statuses} members={members}>
+    <ListEditingProvider statuses={statuses} members={members} labels={labels}>
       <DensityScope className="grid grid-cols-[minmax(0,1fr)] gap-6">
         {groups.map((group) => (
           <TaskGroupSection

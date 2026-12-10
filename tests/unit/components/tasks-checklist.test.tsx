@@ -444,7 +444,7 @@ describe("SubtaskSection", () => {
             waiting: false,
             archived: false,
             labels: [],
-            can: { progress: false, update: false },
+            can: { progress: false, update: false, labels: false },
             subtasks: [],
           },
         ]}

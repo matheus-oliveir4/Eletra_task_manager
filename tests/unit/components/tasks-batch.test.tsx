@@ -43,7 +43,7 @@ function row(extra: Partial<TaskRow> = {}): TaskRow {
     waiting: false,
     archived: false,
     labels: [],
-    can: { progress: false, update: false },
+    can: { progress: false, update: false, labels: false },
     subtasks: [],
     ...extra,
   };

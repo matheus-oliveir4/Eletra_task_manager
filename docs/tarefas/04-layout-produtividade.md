@@ -240,6 +240,22 @@ Deixar as tarefas no primeiro quadro da tela, abrir a tarefa num painel lateral 
     README dos protótipos.
   - **Próximo passo:** validação da pessoa no Preview; depois Etapa 8 (fechamento da tarefa), numa sessão nova, com
     `/retomar_produtividade`.
+- 2026-12-10: **Etapa 7 validada pela pessoa no Preview.** **Etapa 8 (fechamento) feita** sem subagentes, a pedido
+  da pessoa.
+  - Critérios de aceite 1 a 10 conferidos contra os testes. Axe do painel passou a cobrir também Checklist e
+    Atividade, nos dois temas (lista, quadro e paleta já eram auditados).
+  - Capturas de lista, quadro e painel em 1366×768 e 390×844, claro e escuro (fecham o que faltava das Etapas 5 e
+    6), comparadas com `01`, `02`, `05`, `10`, `11` e `12`: conferem. Ficam fora do repositório. Diferença não
+    listada no README dos protótipos: o fundo atrás do painel fica desfocado (padrão do `Sheet` do projeto).
+  - Exceções à L3 registradas em `docs/design/layout.md` (sem JavaScript; rodapé agrupado por status, aprovada em
+    2026-12-10).
+  - Verificação de fechamento: lint, typecheck, format e build verdes; 1795 testes (134 arquivos). E2E: na suíte
+    inteira 48 passaram, 5 falharam e 47 não rodaram (o `beforeAll` do `a11y.spec` estourou 5 s; criação de
+    projeto e convite do master também); `a11y.spec` inteiro e os outros 4, isolados, passaram (52/52).
+  - Lição: o preparo dos E2E (seed do `a11y.spec`, convite do master) usa a espera padrão de 5 s e falha com a
+    máquina lenta no `next dev`; vale aumentar a espera desses passos numa próxima tarefa.
+  - **Próximo passo:** validação final da pessoa na URL da branch; depois, PR de `homologacao` para `main` (só com a
+    aprovação dela). A Fase 2 do plano pede especificação própria.
 - Pendências da Etapa 7:
   - A busca por título usa `ILIKE` sem índice (sem mudança de schema nesta tarefa).
   - Sem botão de fechar visível no celular: fecha tocando fora (como no protótipo).

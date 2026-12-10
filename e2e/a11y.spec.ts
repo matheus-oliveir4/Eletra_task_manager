@@ -253,8 +253,10 @@ for (const theme of ["light", "dark"] as const) {
         });
         await expect(page.getByRole("dialog")).toBeVisible();
         expect(await seriousViolations(page, theme), "detalhes").toEqual([]);
-        await openTab(page, "Subtarefas");
-        expect(await seriousViolations(page, theme), "subtarefas").toEqual([]);
+        for (const aba of ["Subtarefas", "Checklist", "Atividade"] as const) {
+          await openTab(page, aba);
+          expect(await seriousViolations(page, theme), aba).toEqual([]);
+        }
       });
       test("quadro de tarefas sem violações sérias", async ({ page }) => {
         await page.goto(`/projetos/${projectId}/tarefas?visao=quadro`);

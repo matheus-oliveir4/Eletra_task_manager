@@ -27,5 +27,10 @@ implementação: `docs/superpowers/specs/2026-12-01-layout-produtividade-design.
 
 ## Exceções registradas
 
-Nenhuma até agora. Quando uma regra L ceder à acessibilidade ou a pessoa aprovar um desvio, registre aqui: data,
-regra, tela, motivo e quem aprovou.
+Quando uma regra L ceder à acessibilidade ou a pessoa aprovar um desvio, registre aqui: data, regra, tela,
+motivo e quem aprovou.
+
+| Data | Regra | Tela | Exceção | Motivo | Quem aprovou |
+|---|---|---|---|---|---|
+| 2026-12-04 | L3 | Lista de tarefas, sem JavaScript | Os filtros do popover e o "Agrupar por" não são alcançáveis; a busca e os chips continuam por GET. | Consequência do `Popover` da própria L3. | Pessoa responsável |
+| 2026-12-10 | L3 | Lista e quadro agrupados por status | Sem criação rápida no rodapé do grupo ou coluna; cria-se por "Nova tarefa". | A criação rápida não recebe status e a tarefa não cria action nova. | Pessoa responsável |

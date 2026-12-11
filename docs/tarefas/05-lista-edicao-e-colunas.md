@@ -23,9 +23,9 @@ checklist visual em `docs/design/layout.md`; referência em `docs/design/prototi
 
 ## Estado
 
-- 2026-12-11: **Validado pela pessoa no Preview ("tudo ok")**: Etapa 2, R5, R6 e R7 (data de conclusão).
-  Etapas 1 e 2 e R5 a R7 concluídas; o detalhe delas está em `05-lista-edicao-e-colunas-historico.md`. O que a
-  Etapa 3 reaproveita:
+- 2026-12-11: **Validado pela pessoa no Preview**: Etapa 2, R5, R6 e R7 ("tudo ok") e a Etapa 3 ("esta validada
+  tb a etapa 3"). Etapas 1 a 3 e R5 a R7 concluídas, com CI verde; o detalhe delas está em
+  `05-lista-edicao-e-colunas-historico.md`. O que a Etapa 4 reaproveita:
   - Lista: `cell-editors.tsx` (`StatusCell`, `AssigneeCell`, `PriorityCell`, `DueDateCell`, `LabelsCell`),
     `ListEditingProvider` (`list-editing.tsx`, devolve o foco mesmo quando a linha muda de grupo), `date-draft.ts`,
     `useToastAction`, `blockTypeahead`, `PersonCommand`.
@@ -34,9 +34,6 @@ checklist visual em `docs/design/layout.md`; referência em `docs/design/prototi
   - Linha e detalhe têm `completedOn` e `completedLate`; as consultas usam `organizationCalendar` (hoje e fuso).
   - Migrations da tarefa: só `20261211155532_data_de_conclusao`, aplicada em `eletra_hml`.
   - Consulta de tarefa só nos arquivos da lista de `task-scope-scan`; cada E2E com matrícula e nomes próprios.
-- 2026-12-11: **Etapa 3 implementada** (R3, D3), sem subagentes e com revisão própria do diff; commits `cad4d6d`
-  (servidor), `35788e3` (tela) e `6002a91` (E2E), publicados em `homologacao`. Falta validar no Preview. O que a
-  Etapa 4 reaproveita:
   - Servidor: `listTasks` devolve `columns` (campos ativos, na ordem de `position`, com as opções, as arquivadas
     marcadas) e `sums` (por `group.key`); cada linha traz `values` (campos ativos) e `can.fields`. A soma está em
     `src/server/tasks/list-columns.ts` (`groupSums`, `Decimal` com precisão 60, conta as subtarefas de todos os
@@ -45,8 +42,7 @@ checklist visual em `docs/design/layout.md`; referência em `docs/design/prototi
     exportado, junto com `InlineInput`); `fieldRawValue` em `custom-fields.ts`; o cabeçalho e o rodapé (soma e
     "Nova tarefa") ficam em `task-group.tsx`, e o "+" da Etapa 4 entra no fim do cabeçalho, depois das colunas.
   - `QuickCreate` tem `idSuffix`: a criação aparece na tabela (rodapé) e abaixo dos cartões (celular).
-- **Próximo passo (próxima sessão):** validação da Etapa 3 pela pessoa no Preview e, depois, a Etapa 4 (diálogo
-  "Nova coluna", R4).
+- **Próximo passo (próxima sessão):** Etapa 4 (diálogo "Nova coluna", R4) e fechamento da Tarefa 05.
 
 ## Decisões assumidas na Etapa 3
 

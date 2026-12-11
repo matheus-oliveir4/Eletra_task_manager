@@ -59,3 +59,16 @@ texto. Não é lido ao retomar: consulte só para o detalhe de uma etapa antiga.
     `updateStatus` (`workflow.ts`). Regras puras: `completionChange` e `isCompletedLate` (`lib/tasks.ts`).
   - Tela: coluna "Conclusão" na lista, linha em Detalhes e selo `CompletedLateBadge` (`TaskFlags`).
   - 2026-12-11: push `4fc33d1..92bf998`; CI `verificar` verde e deploy do Preview concluído.
+- 2026-12-11: **Etapa 3 implementada** (R3, D3), sem subagentes e com revisão própria do diff; commits `cad4d6d`
+  (servidor), `35788e3` (tela) e `6002a91` (E2E), publicados em `homologacao`. Falta validar no Preview. O que a
+  Etapa 4 reaproveita:
+  - Servidor: `listTasks` devolve `columns` (campos ativos, na ordem de `position`, com as opções, as arquivadas
+    marcadas) e `sums` (por `group.key`); cada linha traz `values` (campos ativos) e `can.fields`. A soma está em
+    `src/server/tasks/list-columns.ts` (`groupSums`, `Decimal` com precisão 60, conta as subtarefas de todos os
+    níveis). Sem migration.
+  - Tela: `field-cells.tsx` (`FieldCell`, um controle por tipo, sobre o `useCellSave` de `cell-editors.tsx`, agora
+    exportado, junto com `InlineInput`); `fieldRawValue` em `custom-fields.ts`; o cabeçalho e o rodapé (soma e
+    "Nova tarefa") ficam em `task-group.tsx`, e o "+" da Etapa 4 entra no fim do cabeçalho, depois das colunas.
+  - `QuickCreate` tem `idSuffix`: a criação aparece na tabela (rodapé) e abaixo dos cartões (celular).
+  - 2026-12-11: **validada pela pessoa no Preview** ("esta validada tb a etapa 3"); CI `verificar` verde (suíte
+    inteira e E2E completo).

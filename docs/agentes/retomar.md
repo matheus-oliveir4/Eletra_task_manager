@@ -8,7 +8,9 @@ Siga na ordem, sem pular etapas. O `AGENTS.md` prevalece sobre este roteiro.
 ## 1. Contexto
 
 1. Leia `AGENTS.md` inteiro (no Claude Code, se ele já veio carregado pelo `CLAUDE.md`, não leia de novo).
-2. Leia o documento da tarefa longa em andamento em `docs/tarefas/` (hoje `docs/tarefas/04-layout-produtividade.md`; no Claude Code, a skill `retomar_produtividade`):
+2. Leia o documento da tarefa longa em andamento em `docs/tarefas/` (hoje
+   `docs/tarefas/05-lista-edicao-e-colunas.md`, com o próximo passo em "Estado" e o contrato em
+   `docs/superpowers/specs/2026-12-10-lista-edicao-e-colunas-design.md`; a Tarefa 04 está concluída):
    tabela de tarefas, "Como retomar" (próximo passo, comando de push, lições das revisões), decisões e
    pendências. Das tarefas fechadas, leia só as seções de lições e decisões, não o arquivo inteiro:
    `docs/tarefas/02-projetos-e-acesso.md` ("Decisões" e "Lições e pendências") e `docs/tarefas/00-fundacao.md`

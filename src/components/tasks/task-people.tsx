@@ -16,6 +16,7 @@ import { SelectField } from "@/components/forms/select-field";
 import { SubmitButton } from "@/components/forms/submit-button";
 import { useFocusFirstError } from "@/components/forms/use-focus-first-error";
 import { useSafeAction } from "@/components/forms/use-safe-action";
+import { useTaskSaving } from "@/components/tasks/task-saving";
 import { Badge } from "@/components/ui/badge";
 import { blockTypeahead } from "@/lib/block-typeahead";
 import type { FormState } from "@/lib/form-state";
@@ -35,12 +36,15 @@ type Save = (values: Record<string, string>, optimistic: () => void) => void;
 
 /** Formulário de uma ação só (status, responsável, planejamento), com aviso de conflito e toast. */
 export function ActionForm({
+  taskId,
   action,
   label,
   timeZone,
   className,
   children,
 }: {
+  /** Campos que gravam na tarefa com `version`: enquanto um grava, os outros esperam. */
+  taskId?: string;
   action: Action;
   label: string;
   timeZone: string;
@@ -52,6 +56,7 @@ export function ActionForm({
   ) => ReactNode;
 }) {
   const [state, formAction, pending] = useSafeAction(action);
+  const waiting = useTaskSaving(taskId, pending);
   const formRef = useRef<HTMLFormElement>(null);
   const failure = state.status === "error" ? state : null;
   useFocusFirstError(formRef, failure);
@@ -60,6 +65,11 @@ export function ActionForm({
   }, [state]);
   const save: Save = (values, optimistic) => {
     if (pending) return;
+    // A lista já aberta quando a espera começou ainda deixa escolher: avisa, em vez de descartar calado.
+    if (waiting) {
+      toast.error("Aguarde a gravação anterior e escolha de novo.");
+      return;
+    }
     const data = new FormData();
     for (const [name, value] of Object.entries(values)) data.set(name, value);
     startTransition(() => {
@@ -85,7 +95,9 @@ export function ActionForm({
       ) : failure && !failure.fieldErrors ? (
         <FormMessage state={failure} />
       ) : null}
-      {children(failure, save, state)}
+      <fieldset disabled={waiting} className="contents">
+        {children(failure, save, state)}
+      </fieldset>
     </form>
   );
 }
@@ -107,6 +119,7 @@ export function TaskStatusSelect({
   const [shown, setShown] = useOptimistic(statusId);
   return (
     <ActionForm
+      taskId={taskId}
       action={changeTaskStatusAction}
       label="Mudar status"
       timeZone={timeZone}
@@ -195,6 +208,7 @@ export function AssigneePicker({
   return (
     <div className="grid gap-2">
       <ActionForm
+        taskId={taskId}
         action={assignTaskAction}
         label="Trocar responsável"
         timeZone={timeZone}

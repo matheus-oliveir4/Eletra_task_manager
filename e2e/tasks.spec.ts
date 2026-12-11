@@ -417,6 +417,14 @@ test("edição na lista: prioridade, vencimento e etiquetas gravam pela célula 
   await expect(page.getByText("Etiquetas salvas.")).toBeVisible();
   await expect(labels("Cliente prioritário")).toBeFocused();
 
+  // Logo em seguida, outro campo da mesma tarefa: a célula espera a gravação (o clique do Playwright
+  // aguarda o `aria-disabled` sair) em vez de mandar a versão antiga e voltar como conflito.
+  await chooseOption(page, priority("Crítica"), "Alta");
+  await expect(priority("Alta")).not.toHaveAttribute("aria-busy", "true");
+  await chooseOption(page, priority("Alta"), "Crítica");
+  await expect(priority("Crítica")).not.toHaveAttribute("aria-busy", "true");
+  await expect(page.getByText(/foi alterado por outra pessoa/)).toHaveCount(0);
+
   await page.reload();
   await expect(priority("Crítica")).toBeVisible();
   await expect(due(first, "10/05/2027")).toBeVisible();
@@ -852,6 +860,63 @@ test("Ctrl+K: busca a tarefa pela tecla, abre no painel ou na página e faz as a
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/tarefas\/nova$/, { timeout: 15_000 });
   await expect(page.getByLabel("Título")).toBeVisible();
+
+  await a.context.close();
+});
+
+test("tarefa só conclui com as subtarefas encerradas, e concluída não recebe subtarefa aberta de volta", async ({
+  browser,
+}, testInfo) => {
+  test.slow();
+  const retry = testInfo.retry;
+  const owner = person("E2E5401", retry, "Ana Gestora Conclusão");
+  const space = `Espaço Conclusão R${retry}`;
+
+  const a = await signedInUser(browser, owner, "MEMBER");
+  await createSpaceViaMaster(browser, space);
+  const page = a.page;
+  const id = await createProjectViaUi(
+    page,
+    `Projeto Conclusão R${retry}`,
+    space,
+  );
+  const parent = await createTaskViaUi(page, id, { title: "Entregar o laudo" });
+  const child = await createTaskViaUi(page, id, {
+    title: "Colher as assinaturas",
+    parentNumber: parent,
+  });
+  const status = (number: number, name: string) =>
+    page.getByRole("combobox", { name: `Status de T-${number}: ${name}` });
+
+  await page.goto(tasksUrl(id));
+  await chooseOption(page, status(parent, "A fazer"), "Concluído");
+  await expect(
+    page.getByText(
+      `Subtarefa em aberto: T-${child}. Conclua ou cancele antes.`,
+    ),
+  ).toBeVisible({ timeout: 20_000 });
+  await expect(status(parent, "A fazer")).toBeVisible();
+
+  await page.getByRole("button", { name: /Mostrar 1 subtarefa/ }).click();
+  await chooseOption(page, status(child, "A fazer"), "Concluído");
+  await expect(status(child, "Concluído")).not.toHaveAttribute(
+    "aria-busy",
+    "true",
+  );
+  await chooseOption(page, status(parent, "A fazer"), "Concluído");
+  await expect(status(parent, "Concluído")).not.toHaveAttribute(
+    "aria-busy",
+    "true",
+  );
+
+  await chooseOption(page, status(child, "Concluído"), "Em andamento");
+  await expect(
+    page.getByText(
+      `A tarefa principal T-${parent} está concluída. Reabra-a antes.`,
+    ),
+  ).toBeVisible();
+  await page.reload();
+  await expect(status(parent, "Concluído")).toBeVisible();
 
   await a.context.close();
 });

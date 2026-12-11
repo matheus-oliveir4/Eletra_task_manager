@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { LabelPicker } from "@/components/tasks/label-picker";
 import {
   TaskDueDateField,
   TaskPrioritySelect,
@@ -18,6 +19,7 @@ const actions = vi.hoisted(() => ({
   addCollaboratorAction: vi.fn(),
   removeCollaboratorAction: vi.fn(),
   changeTaskStatusAction: vi.fn(),
+  setTaskLabelsAction: vi.fn(),
 }));
 vi.mock("@/server/tasks/actions", () => actions);
 vi.mock("next/navigation", async (original) => ({
@@ -161,5 +163,98 @@ describe("vencimento no detalhe", () => {
     });
     await vi.waitFor(() => expect(field()).toHaveFocus());
     expect(actions.changeTaskDueDateAction).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("uma gravação por vez no painel", () => {
+  const view = (taskId: string) => (
+    <TaskDueDateField
+      taskId={taskId}
+      version={2}
+      dueDate="2026-12-10"
+      timeZone={timeZone}
+    />
+  );
+
+  it("enquanto a prioridade grava, o vencimento da mesma tarefa espera", async () => {
+    let finish: (value: unknown) => void = () => {};
+    actions.changeTaskPriorityAction.mockReturnValue(
+      new Promise((resolve) => (finish = resolve)),
+    );
+    render(
+      <>
+        <TaskPrioritySelect
+          taskId="t1"
+          version={2}
+          priority="MEDIUM"
+          timeZone={timeZone}
+        />
+        <LabelPicker
+          taskId="t1"
+          version={2}
+          labels={[]}
+          options={[
+            { id: "e1", name: "Cliente", color: "INFO", archived: false },
+          ]}
+          canEdit
+          timeZone={timeZone}
+        />
+        <div data-testid="mesma">{view("t1")}</div>
+        <div data-testid="outra">{view("t2")}</div>
+      </>,
+    );
+    // Dois campos na mesma página repetem o `id`: a busca pelo rótulo não separa um do outro.
+    const field = (box: string) =>
+      screen.getByTestId(box).querySelector("input[type=date]");
+    await chooseOption(userEvent, screen.getByLabelText("Prioridade"), "Alta");
+
+    const labels = screen.getByRole("button", { name: "Editar etiquetas" });
+    expect(labels).toBeDisabled();
+    expect(field("mesma")).toBeDisabled();
+    expect(field("outra")).not.toBeDisabled();
+    // O campo que está gravando não se desabilita: o foco continua nele.
+    expect(screen.getByLabelText("Prioridade")).not.toBeDisabled();
+
+    finish({ status: "success", message: "Prioridade atualizada." });
+    await vi.waitFor(() => expect(field("mesma")).not.toBeDisabled());
+  });
+});
+
+describe("escolha feita durante a espera", () => {
+  it("avisa em vez de descartar calada", async () => {
+    let finish: (value: unknown) => void = () => {};
+    actions.changeTaskDueDateAction.mockReturnValue(
+      new Promise((resolve) => (finish = resolve)),
+    );
+    render(
+      <>
+        <TaskDueDateField
+          taskId="t1"
+          version={2}
+          dueDate="2026-12-10"
+          timeZone={timeZone}
+        />
+        <TaskPrioritySelect
+          taskId="t1"
+          version={2}
+          priority="MEDIUM"
+          timeZone={timeZone}
+        />
+      </>,
+    );
+    await userEvent.click(screen.getByLabelText("Vencimento"));
+    fireEvent.change(screen.getByLabelText("Vencimento"), {
+      target: { value: "2026-12-18" },
+    });
+    // Sair da data grava; a lista da prioridade abre no mesmo gesto.
+    await chooseOption(userEvent, screen.getByLabelText("Prioridade"), "Alta");
+
+    expect(actions.changeTaskDueDateAction).toHaveBeenCalledTimes(1);
+    expect(actions.changeTaskPriorityAction).not.toHaveBeenCalled();
+    expect(toast.error).toHaveBeenCalledWith(
+      "Aguarde a gravação anterior e escolha de novo.",
+    );
+    finish({ status: "success", message: "Vencimento atualizado." });
+    await vi.waitFor(() => expect(toast.success).toHaveBeenCalled());
   });
 });

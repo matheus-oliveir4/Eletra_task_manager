@@ -515,3 +515,65 @@ describe("etiquetas na linha", () => {
     expect(screen.queryByRole("button", { name: /^Etiquetas de/ })).toBeNull();
   });
 });
+
+describe("uma gravação por vez na mesma tarefa", () => {
+  // O mock fica pendente até `finish`: é o intervalo em que a linha ainda tem a versão antiga.
+  const pendingAction = (action: ReturnType<typeof vi.fn>) => {
+    let finish: (value: unknown) => void = () => {};
+    action.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    return (value: unknown) => finish(value);
+  };
+  const cell = (role: string, name: RegExp) => screen.getByRole(role, { name });
+  const others = (number: number) => [
+    cell("combobox", new RegExp(`^Responsável de T-${number}:`)),
+    cell("combobox", new RegExp(`^Prioridade de T-${number}:`)),
+    cell("button", new RegExp(`^Vencimento de T-${number}:`)),
+    cell("button", new RegExp(`^Etiquetas de T-${number}:`)),
+  ];
+
+  it("enquanto o status grava, os outros campos da linha esperam; os de outra linha, não", async () => {
+    const finish = pendingAction(actions.changeTaskStatusAction);
+    renderTable(row(), row({ id: "t2", number: 13 }));
+    await chooseOption(userEvent, statusCell(), "Em andamento");
+
+    for (const other of others(12))
+      expect(other).toHaveAttribute("aria-disabled", "true");
+    for (const free of others(13))
+      expect(free).not.toHaveAttribute("aria-disabled");
+    const priority = cell("combobox", /^Prioridade de T-12:/);
+    await userEvent.click(priority);
+    expect(screen.queryByRole("option")).toBeNull();
+    await userEvent.click(cell("button", /^Vencimento de T-12:/));
+    expect(screen.queryByLabelText("Vencimento de T-12")).toBeNull();
+
+    finish({ status: "success", message: "Status atualizado." });
+    await vi.waitFor(() =>
+      expect(priority).not.toHaveAttribute("aria-disabled"),
+    );
+    // O que foi ignorado durante a espera não abre sozinho depois.
+    expect(screen.queryByRole("option")).toBeNull();
+    await userEvent.click(priority);
+    expect(await screen.findByRole("option", { name: "Baixa" })).toBeTruthy();
+    await userEvent.keyboard("{Escape}");
+  });
+
+  it("sair da data para outro campo grava a data e fecha o que tinha aberto", async () => {
+    const finish = pendingAction(actions.changeTaskDueDateAction);
+    renderTable(row());
+    await userEvent.click(cell("button", /^Vencimento de T-12:/));
+    fireEvent.change(screen.getByLabelText("Vencimento de T-12"), {
+      target: { value: "2027-03-10" },
+    });
+    await userEvent.click(cell("combobox", /^Prioridade de T-12:/));
+
+    expect(actions.changeTaskDueDateAction).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(screen.queryByRole("option")).toBeNull());
+    expect(actions.changeTaskPriorityAction).not.toHaveBeenCalled();
+    finish({ status: "success", message: "Vencimento atualizado." });
+    await vi.waitFor(() =>
+      expect(cell("combobox", /^Prioridade de T-12:/)).not.toHaveAttribute(
+        "aria-disabled",
+      ),
+    );
+  });
+});

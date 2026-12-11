@@ -33,6 +33,7 @@ export function TaskPrioritySelect({
   const [shown, setShown] = useOptimistic<string>(priority);
   return (
     <ActionForm
+      taskId={taskId}
       action={changeTaskPriorityAction}
       label="Mudar prioridade"
       timeZone={timeZone}
@@ -115,6 +116,7 @@ export function TaskDueDateField({
   const [shown, setShown] = useOptimistic(dueDate ?? "");
   return (
     <ActionForm
+      taskId={taskId}
       action={changeTaskDueDateAction}
       label="Mudar vencimento"
       timeZone={timeZone}

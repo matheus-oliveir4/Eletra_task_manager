@@ -19,6 +19,7 @@ import { LabelChoices } from "@/components/tasks/label-picker";
 import { useListEditing } from "@/components/tasks/list-editing";
 import { PersonAvatar } from "@/components/tasks/person-avatar";
 import { StatusBadge } from "@/components/tasks/status-badge";
+import { useTaskSaving } from "@/components/tasks/task-saving";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -74,6 +75,8 @@ function useCellSave({
   const key = `${cell}:${row.id}`;
   const [formAction, pending, state] = useToastAction(action, failureMessage);
   const [shown, setShown] = useOptimistic(value);
+  const waiting = useTaskSaving(row.id, pending);
+  const busy = pending || waiting;
   const ref = useRef<HTMLButtonElement>(null);
 
   // Só na montagem: é a célula nova de uma linha que mudou de lugar.
@@ -92,7 +95,7 @@ function useCellSave({
   }, [focusRef, key, pending]);
 
   function save(next: string, extra: Record<string, string> = {}) {
-    if (pending || next === shown) return;
+    if (busy || next === shown) return;
     const data = new FormData();
     data.set("taskId", row.id);
     data.set("version", String(row.version));
@@ -105,14 +108,28 @@ function useCellSave({
     });
   }
 
-  return { ref, shown, pending, state, save };
+  // `aria-disabled`, e não `disabled`: a célula que espera continua na ordem do Tab.
+  const trigger = {
+    "aria-busy": pending || undefined,
+    "aria-disabled": waiting || undefined,
+  };
+
+  return { ref, shown, busy, state, save, trigger };
 }
 
-const TRIGGER = "hover:bg-accent -ms-1.5 max-w-56 px-1.5 font-normal";
+/** Escolha aberta só com a tarefa livre; a que a espera fechou não reabre sozinha. */
+function useCellOpen(busy: boolean) {
+  const [open, setOpen] = useState(false);
+  if (open && busy) setOpen(false);
+  return [open && !busy, (next: boolean) => setOpen(next && !busy)] as const;
+}
+
+const TRIGGER =
+  "hover:bg-accent -ms-1.5 max-w-56 px-1.5 font-normal aria-disabled:cursor-wait";
 
 export function StatusCell({ row }: { row: TaskRow }) {
   const { statuses } = useListEditing();
-  const { ref, shown, pending, save } = useCellSave({
+  const { ref, shown, busy, save, trigger } = useCellSave({
     row,
     cell: "status",
     name: "statusId",
@@ -120,7 +137,7 @@ export function StatusCell({ row }: { row: TaskRow }) {
     action: changeTaskStatusAction,
     failureMessage: "Não foi possível mudar o status. Tente de novo.",
   });
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useCellOpen(busy);
   const status =
     shown === row.status.id
       ? row.status
@@ -130,13 +147,13 @@ export function StatusCell({ row }: { row: TaskRow }) {
       value={shown}
       onValueChange={save}
       open={open}
-      onOpenChange={(next) => setOpen(next && !pending)}
+      onOpenChange={setOpen}
     >
       <SelectTrigger
         ref={ref}
         size="sm"
         aria-label={`Status de ${formatTaskNumber(row.number)}: ${status.name}`}
-        aria-busy={pending || undefined}
+        {...trigger}
         onKeyDown={blockTypeahead}
         className={`${TRIGGER} border-transparent dark:bg-transparent [&>svg]:hidden`}
       >
@@ -169,7 +186,7 @@ export function AssigneeValue({ name }: { name: string | null }) {
 
 export function AssigneeCell({ row }: { row: TaskRow }) {
   const { members } = useListEditing();
-  const { ref, shown, pending, save } = useCellSave({
+  const { ref, shown, busy, save, trigger } = useCellSave({
     row,
     cell: "responsavel",
     name: "assigneeId",
@@ -177,7 +194,7 @@ export function AssigneeCell({ row }: { row: TaskRow }) {
     action: assignTaskAction,
     failureMessage: "Não foi possível trocar o responsável. Tente de novo.",
   });
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useCellOpen(busy);
   const name =
     shown === (row.assignee?.id ?? "")
       ? (row.assignee?.name ?? null)
@@ -193,11 +210,11 @@ export function AssigneeCell({ row }: { row: TaskRow }) {
   function openWithArrows(event: KeyboardEvent) {
     if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
     event.preventDefault();
-    setOpen(!pending);
+    setOpen(true);
   }
 
   return (
-    <Popover open={open} onOpenChange={(next) => setOpen(next && !pending)}>
+    <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button
           ref={ref}
@@ -208,7 +225,7 @@ export function AssigneeCell({ row }: { row: TaskRow }) {
           aria-haspopup="listbox"
           aria-expanded={open}
           aria-label={`Responsável de ${formatTaskNumber(row.number)}: ${name ?? "Sem responsável"}`}
-          aria-busy={pending || undefined}
+          {...trigger}
           onKeyDown={openWithArrows}
           className={TRIGGER}
         >
@@ -237,7 +254,7 @@ export function AssigneeCell({ row }: { row: TaskRow }) {
 }
 
 export function PriorityCell({ row }: { row: TaskRow }) {
-  const { ref, shown, pending, save } = useCellSave({
+  const { ref, shown, busy, save, trigger } = useCellSave({
     row,
     cell: "prioridade",
     name: "priority",
@@ -245,20 +262,20 @@ export function PriorityCell({ row }: { row: TaskRow }) {
     action: changeTaskPriorityAction,
     failureMessage: "Não foi possível mudar a prioridade. Tente de novo.",
   });
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useCellOpen(busy);
   const priority = shown as ProjectPriority;
   return (
     <Select
       value={shown}
       onValueChange={save}
       open={open}
-      onOpenChange={(next) => setOpen(next && !pending)}
+      onOpenChange={setOpen}
     >
       <SelectTrigger
         ref={ref}
         size="sm"
         aria-label={`Prioridade de ${formatTaskNumber(row.number)}: ${PROJECT_PRIORITY_LABELS[priority]}`}
-        aria-busy={pending || undefined}
+        {...trigger}
         onKeyDown={blockTypeahead}
         className={`${TRIGGER} border-transparent dark:bg-transparent [&>svg]:hidden`}
       >
@@ -304,7 +321,7 @@ function DueDateInput({
 
 /** O botão vira o campo de data na própria célula; passando do início de quem aguarda, confirma (D24). */
 export function DueDateCell({ row }: { row: TaskRow }) {
-  const { ref, shown, pending, state, save } = useCellSave({
+  const { ref, shown, busy, state, save, trigger } = useCellSave({
     row,
     cell: "vencimento",
     name: "dueDate",
@@ -341,8 +358,8 @@ export function DueDateCell({ row }: { row: TaskRow }) {
           variant="ghost"
           size="sm"
           aria-label={`${label}: ${shown ? formatDateOnly(shown) : "Sem vencimento"}`}
-          aria-busy={pending || undefined}
-          onClick={() => setEditing(!pending)}
+          {...trigger}
+          onClick={() => setEditing(!busy)}
           className={`${TRIGGER} min-w-16 justify-start tabular-nums`}
         >
           {shown ? (
@@ -372,7 +389,7 @@ const idsKey = (ids: string[]) => [...ids].sort().join(",");
 export function LabelsCell({ row }: { row: TaskRow }) {
   const { labels: active } = useListEditing();
   const current = idsKey(row.labels.map((label) => label.id));
-  const { ref, shown, pending, save } = useCellSave({
+  const { ref, shown, busy, save, trigger } = useCellSave({
     row,
     cell: "etiquetas",
     name: "labelIds",
@@ -380,7 +397,7 @@ export function LabelsCell({ row }: { row: TaskRow }) {
     action: setTaskLabelsAction,
     failureMessage: "Não foi possível salvar as etiquetas. Tente de novo.",
   });
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useCellOpen(busy);
 
   // Aplicada que não está entre as ativas do projeto é arquivada (D25): pode sair, não volta.
   const options = [
@@ -399,7 +416,7 @@ export function LabelsCell({ row }: { row: TaskRow }) {
   const names = chosen.map((label) => label.name).join(", ");
 
   return (
-    <Popover open={open} onOpenChange={(next) => setOpen(next && !pending)}>
+    <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button
           ref={ref}
@@ -407,12 +424,12 @@ export function LabelsCell({ row }: { row: TaskRow }) {
           variant="ghost"
           size="sm"
           aria-label={`Etiquetas de ${formatTaskNumber(row.number)}: ${names || "Sem etiquetas"}`}
-          aria-busy={pending || undefined}
+          {...trigger}
           title={names || "Adicionar etiquetas"}
           className={
             chosen.length > 0
-              ? "h-7 max-w-1/3 min-w-0 shrink justify-start overflow-hidden px-0.5 font-normal focus-visible:ring-inset"
-              : "text-muted-foreground size-7 shrink-0 px-0 focus-visible:ring-inset"
+              ? "h-7 max-w-1/3 min-w-0 shrink justify-start overflow-hidden px-0.5 font-normal focus-visible:ring-inset aria-disabled:cursor-wait"
+              : "text-muted-foreground size-7 shrink-0 px-0 focus-visible:ring-inset aria-disabled:cursor-wait"
           }
         >
           {chosen.length > 0 ? (

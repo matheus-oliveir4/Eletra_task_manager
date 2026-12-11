@@ -17,6 +17,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import { useTaskSaving } from "@/components/tasks/task-saving";
 import { setTaskLabelsAction } from "@/server/tasks/actions";
 import type { TaskLabel } from "@/server/tasks/queries";
 
@@ -140,7 +141,8 @@ function LabelForm({
   timeZone: string;
   onDone: () => void;
 }) {
-  const [state, formAction] = useSafeAction(setTaskLabelsAction);
+  const [state, formAction, pending] = useSafeAction(setTaskLabelsAction);
+  const waiting = useTaskSaving(taskId, pending);
   const failure = state.status === "error" ? state : null;
   useEffect(() => {
     if (state.status === "success") {
@@ -161,12 +163,14 @@ function LabelForm({
       ) : null}
       <input type="hidden" name="taskId" value={taskId} />
       <input type="hidden" name="version" value={version} />
-      <LabelChoices
-        taskId={taskId}
-        labels={labels}
-        options={options}
-        onCancel={onDone}
-      />
+      <fieldset disabled={waiting} className="contents">
+        <LabelChoices
+          taskId={taskId}
+          labels={labels}
+          options={options}
+          onCancel={onDone}
+        />
+      </fieldset>
     </form>
   );
 }
@@ -190,6 +194,7 @@ export function LabelPicker({
 }) {
   const [open, setOpen] = useState(false);
   const close = useCallback(() => setOpen(false), []);
+  const waiting = useTaskSaving(taskId, false);
   return (
     <div className="grid gap-2">
       <h3 className="text-muted-foreground text-sm font-medium">Etiquetas</h3>
@@ -211,7 +216,13 @@ export function LabelPicker({
       {canEdit && options.length > 0 ? (
         <Popover open={open} onOpenChange={setOpen}>
           <PopoverTrigger asChild>
-            <Button variant="outline" size="sm" className="justify-self-start">
+            <Button
+              variant="outline"
+              size="sm"
+              className="justify-self-start"
+              // Aberto, o botão continua habilitado: é para ele que o foco volta.
+              disabled={waiting && !open}
+            >
               <Tags className="size-4" aria-hidden />
               Editar etiquetas
             </Button>

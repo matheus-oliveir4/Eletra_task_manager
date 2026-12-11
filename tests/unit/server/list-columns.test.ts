@@ -1,12 +1,38 @@
 import { describe, expect, it } from "vitest";
 import { groupSums, type ListColumn } from "@/server/tasks/list-columns";
+import type { TaskRow } from "@/server/tasks/queries";
 
-type Row = Parameters<typeof groupSums>[0][number];
+const base: TaskRow = {
+  id: "t",
+  number: 1,
+  title: "Tarefa",
+  depth: 0,
+  version: 1,
+  status: {
+    id: "s",
+    name: "A fazer",
+    color: "NEUTRAL",
+    category: "NOT_STARTED",
+  },
+  priority: "MEDIUM",
+  assignee: null,
+  dueDate: null,
+  overdue: false,
+  completedOn: null,
+  completedLate: false,
+  blocked: false,
+  waiting: false,
+  archived: false,
+  labels: [],
+  values: {},
+  can: { progress: false, update: false, labels: false, fields: false },
+  subtasks: [],
+};
 
 const row = (
-  values: Row["values"] = {},
-  subtasks: Row["subtasks"] = [],
-): Row => ({ values, subtasks });
+  values: TaskRow["values"] = {},
+  subtasks: TaskRow[] = [],
+): TaskRow => ({ ...base, values, subtasks });
 const num = (numberValue: string) => ({ numberValue });
 
 const column = (id: string, type: ListColumn["type"]): ListColumn => ({

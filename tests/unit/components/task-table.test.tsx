@@ -120,22 +120,32 @@ describe("TaskTable: grupos recolhíveis", () => {
 describe("TaskTable: criação rápida no rodapé", () => {
   it("agrupado por lista, cada grupo tem o rodapé ligado à sua lista", () => {
     table();
+    // D3: uma criação na linha de rodapé da tabela e outra abaixo dos cartões (celular), ambas da mesma lista.
     const geral = screen.getByRole("region", { name: /Geral/ });
-    const form = within(geral).getByRole("form", {
+    const forms = within(geral).getAllByRole("form", {
       name: "Nova tarefa em Geral",
     });
+    expect(forms).toHaveLength(2);
     expect(
-      (form.querySelector('input[name="listId"]') as HTMLInputElement).value,
-    ).toBe("l1");
-    expect(
-      (form.querySelector('input[name="projectId"]') as HTMLInputElement).value,
-    ).toBe("p1");
+      within(screen.getAllByRole("table")[0]).getAllByRole("form"),
+    ).toHaveLength(1);
+    for (const form of forms) {
+      expect(
+        (form.querySelector('input[name="listId"]') as HTMLInputElement).value,
+      ).toBe("l1");
+      expect(
+        (form.querySelector('input[name="projectId"]') as HTMLInputElement)
+          .value,
+      ).toBe("p1");
+    }
     const obra = screen.getByRole("region", { name: /Obra/ });
-    const other = within(obra).getByRole("form", {
+    const other = within(obra).getAllByRole("form", {
       name: "Nova tarefa em Obra",
     });
+    expect(other).toHaveLength(2);
     expect(
-      (other.querySelector('input[name="listId"]') as HTMLInputElement).value,
+      (other[0].querySelector('input[name="listId"]') as HTMLInputElement)
+        .value,
     ).toBe("l2");
     // A criação rápida do topo não existe mais.
     expect(

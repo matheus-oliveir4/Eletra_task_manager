@@ -4,6 +4,7 @@ import { DensityScope } from "@/components/tasks/density-scope";
 import { ListEditingProvider } from "@/components/tasks/list-editing";
 import { QuickCreate } from "@/components/tasks/quick-create";
 import { TaskGroupSection } from "@/components/tasks/task-group";
+import type { ListColumn } from "@/server/tasks/list-columns";
 import type { LabelChip, TaskGroup } from "@/server/tasks/queries";
 
 type Props = {
@@ -22,6 +23,9 @@ type Props = {
   statuses?: { id: string; name: string }[];
   members?: { id: string; name: string }[];
   labels?: LabelChip[];
+  /** Campos personalizados ativos: uma coluna cada, e a soma por grupo (`sums[group.key][fieldId]`). */
+  columns?: ListColumn[];
+  sums?: Record<string, Record<string, string>>;
 };
 
 function Empty({
@@ -72,6 +76,8 @@ export function TaskTable({
   statuses = [],
   members = [],
   labels = [],
+  columns = [],
+  sums = {},
   ...empty
 }: Props) {
   if (groups.length === 0) return <Empty projectId={projectId} {...empty} />;
@@ -86,6 +92,8 @@ export function TaskTable({
             group={group}
             selectable={selectable}
             footerCreate={footerCreate}
+            columns={columns}
+            sums={sums[group.key] ?? {}}
           />
         ))}
       </DensityScope>

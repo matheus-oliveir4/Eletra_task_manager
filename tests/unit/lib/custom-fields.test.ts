@@ -4,9 +4,12 @@ import {
   CUSTOM_FIELD_TYPE_LABELS,
   MAX_MULTI_SELECT_OPTIONS,
   fieldNumberInput,
+  fieldRawValue,
   formatFieldNumber,
   parseFieldValue,
   uniqueCopyName,
+  type CustomFieldType,
+  type FieldValueData,
 } from "@/lib/custom-fields";
 
 const options = ["o1", "o2", "o3"];
@@ -217,5 +220,28 @@ describe("formatFieldNumber e fieldNumberInput", () => {
     expect(fieldNumberInput("-3")).toBe("-3");
     const parsed = parseFieldValue("NUMBER", fieldNumberInput("1250.75"), []);
     expect(parsed).toEqual({ ok: true, value: { numberValue: "1250.75" } });
+  });
+});
+
+describe("fieldRawValue", () => {
+  it("devolve o valor como o formulário o envia, e parseFieldValue o aceita de volta", () => {
+    const cases: Array<[CustomFieldType, FieldValueData, string]> = [
+      ["TEXT", { textValue: "Revisar\nlinha 2" }, "Revisar\nlinha 2"],
+      ["NUMBER", { numberValue: "1250.75" }, "1250,75"],
+      ["DATE", { dateValue: "2026-12-24" }, "2026-12-24"],
+      ["CHECKBOX", { booleanValue: true }, "true"],
+      ["SINGLE_SELECT", { optionIds: ["o1"] }, "o1"],
+      ["MULTI_SELECT", { optionIds: ["o1", "o3"] }, "o1,o3"],
+    ];
+    for (const [type, value, raw] of cases) {
+      expect(fieldRawValue(type, value)).toBe(raw);
+      expect(parseFieldValue(type, raw, options)).toEqual({ ok: true, value });
+    }
+  });
+
+  it("sem valor: vazio, e a caixa de seleção desmarcada é 'false'", () => {
+    expect(fieldRawValue("TEXT", null)).toBe("");
+    expect(fieldRawValue("MULTI_SELECT", null)).toBe("");
+    expect(fieldRawValue("CHECKBOX", null)).toBe("false");
   });
 });

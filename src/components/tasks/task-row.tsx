@@ -14,12 +14,14 @@ import {
   PriorityCell,
   StatusCell,
 } from "@/components/tasks/cell-editors";
+import { FieldCell } from "@/components/tasks/field-cells";
 import { LabelChips } from "@/components/tasks/label-chip";
 import { StatusBadge } from "@/components/tasks/status-badge";
 import { TaskFlags, TaskNumber } from "@/components/tasks/task-badges";
 import { TableCell, TableRow } from "@/components/ui/table";
 import { formatDateOnly } from "@/lib/dates";
 import { formatTaskNumber } from "@/lib/tasks";
+import type { ListColumn } from "@/server/tasks/list-columns";
 import type { TaskRow } from "@/server/tasks/queries";
 
 const linkClass =
@@ -91,10 +93,13 @@ export function TaskTableRows({
   row,
   projectId,
   selectable = false,
+  columns = [],
 }: {
   row: TaskRow;
   projectId: string;
   selectable?: boolean;
+  /** Campos personalizados do projeto, uma coluna cada (R3). */
+  columns?: ListColumn[];
 }) {
   const [expanded, setExpanded] = useState(false);
   return (
@@ -182,6 +187,14 @@ export function TaskTableRows({
         <TableCell className="py-0">
           <Completed row={row} />
         </TableCell>
+        {columns.map((column) => (
+          <TableCell
+            key={column.id}
+            className={cn("py-0", column.type === "NUMBER" && "text-right")}
+          >
+            <FieldCell row={row} column={column} />
+          </TableCell>
+        ))}
       </TableRow>
       {expanded
         ? row.subtasks.map((subtask) => (
@@ -190,6 +203,7 @@ export function TaskTableRows({
               row={subtask}
               projectId={projectId}
               selectable={selectable}
+              columns={columns}
             />
           ))
         : null}

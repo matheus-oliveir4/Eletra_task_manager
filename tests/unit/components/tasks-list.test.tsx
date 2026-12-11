@@ -524,9 +524,10 @@ describe("/projetos/[id]/tarefas", () => {
       "href",
       "/projetos/p1/tarefas/nova",
     );
+    // Na tabela (rodapé) e abaixo dos cartões (celular).
     expect(
-      screen.getByRole("form", { name: "Nova tarefa em Geral" }),
-    ).toBeInTheDocument();
+      screen.getAllByRole("form", { name: "Nova tarefa em Geral" }),
+    ).toHaveLength(2);
     expect(
       screen.queryByRole("form", { name: "Criação rápida de tarefa" }),
     ).toBeNull();

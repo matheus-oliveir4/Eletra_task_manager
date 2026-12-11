@@ -55,7 +55,7 @@ import type { TaskRow } from "@/server/tasks/queries";
  * Uma célula que grava sozinha: valor otimista (volta sozinho se o servidor recusar), `version` da linha, aviso
  * do `sonner` e foco de volta quando a linha muda de grupo e a célula é montada de novo.
  */
-function useCellSave({
+export function useCellSave({
   row,
   cell,
   name,
@@ -118,13 +118,13 @@ function useCellSave({
 }
 
 /** Escolha aberta só com a tarefa livre; a que a espera fechou não reabre sozinha. */
-function useCellOpen(busy: boolean) {
+export function useCellOpen(busy: boolean) {
   const [open, setOpen] = useState(false);
   if (open && busy) setOpen(false);
   return [open && !busy, (next: boolean) => setOpen(next && !busy)] as const;
 }
 
-const TRIGGER =
+export const TRIGGER =
   "hover:bg-accent -ms-1.5 max-w-56 px-1.5 font-normal aria-disabled:cursor-wait";
 
 export function StatusCell({ row }: { row: TaskRow }) {
@@ -294,16 +294,21 @@ export function PriorityCell({ row }: { row: TaskRow }) {
   );
 }
 
-function DueDateInput({
+/** Campo que substitui o botão na célula e grava ao sair ou com Enter (data do vencimento, data e número dos campos). */
+export function InlineInput({
   label,
   value,
   onSave,
   onClose,
+  type = "date",
+  className = "w-36",
 }: {
   label: string;
   value: string;
   onSave: (next: string) => void;
   onClose: (refocus: boolean) => void;
+  type?: "date" | "text";
+  className?: string;
 }) {
   const draft = useDateDraft(value, onSave, onClose);
   const { ref } = draft;
@@ -312,9 +317,11 @@ function DueDateInput({
   return (
     <Input
       {...draft}
-      type="date"
+      type={type}
+      inputMode={type === "text" ? "decimal" : undefined}
+      autoComplete="off"
       aria-label={label}
-      className="-ms-1.5 h-7 w-36 px-1.5"
+      className={`-ms-1.5 h-7 px-1.5 ${className}`}
     />
   );
 }
@@ -342,7 +349,7 @@ export function DueDateCell({ row }: { row: TaskRow }) {
   return (
     <>
       {editing ? (
-        <DueDateInput
+        <InlineInput
           label={label}
           value={shown}
           onSave={save}

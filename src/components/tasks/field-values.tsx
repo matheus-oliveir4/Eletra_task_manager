@@ -18,7 +18,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   MAX_FIELD_TEXT,
-  fieldNumberInput,
+  fieldRawValue,
   formatFieldNumber,
 } from "@/lib/custom-fields";
 import { formatDateOnly } from "@/lib/dates";
@@ -27,16 +27,8 @@ import type { TaskFieldEntry } from "@/server/tasks/queries";
 
 const missing = <span className="text-muted-foreground">—</span>;
 
-/** O valor gravado como o formulário envia (D27): é o que o campo de edição começa mostrando. */
-function rawValue(field: TaskFieldEntry): string {
-  const value = field.value;
-  if (!value) return field.type === "CHECKBOX" ? "false" : "";
-  if ("textValue" in value) return value.textValue;
-  if ("numberValue" in value) return fieldNumberInput(value.numberValue);
-  if ("dateValue" in value) return value.dateValue;
-  if ("booleanValue" in value) return "true";
-  return value.optionIds.join(",");
-}
+const rawValue = (field: TaskFieldEntry) =>
+  fieldRawValue(field.type, field.value);
 
 const optionLabel = (option: { label: string; archived: boolean }) =>
   option.archived ? `${option.label} (arquivada)` : option.label;

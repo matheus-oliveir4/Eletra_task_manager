@@ -20,6 +20,7 @@ export function QuickCreate({
   lists = [],
   defaultListId,
   group,
+  idSuffix = "",
 }: {
   projectId: string;
   lists?: { id: string; name: string }[];
@@ -27,6 +28,8 @@ export function QuickCreate({
   defaultListId?: string;
   /** Lista do grupo onde o rodapé aparece. */
   group?: { id: string; name: string };
+  /** Para a mesma criação aparecer em dois lugares da página (tabela e cartões) sem repetir `id`. */
+  idSuffix?: string;
 }) {
   // O aviso sai aqui, quando o resultado é conhecido: o formulário pode desmontar na mesma hora (a primeira
   // tarefa troca o estado vazio pelos grupos) e um efeito não rodaria.
@@ -73,7 +76,9 @@ export function QuickCreate({
         <Field
           key={`title:${title}`}
           id={
-            group ? `tarefa-rapida-${group.id}-titulo` : "tarefa-rapida-titulo"
+            group
+              ? `tarefa-rapida-${group.id}-titulo${idSuffix}`
+              : "tarefa-rapida-titulo"
           }
           label={group ? `Nova tarefa em ${group.name}` : "Nova tarefa"}
           labelClassName={group ? "sr-only" : undefined}

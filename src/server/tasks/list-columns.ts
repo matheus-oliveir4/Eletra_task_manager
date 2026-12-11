@@ -1,6 +1,7 @@
 import "server-only";
 import { Prisma } from "@/generated/prisma/client";
-import type { CustomFieldType, FieldValueData } from "@/lib/custom-fields";
+import type { CustomFieldType } from "@/lib/custom-fields";
+import type { TaskRow } from "@/server/tasks/queries";
 
 /** Coluna da lista: um campo ativo do projeto, com as opções (as arquivadas só para mostrar valores antigos). */
 export type ListColumn = {
@@ -11,10 +12,7 @@ export type ListColumn = {
 };
 
 /** O que a soma precisa de uma linha: os valores e as subtarefas (que têm a mesma forma). */
-type SummedRow = {
-  values: Record<string, FieldValueData>;
-  subtasks: SummedRow[];
-};
+type SummedRow = Pick<TaskRow, "values" | "subtasks">;
 
 // Decimal(18,4) tem até 22 dígitos depois de somar centenas de linhas: o padrão do Decimal.js (20) arredondaria.
 const Exact = Prisma.Decimal.clone({ precision: 60 });

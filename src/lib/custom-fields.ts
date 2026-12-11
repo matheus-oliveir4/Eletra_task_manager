@@ -147,6 +147,19 @@ export function fieldNumberInput(value: string): string {
   return value.replace(".", ",");
 }
 
+/** O valor gravado como o formulário o envia (D27): o que o campo de edição começa mostrando. */
+export function fieldRawValue(
+  type: CustomFieldType,
+  value: FieldValueData | null,
+): string {
+  if (!value) return type === "CHECKBOX" ? "false" : "";
+  if ("textValue" in value) return value.textValue;
+  if ("numberValue" in value) return fieldNumberInput(value.numberValue);
+  if ("dateValue" in value) return value.dateValue;
+  if ("booleanValue" in value) return "true";
+  return value.optionIds.join(",");
+}
+
 export const MAX_FIELD_NAME = 60;
 
 /**

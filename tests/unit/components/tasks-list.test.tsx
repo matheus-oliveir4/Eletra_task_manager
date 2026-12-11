@@ -114,7 +114,8 @@ function row(extra: Partial<TaskRow> = {}): TaskRow {
     waiting: false,
     archived: false,
     labels: [],
-    can: { progress: false, update: false, labels: false },
+    values: {},
+    can: { progress: false, update: false, labels: false, fields: false },
     subtasks: [],
     ...extra,
   };
@@ -128,6 +129,8 @@ function listResult(extra: Partial<TaskListResult> = {}): TaskListResult {
     truncated: false,
     members: [{ id: "u2", name: "Ana" }],
     statuses: [todo],
+    columns: [],
+    sums: { l1: {} },
     lists: [{ id: "l1", name: "Geral" }],
     labels: [],
     filterFields: [],

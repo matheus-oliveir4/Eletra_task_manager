@@ -32,6 +32,7 @@ import { getTaskAccess, visibleTasksWhere } from "@/server/authz/task-access";
 import { db } from "@/server/db";
 import { DomainError } from "@/server/errors";
 import { storedFieldValue } from "@/server/tasks/fields";
+import { groupSums, type ListColumn } from "@/server/tasks/list-columns";
 import { byPosition } from "@/server/tasks/workflow";
 
 export const TASK_LIST_LIMIT = 200;
@@ -95,8 +96,10 @@ export type TaskRow = {
   waiting: boolean;
   archived: boolean;
   labels: LabelChip[];
-  /** O que o ator pode mudar nesta linha (edição na célula): andamento, dados e etiquetas. */
-  can: { progress: boolean; update: boolean; labels: boolean };
+  /** Valores dos campos ativos do projeto, por campo (R3); campo sem valor não aparece. */
+  values: Record<string, FieldValueData>;
+  /** O que o ator pode mudar nesta linha (edição na célula): andamento, dados, etiquetas e campos. */
+  can: { progress: boolean; update: boolean; labels: boolean; fields: boolean };
   subtasks: TaskRow[];
 };
 
@@ -115,6 +118,10 @@ export type TaskListResult = {
   truncated: boolean;
   members: ProjectMember[];
   statuses: TaskStatusRef[];
+  /** R3: um campo ativo por coluna, na ordem de `position`. */
+  columns: ListColumn[];
+  /** R3: soma de cada coluna de número por grupo (`TaskGroup.key`), em texto exato. */
+  sums: Record<string, Record<string, string>>;
   /** Listas ativas, na ordem; destino da criação rápida e opções do filtro. */
   lists: Ref[];
   /** Etiquetas ativas, para o filtro (D25: arquivada some dos filtros). */
@@ -158,6 +165,8 @@ const rowSelect = (actorId: string) =>
     status: statusSelect,
     assignee: { select: { id: true, name: true } },
     labelAssignments: { select: { label: labelChipSelect } },
+    // Só campos ativos: o inativo não tem coluna (R3).
+    fieldValues: { where: { field: { active: true } } },
     predecessorLinks: {
       where: pendingWaitWhere,
       select: { id: true },
@@ -190,6 +199,7 @@ function rowCan(viewer: RowViewer, task: RowData): TaskRow["can"] {
     progress: can(viewer.actor, "task.progress", target),
     update: can(viewer.actor, "task.update", target),
     labels: can(viewer.actor, "task.labels", target),
+    fields: can(viewer.actor, "task.fields", target),
   };
 }
 
@@ -247,9 +257,19 @@ function toRow(
     waiting: task.predecessorLinks.length > 0,
     archived: Boolean(task.archivedAt),
     labels: sortedChips(task.labelAssignments.map((row) => row.label)),
+    values: rowValues(task),
     can: rowCan(viewer, task),
     subtasks: [],
   };
+}
+
+function rowValues(task: RowData): TaskRow["values"] {
+  const values: TaskRow["values"] = {};
+  for (const row of task.fieldValues) {
+    const value = storedFieldValue(row);
+    if (value) values[row.fieldId] = value;
+  }
+  return values;
 }
 
 function filterWhere(
@@ -353,6 +373,31 @@ async function listFilterOptions(projectId: string) {
   };
 }
 
+/** R3: os campos ativos do projeto, na ordem, com as opções (as arquivadas só rotulam valores antigos). */
+async function listColumns(projectId: string): Promise<ListColumn[]> {
+  const fields = await db.customField.findMany({
+    where: { projectId, active: true },
+    orderBy: byPosition,
+    select: {
+      id: true,
+      name: true,
+      type: true,
+      fieldOptions: {
+        orderBy: byPosition,
+        select: { id: true, label: true, archivedAt: true },
+      },
+    },
+  });
+  return fields.map(({ fieldOptions, ...field }) => ({
+    ...field,
+    options: fieldOptions.map((option) => ({
+      id: option.id,
+      label: option.label,
+      archived: Boolean(option.archivedAt),
+    })),
+  }));
+}
+
 /** Monta a árvore das subtarefas (até dois níveis) sob as principais. */
 function attachSubtasks(
   roots: TaskRow[],
@@ -437,7 +482,7 @@ export async function listTasks(
     ? { archivedAt: { not: null } }
     : { archivedAt: null };
 
-  const [roots, statuses, allLists, members] = await Promise.all([
+  const [roots, statuses, allLists, members, columns] = await Promise.all([
     db.task.findMany({
       where: {
         AND: [
@@ -467,6 +512,7 @@ export async function listTasks(
       select: { id: true, name: true, archivedAt: true },
     }),
     membersOf(project),
+    listColumns(project.id),
   ]);
 
   const viewer = { actor, permission, archived };
@@ -504,13 +550,18 @@ export async function listTasks(
     .filter((list) => !list.archivedAt || usedLists.has(list.id))
     .map((list) => ({ id: list.id, name: list.name }));
 
+  const groups = groupRows(rootRows, filters.groupBy, statuses, lists);
   return {
     project: { id: project.id, name: project.name, archived },
-    groups: groupRows(rootRows, filters.groupBy, statuses, lists),
+    groups,
     total: rootRows.length,
     truncated: roots.length > TASK_LIST_LIMIT,
     members,
     statuses,
+    columns,
+    sums: Object.fromEntries(
+      groups.map((group) => [group.key, groupSums(group.rows, columns)]),
+    ),
     lists: allLists
       .filter((list) => !list.archivedAt)
       .map((list) => ({ id: list.id, name: list.name })),

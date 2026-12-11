@@ -69,7 +69,8 @@ function row(extra: Partial<TaskRow> = {}): TaskRow {
     waiting: false,
     archived: false,
     labels: [],
-    can: { progress: true, update: true, labels: true },
+    values: {},
+    can: { progress: true, update: true, labels: true, fields: true },
     subtasks: [],
     ...extra,
   };
@@ -157,14 +158,20 @@ describe("célula de status", () => {
 
   it("sem permissão o valor aparece sem controle", () => {
     renderTable(
-      row({ can: { progress: false, update: false, labels: false } }),
+      row({
+        can: { progress: false, update: false, labels: false, fields: false },
+      }),
     );
     expect(screen.queryByRole("combobox")).toBeNull();
     expect(screen.getAllByText("A fazer").length).toBeGreaterThan(0);
   });
 
   it("quem só está envolvido muda o status e não o responsável", () => {
-    renderTable(row({ can: { progress: true, update: false, labels: false } }));
+    renderTable(
+      row({
+        can: { progress: true, update: false, labels: false, fields: false },
+      }),
+    );
     expect(statusCell()).toBeInTheDocument();
     expect(
       screen.queryByRole("combobox", { name: /Responsável de/ }),
@@ -503,7 +510,8 @@ describe("etiquetas na linha", () => {
     const view = renderTable(
       row({
         labels: [projectLabels[0]],
-        can: { progress: false, update: false, labels: false },
+        values: {},
+        can: { progress: false, update: false, labels: false, fields: false },
       }),
     );
     expect(screen.queryByRole("button", { name: /^Etiquetas de/ })).toBeNull();

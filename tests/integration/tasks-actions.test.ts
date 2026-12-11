@@ -1278,9 +1278,19 @@ describe("listTasks", () => {
           .map((row) => [row.title, row.can]),
       );
 
-    const all = { progress: true, update: true, labels: true };
-    const progress = { progress: true, update: false, labels: false };
-    const none = { progress: false, update: false, labels: false };
+    const all = { progress: true, update: true, labels: true, fields: true };
+    const progress = {
+      progress: true,
+      update: false,
+      labels: false,
+      fields: false,
+    };
+    const none = {
+      progress: false,
+      update: false,
+      labels: false,
+      fields: false,
+    };
     expect(await canOf(w.editor)).toEqual({
       "Da Vera": all,
       "Com a Vera": all,

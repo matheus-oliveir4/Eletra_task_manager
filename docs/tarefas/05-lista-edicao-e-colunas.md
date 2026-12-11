@@ -34,7 +34,54 @@ checklist visual em `docs/design/layout.md`; referência em `docs/design/prototi
   - Linha e detalhe têm `completedOn` e `completedLate`; as consultas usam `organizationCalendar` (hoje e fuso).
   - Migrations da tarefa: só `20261211155532_data_de_conclusao`, aplicada em `eletra_hml`.
   - Consulta de tarefa só nos arquivos da lista de `task-scope-scan`; cada E2E com matrícula e nomes próprios.
-- **Próximo passo (próxima sessão):** Etapa 3 (colunas de campos personalizados com edição e soma, R3 e D3).
+- 2026-12-11: **Etapa 3 implementada** (R3, D3), sem subagentes e com revisão própria do diff; commits `cad4d6d`
+  (servidor), `35788e3` (tela) e `6002a91` (E2E), publicados em `homologacao`. Falta validar no Preview. O que a
+  Etapa 4 reaproveita:
+  - Servidor: `listTasks` devolve `columns` (campos ativos, na ordem de `position`, com as opções, as arquivadas
+    marcadas) e `sums` (por `group.key`); cada linha traz `values` (campos ativos) e `can.fields`. A soma está em
+    `src/server/tasks/list-columns.ts` (`groupSums`, `Decimal` com precisão 60, conta as subtarefas de todos os
+    níveis). Sem migration.
+  - Tela: `field-cells.tsx` (`FieldCell`, um controle por tipo, sobre o `useCellSave` de `cell-editors.tsx`, agora
+    exportado, junto com `InlineInput`); `fieldRawValue` em `custom-fields.ts`; o cabeçalho e o rodapé (soma e
+    "Nova tarefa") ficam em `task-group.tsx`, e o "+" da Etapa 4 entra no fim do cabeçalho, depois das colunas.
+  - `QuickCreate` tem `idSuffix`: a criação aparece na tabela (rodapé) e abaixo dos cartões (celular).
+- **Próximo passo (próxima sessão):** validação da Etapa 3 pela pessoa no Preview e, depois, a Etapa 4 (diálogo
+  "Nova coluna", R4).
+
+## Decisões assumidas na Etapa 3
+
+- 2026-12-11 (pessoa: "pode iniciar", sobre as leituras apresentadas): **D12** as colunas de campos existem só a
+  partir de `md` (D1: os cartões do celular não têm campos). **D13** o rodapé da tabela tem a criação e as somas por
+  lista; por status, só as somas. **D14** a soma conta só as tarefas exibidas (filtros e arquivadas fora) e as
+  subtarefas visíveis delas.
+
+## Pendências da Etapa 3
+
+- Com seis campos, 1366 px e a barra lateral aberta, as colunas novas ficam à direita e pedem rolagem da tabela (R3
+  manda rolar dentro do contêiner; redimensionar e escolher colunas estão fora do escopo).
+- Texto: sair do campo grava o rascunho; se a tarefa estiver esperando outra gravação (R6), o rascunho se perde sem
+  aviso (mesmo padrão das outras células).
+- Os campos continuam sem coluna no quadro e nos cartões do celular (D1); o painel segue com `FieldValues`.
+- Neste computador, o E2E novo leva ~2 min (dois usuários, quatro campos e todas as edições); está com
+  `test.setTimeout(240_000)`.
+- No projeto `mobile`, "em 390 px nenhuma página rola" (loop de 12 páginas) passa dos 30 s em `next dev` frio, e o
+  `beforeAll` do `responsive.spec` falhou uma vez numa etapa de checklist; as páginas, uma a uma, passam. Dois
+  testes unitários (status "recusa do servidor" e `LabelPicker` "conflito") falharam uma vez na rodada paralela e
+  passam isolados.
+
+## Lições da Etapa 3
+
+- A varredura `task-scope-scan` barra `subtasks:` (e outras relações) em arquivo novo de `src/server`: para tipar só
+  o que a soma lê, usar `Pick<TaskRow, ...>` em vez de redeclarar a relação.
+- O `Decimal` do Prisma (decimal.js) arredonda em 20 dígitos: somar `Decimal(18,4)` pede `Prisma.Decimal.clone({
+  precision: 60 })` e `toFixed()` (sem notação científica).
+- Scripts Python que reescrevem arquivos no Windows gravam CRLF e o `prettier --check` falha (o repositório é LF):
+  abrir com `newline=""` ao ler e ao gravar.
+- O `Checkbox` do projeto não aceita `ref`; a célula de caixa de seleção não devolve o foco (a linha não muda de
+  grupo ao gravar um campo).
+- Duas instâncias do mesmo formulário (tabela e celular): `id` único por `idSuffix`; nos E2E, localizar por papel
+  (`getByRole`), nunca por `getByPlaceholder`, que acusa duas correspondências.
+- O Vitest precisa do `cd` com a letra do drive maiúscula (`C:/...`), senão não acha o runner.
 
 ## Pendências da data de conclusão
 

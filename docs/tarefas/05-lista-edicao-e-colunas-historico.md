@@ -72,3 +72,18 @@ texto. Não é lido ao retomar: consulte só para o detalhe de uma etapa antiga.
   - `QuickCreate` tem `idSuffix`: a criação aparece na tabela (rodapé) e abaixo dos cartões (celular).
   - 2026-12-11: **validada pela pessoa no Preview** ("esta validada tb a etapa 3"); CI `verificar` verde (suíte
     inteira e E2E completo).
+- 2026-12-11: **Etapa 4 implementada** (R4, "+" e diálogo "Nova coluna"), sem subagentes e com revisão própria do
+  diff. Sem migration, sem action nova (usa `createFieldAction`).
+  - Servidor: `listTasks` devolve `canConfigureFields` (`project.configureTasks` com o projeto ativo, a regra das
+    Configurações). Teste de integração em `task-list-columns.test.ts` (administrador, EDIT, VIEW e arquivado).
+  - Tela: `new-column-dialog.tsx` (`NewColumnButton`, só ícone com nome acessível, e o diálogo com nome, seis
+    tipos em `RadioGroup`, opções uma por linha e "Cancelar" / "Criar coluna"). O "+" é o último `th` da tabela
+    de cada grupo (`task-group.tsx`, prop `canConfigureFields` desde a página). Como o protótipo, cada grupo tem o
+    seu cabeçalho e o seu "+".
+  - Testes: `new-column-dialog.test.tsx` (contrato com `fieldSchema`, erro de campo e geral, Esc, foco, formulário
+    limpo ao reabrir), `task-table.test.tsx` e E2E novo em `list-columns.spec.ts` (cria Número e Seleção única sem
+    recarregar, nome repetido, axe claro e escuro com o diálogo aberto, 1366 e 390 sem rolagem, editor sem o "+").
+  - Verificação de fechamento: lint, typecheck, format e build verdes; testes só do que mudou (os arquivos acima,
+    `task-list-columns`, as quatro varreduras de `src/`, `field-cells` e `cell-editors`) e E2E de `list-columns`
+    (2/2). A suíte inteira ficou com o CI.
+- 2026-12-11: **Etapa 4 validada pela pessoa no Preview** ("tudo ok"). Tarefa 05 concluída.

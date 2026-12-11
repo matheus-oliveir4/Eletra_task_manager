@@ -1,6 +1,6 @@
 # Tarefa 05 — Edição na lista e colunas de campos personalizados
 
-Documento de estado. Contrato e plano:
+Documento de estado (**tarefa concluída em 2026-12-11**). Contrato e plano:
 `docs/superpowers/specs/2026-12-10-lista-edicao-e-colunas-design.md`. Regras de layout L1 a L9 no `AGENTS.md`;
 checklist visual em `docs/design/layout.md`; referência em `docs/design/prototipos/`.
 
@@ -42,7 +42,36 @@ checklist visual em `docs/design/layout.md`; referência em `docs/design/prototi
     exportado, junto com `InlineInput`); `fieldRawValue` em `custom-fields.ts`; o cabeçalho e o rodapé (soma e
     "Nova tarefa") ficam em `task-group.tsx`, e o "+" da Etapa 4 entra no fim do cabeçalho, depois das colunas.
   - `QuickCreate` tem `idSuffix`: a criação aparece na tabela (rodapé) e abaixo dos cartões (celular).
-- **Próximo passo (próxima sessão):** Etapa 4 (diálogo "Nova coluna", R4) e fechamento da Tarefa 05.
+- 2026-12-11: **Etapa 4 validada pela pessoa no Preview** ("tudo ok"): **Tarefa 05 concluída** (Etapas 1 a 4 e
+  R5 a R7), com o detalhe em `05-lista-edicao-e-colunas-historico.md`. O que as próximas tarefas reaproveitam:
+  `listTasks` devolve `canConfigureFields`; `new-column-dialog.tsx` (`NewColumnButton`) cria campo pela
+  `createFieldAction` a partir do cabeçalho da lista; o `RadioGroup` dentro de `<form action>` precisa ficar sem
+  formulário associado e levar o valor num `input hidden` (ver lições). Sem migration nesta etapa.
+- **Próximo passo (próxima sessão):** nenhum aberto na Tarefa 05; escolher a próxima tarefa com a pessoa.
+
+## Decisões assumidas na Etapa 4
+
+- 2026-12-11: **D15** o "+" fica no fim do cabeçalho de cada grupo (como o protótipo); sem tarefas não há tabela e
+  o "+" não aparece (criar campo continua nas Configurações). **D16** o nome do campo aceita até 60 caracteres (o
+  limite da action; o protótipo tinha 40). **D17** os tipos usam o `RadioGroup` do design system, com a bolinha
+  (a varredura de controles nativos proíbe rádio nativo); a captura 09 não tem a bolinha.
+
+## Pendências da Etapa 4
+
+- O hover do `Button` padrão (`bg-primary/80`) dá contraste 3,66:1 no tema claro (axe `color-contrast`); já
+  existia no design system, fora desta etapa. O E2E tira o ponteiro do botão antes de medir.
+- No celular não há tabela, então não há "+" (D1/D12).
+
+## Lições da Etapa 4
+
+- O `RadioGroup` do Radix, dentro de um `<form action>`, volta ao valor de quando montou quando o React reinicia o
+  formulário depois da action (e o ouvinte de uma instância já desmontada ainda dispara). Num erro, o tipo voltava a
+  Texto. Solução: o grupo sem formulário associado (`form` com um id inexistente) e o tipo num `input hidden`.
+- Nome de usuário de E2E que contém o texto de um botão ("Nova Coluna") faz `getByRole` acusar duas
+  correspondências: usar `exact: true`.
+- Python com `
+` ou `` dentro de texto gravado por script pode virar quebra de linha ou caractere de controle
+  no arquivo; para trechos com barra invertida, usar a ferramenta de edição.
 
 ## Decisões assumidas na Etapa 3
 

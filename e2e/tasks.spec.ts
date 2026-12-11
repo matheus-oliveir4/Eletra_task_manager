@@ -203,7 +203,7 @@ test("filtro pelo popover vira chip removível na URL GET; a primeira tarefa apa
 }, testInfo) => {
   test.slow();
   const retry = testInfo.retry;
-  const owner = person("E2E4501", retry, "Ana Gestora Filtro");
+  const owner = person("E2E5101", retry, "Ana Gestora Filtro");
   const space = `Espaço Filtro R${retry}`;
   const a = await signedInUser(browser, owner, "MEMBER");
   await createSpaceViaMaster(browser, space);
@@ -321,6 +321,8 @@ test("edição na lista: status e responsável gravam pela célula, com o foco a
   await page.keyboard.press("Enter");
   await expect(page.getByRole("option", { name: "A fazer" })).toBeVisible();
   await page.keyboard.press("Home");
+  // O Radix move o foco num `setTimeout`: sem esperar, o Enter escolhe a opção que já estava marcada.
+  await expect(page.getByRole("option", { name: "A fazer" })).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(inGroup("A fazer")).toBeFocused({ timeout: 20_000 });
 
@@ -489,7 +491,7 @@ test("linha única nas duas densidades, densidade guardada, criação pelo rodap
 }, testInfo) => {
   test.slow();
   const retry = testInfo.retry;
-  const owner = person("E2E4601", retry, "Ana Gestora Densidade");
+  const owner = person("E2E5201", retry, "Ana Gestora Densidade");
   const space = `Espaço Densidade R${retry}`;
   const a = await signedInUser(browser, owner, "MEMBER");
   await createSpaceViaMaster(browser, space);
@@ -776,7 +778,7 @@ test("Ctrl+K: busca a tarefa pela tecla, abre no painel ou na página e faz as a
 }, testInfo) => {
   test.slow();
   const retry = testInfo.retry;
-  const owner = person("E2E4901", retry, "Duda Gestora CtrlK");
+  const owner = person("E2E5301", retry, "Duda Gestora CtrlK");
   const space = `Espaço CtrlK R${retry}`;
   const a = await signedInUser(browser, owner, "MEMBER");
   await createSpaceViaMaster(browser, space);

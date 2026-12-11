@@ -136,6 +136,7 @@ function listResult(extra: Partial<TaskListResult> = {}): TaskListResult {
     filterFields: [],
     canCreate: true,
     canBatch: false,
+    canConfigureFields: false,
     ...extra,
   };
 }

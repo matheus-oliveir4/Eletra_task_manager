@@ -12,6 +12,7 @@ import { useState } from "react";
 import { cn } from "cn";
 import { SelectGroupCheckbox } from "@/components/tasks/batch-selection";
 import { FIELD_TYPE_ICONS } from "@/components/tasks/field-type-icons";
+import { NewColumnButton } from "@/components/tasks/new-column-dialog";
 import { QuickCreate } from "@/components/tasks/quick-create";
 import {
   STICKY_CELL,
@@ -56,6 +57,7 @@ export function TaskGroupSection({
   footerCreate,
   columns = [],
   sums = {},
+  canConfigureFields = false,
 }: {
   projectId: string;
   group: TaskGroup;
@@ -65,6 +67,8 @@ export function TaskGroupSection({
   /** Campos personalizados (R3) e a soma de cada coluna de número neste grupo. */
   columns?: ListColumn[];
   sums?: Record<string, string>;
+  /** R4: o "+" no fim do cabeçalho, para quem administra o projeto. */
+  canConfigureFields?: boolean;
 }) {
   const [open, setOpen] = useState(true);
   const headingId = `grupo-${group.key}`;
@@ -157,6 +161,11 @@ export function TaskGroupSection({
                     </TableHead>
                   );
                 })}
+                {canConfigureFields ? (
+                  <TableHead className="w-10">
+                    <NewColumnButton projectId={projectId} />
+                  </TableHead>
+                ) : null}
               </TableRow>
             </TableHeader>
             <TableBody>

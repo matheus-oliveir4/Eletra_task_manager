@@ -26,6 +26,8 @@ type Props = {
   /** Campos personalizados ativos: uma coluna cada, e a soma por grupo (`sums[group.key][fieldId]`). */
   columns?: ListColumn[];
   sums?: Record<string, Record<string, string>>;
+  /** R4: "+" no cabeçalho para criar coluna (Administrar o projeto). */
+  canConfigureFields?: boolean;
 };
 
 function Empty({
@@ -78,6 +80,7 @@ export function TaskTable({
   labels = [],
   columns = [],
   sums = {},
+  canConfigureFields = false,
   ...empty
 }: Props) {
   if (groups.length === 0) return <Empty projectId={projectId} {...empty} />;
@@ -94,6 +97,7 @@ export function TaskTable({
             footerCreate={footerCreate}
             columns={columns}
             sums={sums[group.key] ?? {}}
+            canConfigureFields={canConfigureFields}
           />
         ))}
       </DensityScope>

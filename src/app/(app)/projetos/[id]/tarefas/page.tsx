@@ -162,6 +162,7 @@ export default async function TasksPage({ params, searchParams }: Props) {
             labels={result.labels}
             columns={result.columns}
             sums={result.sums}
+            canConfigureFields={result.canConfigureFields}
           />
         </BatchSelection>
       )}

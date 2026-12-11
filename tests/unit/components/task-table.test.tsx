@@ -8,6 +8,9 @@ vi.mock("@/server/tasks/actions", () => ({
   quickCreateTaskAction: vi.fn(),
   batchUpdateAction: vi.fn(),
 }));
+vi.mock("@/server/tasks/workflow-actions", () => ({
+  createFieldAction: vi.fn(),
+}));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 const todo = {
@@ -211,5 +214,60 @@ describe("coluna Conclusão (R7)", () => {
       .getAllByRole("columnheader")
       .map((header) => header.textContent);
     expect(headers.slice(-2)).toEqual(["Vencimento", "Conclusão"]);
+  });
+});
+
+describe("botão de nova coluna no cabeçalho (R4)", () => {
+  it("com a permissão, a tabela de cada grupo termina com o botão Nova coluna", () => {
+    table({ canConfigureFields: true });
+    const tables = screen.getAllByRole("table");
+    expect(tables).toHaveLength(2);
+    for (const each of tables) {
+      const headers = within(each).getAllByRole("columnheader");
+      expect(
+        within(headers[headers.length - 1]).getByRole("button", {
+          name: "Nova coluna",
+        }),
+      ).toBeInTheDocument();
+    }
+  });
+
+  it("sem a permissão (padrão), não há botão nem cabeçalho a mais", () => {
+    table();
+    expect(screen.queryByRole("button", { name: "Nova coluna" })).toBeNull();
+    const headers = within(screen.getAllByRole("table")[0]).getAllByRole(
+      "columnheader",
+    );
+    expect(headers.map((header) => header.textContent)).toEqual([
+      "Tarefa",
+      "Status",
+      "Responsável",
+      "Prioridade",
+      "Vencimento",
+      "Conclusão",
+    ]);
+  });
+
+  it("vem depois das colunas de campos", () => {
+    table({
+      canConfigureFields: true,
+      columns: [
+        {
+          id: "f1",
+          name: "Horas",
+          type: "NUMBER",
+          options: [],
+        },
+      ],
+    });
+    const headers = within(screen.getAllByRole("table")[0])
+      .getAllByRole("columnheader")
+      .map((header) => header.textContent);
+    expect(headers.slice(-2)).toEqual(["Horas", "Nova coluna"]);
+  });
+
+  it("sem tarefas não há tabela, então não há botão", () => {
+    table({ groups: [], canConfigureFields: true });
+    expect(screen.queryByRole("button", { name: "Nova coluna" })).toBeNull();
   });
 });

@@ -16,6 +16,7 @@ import {
   createSpace,
   createTask,
   createUser,
+  shareWith,
 } from "./helpers/fixtures";
 
 type TestTask = Awaited<ReturnType<typeof createTask>>;
@@ -260,5 +261,46 @@ describe("soma por grupo (R3)", () => {
     const result = await w.list();
     expect(result.columns).toEqual([]);
     expect(Object.values(result.sums)).toEqual([{}]);
+  });
+});
+
+describe("quem pode criar coluna (R4)", () => {
+  const asActor = (user: Awaited<ReturnType<typeof createUser>>) => ({
+    id: user.id,
+    role: user.role,
+    status: user.status,
+    organizationId: user.organizationId,
+  });
+  const listAs = (user: Awaited<ReturnType<typeof createUser>>) =>
+    listTasks(asActor(user), w.project.id, parseTaskListFilters({}));
+  const member = async (level: "VIEW" | "EDIT" | "ADMIN") => {
+    const user = await createUser({
+      organizationId: w.org.id,
+      role: "MEMBER",
+      name: `Pessoa ${level}`,
+    });
+    await shareWith({
+      organizationId: w.org.id,
+      projectId: w.project.id,
+      createdById: w.actor.id,
+      userId: user.id,
+      level,
+    });
+    return user;
+  };
+
+  it("só quem administra o projeto recebe a permissão (a mesma de Configurações)", async () => {
+    expect((await w.list()).canConfigureFields).toBe(true);
+    expect((await listAs(await member("ADMIN"))).canConfigureFields).toBe(true);
+    expect((await listAs(await member("EDIT"))).canConfigureFields).toBe(false);
+    expect((await listAs(await member("VIEW"))).canConfigureFields).toBe(false);
+  });
+
+  it("projeto arquivado não recebe a permissão", async () => {
+    await db.project.update({
+      where: { id: w.project.id },
+      data: { archivedAt: new Date() },
+    });
+    expect((await w.list()).canConfigureFields).toBe(false);
   });
 });

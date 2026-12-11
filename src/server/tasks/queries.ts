@@ -130,6 +130,8 @@ export type TaskListResult = {
   canCreate: boolean;
   /** D31: seleção e ações em lote (Editar, projeto ativo). */
   canBatch: boolean;
+  /** R4: criar campo pelo "+" do cabeçalho; a mesma regra de Configurações (Administrar, projeto ativo). */
+  canConfigureFields: boolean;
 };
 
 const statusSelect = {
@@ -578,6 +580,10 @@ export async function listTasks(
       archived,
       taskArchived: false,
       involved: false,
+    }),
+    canConfigureFields: can(actor, "project.configureTasks", {
+      permission,
+      archived,
     }),
   };
 }

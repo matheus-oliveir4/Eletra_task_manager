@@ -73,12 +73,12 @@ checklist visual em `docs/design/layout.md`; referência em `docs/design/prototi
     Corrigido em `16e004d`: CI `verificar` verde, 103 E2E, deploy do Preview concluído.
 - 2026-12-11: **Data de conclusão (R7) implementada**, decisões D8 a D11 da especificação.
   - Migration `20261211155532_data_de_conclusao` (coluna anulável `task.completedAt` e preenchimento das já
-    concluídas pelo histórico). Aplicada só nos bancos locais: **falta `eletra_hml`**, antes do push.
+    concluídas pelo histórico). Aplicada em `eletra_hml` em 2026-12-11, com autorização da pessoa, antes do push
+    (4 tarefas concluídas preenchidas). Backup anterior na VPS: `eletra_hml_20261211T164254Z.dump`.
   - Grava e apaga em `changeTaskStatus` (célula, painel, quadro e lote), `removeStatus` e, ao mudar a categoria,
     `updateStatus` (`workflow.ts`). Regras puras: `completionChange` e `isCompletedLate` (`lib/tasks.ts`).
   - Tela: coluna "Conclusão" na lista, linha em Detalhes e selo `CompletedLateBadge` (`TaskFlags`).
-- **Próximo passo:** aplicar a migration na homologação (confirmar com a pessoa), push, CI e validação no Preview;
-  depois, Etapa 3. A validação da Etapa 2, R5 e R6 no Preview ainda não foi confirmada pela pessoa.
+- **Próximo passo:** validação no Preview pela pessoa; depois, Etapa 3. A validação da Etapa 2, R5 e R6 no Preview ainda não foi confirmada pela pessoa.
 
 ## Pendências da data de conclusão
 

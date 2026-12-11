@@ -232,6 +232,14 @@ export async function batchUpdate(
   const versions = new Map(
     input.items.map((item) => [item.taskId, item.version]),
   );
+  // Concluindo, as subtarefas vão antes da principal, que só aceita com elas encerradas.
+  if (
+    input.action === "status" &&
+    (await db.taskStatus.count({
+      where: { id: input.statusId, category: "DONE" },
+    }))
+  )
+    tasks.sort((a, b) => b.depth - a.depth);
 
   const result: BatchResult = { updated: 0, unchanged: 0, failed: [] };
   const archived = new Set<string>();

@@ -1,7 +1,7 @@
 import "server-only";
 import { dateOnlyToDate, dateToDateOnly } from "@/lib/dates";
 import type { ProjectPriority } from "@/lib/projects";
-import { MAX_TASK_DEPTH, formatTaskNumber } from "@/lib/tasks";
+import { MAX_TASK_DEPTH, formatTaskNumber, isOpenCategory } from "@/lib/tasks";
 import {
   DUE_BEFORE_START_MESSAGE,
   type ArchiveTaskInput,
@@ -44,6 +44,12 @@ import {
   notFound,
 } from "@/server/tasks/shared";
 import { changedFields, taskSnapshot } from "@/server/tasks/snapshot";
+import {
+  assertNoOpenSubtasks,
+  assertParentsNotDone,
+  descendantsOf,
+  lockDescendants,
+} from "@/server/tasks/subtask-rule";
 
 export const LAST_LEVEL_MESSAGE =
   "Esta tarefa já está no último nível de subtarefas.";
@@ -235,6 +241,8 @@ export async function insertTask(
   },
 ): Promise<{ id: string; number: number }> {
   const { project, parent, list } = options;
+  // A tarefa nova nasce em aberto. Quem chama já travou a principal.
+  if (parent) await assertParentsNotDone(tx, parent.id);
   const status = await tx.taskStatus.findFirst({
     where: { projectId: project.id, category: "NOT_STARTED" },
     orderBy: { position: "asc" },
@@ -594,6 +602,12 @@ export async function changeTaskStatus(
   if (input.statusId === task.statusId) return refOf(task);
 
   await db.$transaction(async (tx) => {
+    // Mesma ordem de travas da restauração (projeto → principal → tarefa): concluir a principal espera
+    // esta mudança, e vice-versa.
+    if (task.parentId) {
+      await lockProjectRow(tx, task.projectId, "share");
+      await lockParent(tx, task.parentId);
+    }
     // Lido com o projeto travado (lockTask): o status não é removido no meio (D7).
     await lockTask(tx, task.id);
     const status = await tx.taskStatus.findFirst({
@@ -623,6 +637,14 @@ export async function changeTaskStatus(
       previous.category,
       status.category,
     );
+    if (status.category === "DONE" && previous.category !== "DONE")
+      await assertNoOpenSubtasks(tx, task.id, "statusId");
+    if (
+      task.parentId &&
+      isOpenCategory(status.category) &&
+      !isOpenCategory(previous.category)
+    )
+      await assertParentsNotDone(tx, task.parentId, "statusId");
     await recordAudit(tx, {
       organizationId: actor.organizationId,
       actorId: actor.id,
@@ -741,25 +763,6 @@ export async function lockParent(
 }
 
 /**
- * Trava os descendentes em ordem (nível e id) antes da cascata. Quem cria ou restaura sob eles termina
- * antes, e o UPDATE seguinte, com um instantâneo novo, já vê o resultado; a ordem fixa evita deadlock
- * entre dois arquivamentos da mesma árvore.
- */
-async function lockDescendants(tx: Prisma.TransactionClient, taskId: string) {
-  await tx.$queryRaw`
-    SELECT "id" FROM "task"
-    WHERE "parentId" = ${taskId}
-       OR "parentId" IN (SELECT "id" FROM "task" WHERE "parentId" = ${taskId})
-    ORDER BY "depth", "id"
-    FOR NO KEY UPDATE`;
-}
-
-/** Descendentes da tarefa (subtarefas e sub-subtarefas, D1). */
-const descendantsOf = (taskId: string): Prisma.TaskWhereInput => ({
-  OR: [{ parentId: taskId }, { parent: { parentId: taskId } }],
-});
-
-/**
  * D15: arquiva a tarefa e os descendentes ainda ativos com o mesmo instante, para a restauração trazer
  * de volta só esses. Cada um recebe a própria entrada na linha do tempo.
  */
@@ -844,6 +847,15 @@ export async function restoreTask(
       data,
       select: { id: true },
     });
+    // Trabalho em aberto não volta para baixo de tarefa concluída; a recusa desfaz a restauração.
+    if (task.parentId) {
+      const restored = await tx.task.findMany({
+        where: { id: { in: [task.id, ...descendants.map(({ id }) => id)] } },
+        select: { status: { select: { category: true } } },
+      });
+      if (restored.some(({ status }) => isOpenCategory(status.category)))
+        await assertParentsNotDone(tx, task.parentId);
+    }
     await auditCascade(tx, actor, "task.restore", task, descendants, false);
   });
   return refOf(task);

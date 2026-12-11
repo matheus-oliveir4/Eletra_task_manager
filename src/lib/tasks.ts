@@ -41,6 +41,11 @@ export const TASK_TYPE_LABELS: Record<TaskType, string> = {
   DELIVERABLE: "Entrega",
 };
 
+/** Trabalho em aberto: nem concluído nem cancelado. */
+export function isOpenCategory(category: StatusCategory): boolean {
+  return category === "NOT_STARTED" || category === "IN_PROGRESS";
+}
+
 export const STATUS_CATEGORY_LABELS: Record<StatusCategory, string> = {
   NOT_STARTED: "Não iniciado",
   IN_PROGRESS: "Em execução",

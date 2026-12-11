@@ -71,7 +71,29 @@ checklist visual em `docs/design/layout.md`; referência em `docs/design/prototi
   - Testes só da implementação na máquina (regra nova); a plataforma toda no CI.
   - Push `f603331..2370318`: CI falhou em `task-scope-scan` (consulta de tarefa em arquivo fora da lista).
     Corrigido em `16e004d`: CI `verificar` verde, 103 E2E, deploy do Preview concluído.
-- **Próximo passo:** a pessoa valida a Etapa 2, R5 e R6 no Preview; depois, Etapa 3.
+- **Próximo passo (próxima sessão):** data de conclusão (seção abaixo), antes da Etapa 3. A validação da
+  Etapa 2, R5 e R6 no Preview ainda não foi confirmada pela pessoa: perguntar no início.
+
+## Próxima sessão: data de conclusão
+
+Pedido da pessoa em 2026-12-11: mostrar "Concluída com atraso" quando a conclusão for depois do vencimento, e
+ter a data de conclusão na linha da tarefa. Ela mandou registrar para fazer na próxima sessão.
+
+Hoje a tarefa não guarda quando foi concluída (nenhum campo em `Task`). Proposta apresentada a ela, a
+confirmar antes de implementar (e a passar para a especificação):
+
+- `completedAt` na tarefa, gravado sozinho ao entrar num status de categoria concluído e apagado ao sair.
+  Ninguém digita.
+- Coluna "Conclusão" depois de Vencimento, na lista, e a data também no painel e na página.
+- Selo "Concluída com atraso" ao lado do título, como o "Atrasada", quando o dia da conclusão (fuso da
+  organização) for depois do vencimento. No próprio dia conta como no prazo.
+- Tarefas já concluídas: preencher pela auditoria `task.status` (conferir antes se cobre todas, inclusive as
+  movidas pela remoção de um status).
+- A definir: celular (cartões), quadro, subtarefas no detalhe, e o que fazer quando a categoria de um status
+  muda nas configurações.
+
+Exige migration (coluna anulável nova). Criar só local; antes de aplicar em `eletra_hml` com
+`prisma migrate deploy`, confirmar com a pessoa e conferir o banco (`AGENTS.md`, "Banco de dados").
 
 ## Pendências da Etapa 2
 

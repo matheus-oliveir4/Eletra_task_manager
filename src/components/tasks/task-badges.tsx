@@ -1,4 +1,9 @@
-import { AlarmClock, Hourglass, OctagonAlert } from "lucide-react";
+import {
+  AlarmClock,
+  CalendarClock,
+  Hourglass,
+  OctagonAlert,
+} from "lucide-react";
 import { cn } from "cn";
 import { Badge } from "@/components/ui/badge";
 import { formatTaskNumber } from "@/lib/tasks";
@@ -36,6 +41,19 @@ export function OverdueBadge() {
   );
 }
 
+/** R7: terminou depois do vencimento. Aviso, não alarme: já não há o que correr. */
+export function CompletedLateBadge() {
+  return (
+    <Badge
+      variant="outline"
+      className="bg-warning/20 text-foreground border-warning/50"
+    >
+      <CalendarClock className="size-3.5" aria-hidden />
+      Concluída com atraso
+    </Badge>
+  );
+}
+
 export function BlockedBadge() {
   return (
     <Badge
@@ -58,20 +76,23 @@ export function WaitingBadge() {
   );
 }
 
-/** Atrasada, bloqueada e aguardando juntas, quando houver. */
+/** Atrasada (ou concluída com atraso), bloqueada e aguardando juntas, quando houver. */
 export function TaskFlags({
   overdue,
+  completedLate = false,
   blocked,
   waiting = false,
 }: {
   overdue: boolean;
+  completedLate?: boolean;
   blocked: boolean;
   waiting?: boolean;
 }) {
-  if (!overdue && !blocked && !waiting) return null;
+  if (!overdue && !completedLate && !blocked && !waiting) return null;
   return (
     <span className="inline-flex flex-wrap gap-1.5">
       {overdue ? <OverdueBadge /> : null}
+      {completedLate ? <CompletedLateBadge /> : null}
       {blocked ? <BlockedBadge /> : null}
       {waiting ? <WaitingBadge /> : null}
     </span>

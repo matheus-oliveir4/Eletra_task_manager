@@ -1,7 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { TaskTableRows } from "@/components/tasks/task-row";
+import { TaskCard, TaskTableRows } from "@/components/tasks/task-row";
 import type { TaskRow } from "@/server/tasks/queries";
 
 vi.mock("@/server/tasks/actions", () => ({ batchUpdateAction: vi.fn() }));
@@ -25,6 +25,8 @@ function row(extra: Partial<TaskRow> = {}): TaskRow {
     assignee: { id: "u2", name: "Ana" },
     dueDate: "2026-12-10",
     overdue: false,
+    completedOn: null,
+    completedLate: false,
     blocked: false,
     waiting: false,
     archived: false,
@@ -151,5 +153,36 @@ describe("TaskTableRows (linha única)", () => {
       .getByRole("link", { name: "Trocar disjuntor" })
       .closest("td");
     expect(cell).toHaveClass("sticky", "left-0", "bg-card");
+  });
+});
+
+describe("data de conclusão (R7)", () => {
+  const completed = {
+    dueDate: "2026-03-10",
+    completedOn: "2026-03-12",
+    completedLate: true,
+  };
+
+  it("a linha mostra a data depois do vencimento e o selo de atraso", () => {
+    renderRow(row(completed));
+    const cells = screen.getAllByRole("cell");
+    expect(cells.at(-2)).toHaveTextContent("10/03/2026");
+    expect(cells.at(-1)).toHaveTextContent("12/03/2026");
+    expect(screen.getByText("Concluída com atraso")).toBeInTheDocument();
+  });
+
+  it("em aberto, a coluna fica vazia e sem selo", () => {
+    renderRow(row());
+    expect(screen.getAllByRole("cell").at(-1)).toHaveTextContent("—");
+    expect(screen.queryByText("Concluída com atraso")).toBeNull();
+  });
+
+  it("o cartão do celular também mostra o selo", () => {
+    render(
+      <ul>
+        <TaskCard row={row(completed)} projectId="p1" />
+      </ul>,
+    );
+    expect(screen.getByText("Concluída com atraso")).toBeInTheDocument();
   });
 });

@@ -467,6 +467,60 @@ test("edição na lista: prioridade, vencimento e etiquetas gravam pela célula 
   await a.context.close();
 });
 
+test("tarefa vencida concluída pela lista mostra a data e o atraso", async ({
+  browser,
+}, testInfo) => {
+  const retry = testInfo.retry;
+  // Passa perto dos 30 s no servidor de desenvolvimento.
+  test.slow();
+  const owner = person("E2E5501", retry, "Lia Gestora Prazo");
+  const space = `Espaço Prazo R${retry}`;
+  const a = await signedInUser(browser, owner, "MEMBER");
+  await createSpaceViaMaster(browser, space);
+  const id = await createProjectViaUi(a.page, `Projeto Prazo R${retry}`, space);
+  const number = await createTaskViaUi(a.page, id, {
+    title: "Revisar o aterramento",
+    dueDate: "2026-01-10",
+  });
+  const page = a.page;
+  const status = (name: string) =>
+    page.getByRole("combobox", { name: `Status de T-${number}: ${name}` });
+  const row = page.getByRole("row", { name: /Revisar o aterramento/ });
+  const today = new Intl.DateTimeFormat("pt-BR", {
+    timeZone: "America/Sao_Paulo",
+    dateStyle: "short",
+  }).format(new Date());
+
+  await page.goto(tasksUrl(id));
+  await expect(row.getByText("Atrasada")).toBeVisible();
+  await chooseOption(page, status("A fazer"), "Concluído");
+  await expect(row.getByText("Concluída com atraso")).toBeVisible({
+    timeout: 20_000,
+  });
+  await expect(row.getByRole("cell").last()).toHaveText(today);
+  await expect(row.getByText("Atrasada", { exact: true })).toHaveCount(0);
+
+  // No painel, a data aparece em Detalhes.
+  await page.locator(`a[data-tarefa="${number}"]:visible`).first().click();
+  const panel = page.getByRole("dialog");
+  await expect(panel.getByText("Conclusão", { exact: true })).toBeVisible({
+    timeout: 20_000,
+  });
+  await expect(panel.getByText("Concluída com atraso")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(panel).toBeHidden();
+
+  // Reabrir apaga a data.
+  await expect(status("Concluído")).not.toHaveAttribute("aria-busy", "true");
+  await chooseOption(page, status("Concluído"), "A fazer");
+  await expect(row.getByText("Atrasada", { exact: true })).toBeVisible({
+    timeout: 20_000,
+  });
+  await expect(row.getByRole("cell").last()).toHaveText("—");
+
+  await a.context.close();
+});
+
 test("link direto de tarefa sem acesso ao projeto é 404", async ({
   browser,
 }, testInfo) => {

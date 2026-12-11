@@ -71,29 +71,25 @@ checklist visual em `docs/design/layout.md`; referência em `docs/design/prototi
   - Testes só da implementação na máquina (regra nova); a plataforma toda no CI.
   - Push `f603331..2370318`: CI falhou em `task-scope-scan` (consulta de tarefa em arquivo fora da lista).
     Corrigido em `16e004d`: CI `verificar` verde, 103 E2E, deploy do Preview concluído.
-- **Próximo passo (próxima sessão):** data de conclusão (seção abaixo), antes da Etapa 3. A validação da
-  Etapa 2, R5 e R6 no Preview ainda não foi confirmada pela pessoa: perguntar no início.
+- 2026-12-11: **Data de conclusão (R7) implementada**, decisões D8 a D11 da especificação.
+  - Migration `20261211155532_data_de_conclusao` (coluna anulável `task.completedAt` e preenchimento das já
+    concluídas pelo histórico). Aplicada só nos bancos locais: **falta `eletra_hml`**, antes do push.
+  - Grava e apaga em `changeTaskStatus` (célula, painel, quadro e lote), `removeStatus` e, ao mudar a categoria,
+    `updateStatus` (`workflow.ts`). Regras puras: `completionChange` e `isCompletedLate` (`lib/tasks.ts`).
+  - Tela: coluna "Conclusão" na lista, linha em Detalhes e selo `CompletedLateBadge` (`TaskFlags`).
+- **Próximo passo:** aplicar a migration na homologação (confirmar com a pessoa), push, CI e validação no Preview;
+  depois, Etapa 3. A validação da Etapa 2, R5 e R6 no Preview ainda não foi confirmada pela pessoa.
 
-## Próxima sessão: data de conclusão
+## Pendências da data de conclusão
 
-Pedido da pessoa em 2026-12-11: mostrar "Concluída com atraso" quando a conclusão for depois do vencimento, e
-ter a data de conclusão na linha da tarefa. Ela mandou registrar para fazer na próxima sessão.
+- No preenchimento e na mudança de categoria, vale a entrada no status **atual**: quem passou de um concluído para
+  outro (ou foi movido pela remoção de um status) antes desta entrega fica com a data dessa passagem.
+- Os cartões do celular e do quadro mostram só o selo, sem a data (D9).
 
-Hoje a tarefa não guarda quando foi concluída (nenhum campo em `Task`). Proposta apresentada a ela, a
-confirmar antes de implementar (e a passar para a especificação):
+## Lições da data de conclusão
 
-- `completedAt` na tarefa, gravado sozinho ao entrar num status de categoria concluído e apagado ao sair.
-  Ninguém digita.
-- Coluna "Conclusão" depois de Vencimento, na lista, e a data também no painel e na página.
-- Selo "Concluída com atraso" ao lado do título, como o "Atrasada", quando o dia da conclusão (fuso da
-  organização) for depois do vencimento. No próprio dia conta como no prazo.
-- Tarefas já concluídas: preencher pela auditoria `task.status` (conferir antes se cobre todas, inclusive as
-  movidas pela remoção de um status).
-- A definir: celular (cartões), quadro, subtarefas no detalhe, e o que fazer quando a categoria de um status
-  muda nas configurações.
-
-Exige migration (coluna anulável nova). Criar só local; antes de aplicar em `eletra_hml` com
-`prisma migrate deploy`, confirmar com a pessoa e conferir o banco (`AGENTS.md`, "Banco de dados").
+- Nome de espaço e de projeto no E2E é único no arquivo inteiro: repetido, o segundo teste falha no preparo ao
+  rodar junto e passa isolado.
 
 ## Pendências da Etapa 2
 

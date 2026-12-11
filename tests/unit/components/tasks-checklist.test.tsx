@@ -440,6 +440,8 @@ describe("SubtaskSection", () => {
             assignee: null,
             dueDate: null,
             overdue: false,
+            completedOn: null,
+            completedLate: false,
             blocked: false,
             waiting: false,
             archived: false,

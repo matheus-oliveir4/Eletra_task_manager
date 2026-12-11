@@ -481,6 +481,8 @@ model Task {
   startDate          DateTime?             @db.Date
   dueDate            DateTime?             @db.Date
   estimateMinutes    Int?
+  /// R7: preenchido enquanto o status é de categoria concluído.
+  completedAt        DateTime?
   blockedReason      String?
   blockedOwnerId     String?
   blockedOwner       User?                 @relation("TaskBlockedOwner", fields: [blockedOwnerId], references: [id], onDelete: Restrict)

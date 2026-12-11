@@ -84,9 +84,23 @@ projeto como colunas da lista, com soma, e criar uma coluna sem sair da tela.
 - Enquanto um campo da tarefa grava, os outros campos editáveis dela, na linha e no painel, esperam: a versão
   nova só chega à tela quando a gravação termina.
 
+### R7. Data de conclusão (acrescentado em 2026-12-11, a pedido da pessoa)
+
+- A tarefa guarda quando foi concluída (`completedAt`): gravada ao entrar num status de categoria concluído,
+  mantida ao passar de um concluído para outro e apagada ao sair. Ninguém digita.
+- Vale para a mudança de status (célula, painel, quadro e lote) e para a remoção de um status. Quando a categoria de
+  um status vira concluído nas configurações, cada tarefa dele recebe a data em que entrou nesse status, pelo
+  histórico (sem histórico, a data de criação); quando deixa de ser, a data é apagada.
+- Tarefas já concluídas são preenchidas pela migration com a mesma regra.
+- "Concluída com atraso": o dia da conclusão, no fuso da organização, é depois do vencimento. No próprio dia é no
+  prazo; sem vencimento não há atraso.
+- Lista: coluna "Conclusão" depois de Vencimento. Painel e página: linha "Conclusão" depois de Vencimento, só quando
+  há data. Selo onde hoje aparece "Atrasada": lista, subtarefas do detalhe, quadro, cartões do celular e tarefa.
+
 ## Restrições
 
-- Sem migration e sem mudança de schema. Só as duas actions de R2 são novas.
+- Só as duas actions de R2 são novas. Só R7 muda o schema (coluna anulável `task.completedAt`); o resto não tem
+  migration.
 - Autorização pela política central; a tela só esconde o que o servidor já recusaria.
 - Tokens e componentes do projeto; textos em português; WCAG 2.2 AA.
 - A busca, os filtros, o painel, o lote e o quadro continuam como estão.
@@ -106,6 +120,9 @@ projeto como colunas da lista, com soma, e criar uma coluna sem sair da tela.
 8. R5: integração para cada caminho (status, criação, conversão, duplicação, restauração, lote e disputa entre
    concluir e reabrir) e E2E pela lista.
 9. R6: unitário na linha e no painel, e E2E com duas edições seguidas da mesma tarefa.
+10. R7: integração para cada caminho que grava ou apaga a data (status, lote, remoção de status, mudança de
+    categoria) e para o preenchimento da migration; unitário da regra de atraso, da coluna e do selo; E2E de uma
+    tarefa vencida concluída pela lista.
 
 ## Fora do escopo
 
@@ -122,6 +139,8 @@ Uma etapa por sessão, sem subagentes, TDD, com verificação completa e valida�
 3. Colunas de campos com edição e soma (R3).
 4. Diálogo "Nova coluna" (R4) e fechamento.
 
+A data de conclusão (R7) entra antes da Etapa 3.
+
 ## Decisões da pessoa (2026-12-10)
 
 - **D1. Celular.** Os cartões (L9) seguem só para leitura, sem os campos; edita-se pelo painel, que ocupa a
@@ -134,3 +153,7 @@ Uma etapa por sessão, sem subagentes, TDD, com verificação completa e valida�
 - **D6. Caminho inverso (2026-12-11).** Em tarefa concluída, reabrir ou criar subtarefa é recusado, em vez de
   reabrir a principal sozinha ou deixar passar (R5).
 - **D7. Gravações seguidas (2026-12-11).** Corrigidas junto: os outros campos da tarefa esperam (R6).
+- **D8. Data de conclusão (2026-12-11).** Campo na tarefa, em vez de calcular pelo histórico (R7).
+- **D9. Onde aparece (2026-12-11).** Selo em todos os lugares de "Atrasada"; coluna na lista e data na tarefa.
+- **D10. Categoria do status (2026-12-11).** Virar concluído usa a data em que a tarefa entrou no status.
+- **D11. Já concluídas (2026-12-11).** Preenchidas pelo histórico.

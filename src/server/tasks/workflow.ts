@@ -4,6 +4,7 @@ import { nameKey } from "@/lib/projects";
 import {
   DEFAULT_LIST_NAME,
   DEFAULT_STATUSES,
+  completionChange,
   type StatusCategory,
   type StatusColor,
 } from "@/lib/tasks";
@@ -278,6 +279,36 @@ export async function createStatus(
   }
 }
 
+/**
+ * R7: a categoria do status mudou nas configurações. SQL direto porque a tarefa não foi editada (versão e
+ * `updatedAt` ficam). Ao virar concluído, vale a data em que cada uma entrou no status, a mesma regra da migration.
+ */
+async function applyCompletion(
+  tx: Prisma.TransactionClient,
+  statusId: string,
+  change: Date | null | undefined,
+): Promise<void> {
+  if (change === undefined) return;
+  if (change === null) {
+    await tx.$executeRaw`UPDATE "task" SET "completedAt" = NULL WHERE "statusId" = ${statusId}`;
+    return;
+  }
+  await tx.$executeRaw`
+    UPDATE "task" t
+    SET "completedAt" = COALESCE(
+      (
+        SELECT max(a."createdAt")
+        FROM "audit_log" a
+        WHERE a."entityType" = 'task'
+          AND a."entityId" = t."id"
+          AND a."action" = 'task.status'
+          AND a."after" ->> 'statusId' = t."statusId"
+      ),
+      t."createdAt"
+    )
+    WHERE t."statusId" = ${statusId}`;
+}
+
 export async function updateStatus(
   actor: Actor,
   input: UpdateStatusInput,
@@ -306,6 +337,11 @@ export async function updateStatus(
       // Conferido depois da escrita, com o projeto travado: vale também na corrida (D6).
       if ((await notStartedCount(tx, project.id)) === 0)
         throw invalidState(NEEDS_NOT_STARTED);
+      await applyCompletion(
+        tx,
+        status.id,
+        completionChange(status.category, input.category),
+      );
       const updated = await tx.taskStatus.findUniqueOrThrow({
         where: { id: status.id },
       });
@@ -339,7 +375,11 @@ export async function removeStatus(
     // Os ids vêm da própria escrita: uma tarefa que entre no status agora também é auditada.
     const tasks = await tx.task.updateManyAndReturn({
       where: { statusId: status.id },
-      data: { statusId: target.id, version: { increment: 1 } },
+      data: {
+        statusId: target.id,
+        version: { increment: 1 },
+        completedAt: completionChange(status.category, target.category),
+      },
       select: { id: true },
     });
     for (const task of tasks)

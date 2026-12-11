@@ -208,6 +208,16 @@ export function TaskDetail({
         <DateValue value={task.dueDate} />
       ),
     },
+    // Gravada pelo sistema (R7): sem data não há linha a mostrar, nem como campo vazio.
+    ...(task.completedOn
+      ? [
+          {
+            id: "conclusao",
+            label: "Conclusão",
+            value: <DateValue value={task.completedOn} />,
+          },
+        ]
+      : []),
     {
       id: "estimativa",
       label: "Estimativa",
@@ -424,6 +434,7 @@ export function TaskDetail({
             ) : null}
             <TaskFlags
               overdue={task.overdue}
+              completedLate={task.completedLate}
               blocked={task.blocked}
               waiting={task.dependencies.some((dep) => dep.pending)}
             />

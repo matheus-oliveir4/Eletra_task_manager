@@ -1,6 +1,13 @@
 "use client";
 
-import { Calendar, ChevronDown, CircleDashed, Flag, User } from "lucide-react";
+import {
+  Calendar,
+  CalendarCheck,
+  ChevronDown,
+  CircleDashed,
+  Flag,
+  User,
+} from "lucide-react";
 import { useState } from "react";
 import { cn } from "cn";
 import { SelectGroupCheckbox } from "@/components/tasks/batch-selection";
@@ -26,6 +33,7 @@ const COLUMNS = [
   { name: "Responsável", Icon: User },
   { name: "Prioridade", Icon: Flag },
   { name: "Vencimento", Icon: Calendar },
+  { name: "Conclusão", Icon: CalendarCheck },
 ];
 
 const countLabel = (count: number) =>

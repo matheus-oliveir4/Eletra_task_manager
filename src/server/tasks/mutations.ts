@@ -1,7 +1,12 @@
 import "server-only";
 import { dateOnlyToDate, dateToDateOnly } from "@/lib/dates";
 import type { ProjectPriority } from "@/lib/projects";
-import { MAX_TASK_DEPTH, formatTaskNumber, isOpenCategory } from "@/lib/tasks";
+import {
+  MAX_TASK_DEPTH,
+  completionChange,
+  formatTaskNumber,
+  isOpenCategory,
+} from "@/lib/tasks";
 import {
   DUE_BEFORE_START_MESSAGE,
   type ArchiveTaskInput,
@@ -639,6 +644,12 @@ export async function changeTaskStatus(
       !isOpenCategory(previous.category)
     )
       await assertParentsNotDone(tx, task.parentId, "statusId");
+    const completedAt = completionChange(previous.category, status.category);
+    if (completedAt !== undefined)
+      await tx.task.update({
+        where: { id: task.id },
+        data: { completedAt },
+      });
     await recordAudit(tx, {
       organizationId: actor.organizationId,
       actorId: actor.id,

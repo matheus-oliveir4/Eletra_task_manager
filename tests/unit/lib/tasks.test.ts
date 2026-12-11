@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  completionChange,
   formatTaskNumber,
   hoursToMinutes,
+  isCompletedLate,
   isOverdue,
   minutesToHours,
   parseTaskNumber,
@@ -45,6 +47,34 @@ describe("atraso (D12)", () => {
   ] as const)("vencimento %s em %s → %s", (due, category, expected) => {
     expect(isOverdue(due, category, "2026-11-24")).toBe(expected);
   });
+});
+
+describe("data de conclusão (R7)", () => {
+  const now = new Date("2026-03-10T12:00:00.000Z");
+
+  it.each([
+    ["NOT_STARTED", "DONE", now],
+    ["CANCELED", "DONE", now],
+    ["DONE", "IN_PROGRESS", null],
+    ["DONE", "CANCELED", null],
+    ["DONE", "DONE", undefined],
+    ["NOT_STARTED", "IN_PROGRESS", undefined],
+  ] as const)("de %s para %s → %s", (from, to, expected) => {
+    expect(completionChange(from, to, now)).toBe(expected);
+  });
+
+  it.each([
+    ["2026-03-11", "2026-03-10", true],
+    ["2026-03-10", "2026-03-10", false],
+    ["2026-03-09", "2026-03-10", false],
+    ["2026-03-11", null, false],
+    [null, "2026-03-10", false],
+  ] as const)(
+    "concluída em %s, vencimento %s: atraso %s",
+    (completedOn, dueDate, expected) => {
+      expect(isCompletedLate(completedOn, dueDate)).toBe(expected);
+    },
+  );
 });
 
 describe("andamento consolidado (D13)", () => {

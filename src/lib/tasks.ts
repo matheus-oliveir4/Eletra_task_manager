@@ -101,6 +101,24 @@ export function isOverdue(
   return dueDate < today;
 }
 
+/** R7: o que a troca de categoria faz com a data de conclusão; `undefined` não mexe nela. */
+export function completionChange(
+  from: StatusCategory,
+  to: StatusCategory,
+  now: Date = new Date(),
+): Date | null | undefined {
+  if ((from === "DONE") === (to === "DONE")) return undefined;
+  return to === "DONE" ? now : null;
+}
+
+/** R7: o dia da conclusão (no fuso da organização) é depois do vencimento. */
+export function isCompletedLate(
+  completedOn: string | null,
+  dueDate: string | null,
+): boolean {
+  return Boolean(completedOn && dueDate && completedOn > dueDate);
+}
+
 export type ProgressItem = {
   category: StatusCategory;
   overdue: boolean;

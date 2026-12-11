@@ -108,6 +108,8 @@ function row(extra: Partial<TaskRow> = {}): TaskRow {
     assignee: { id: "u2", name: "Ana" },
     dueDate: "2026-12-10",
     overdue: false,
+    completedOn: null,
+    completedLate: false,
     blocked: false,
     waiting: false,
     archived: false,
@@ -151,6 +153,8 @@ function detail(extra: Partial<TaskDetail> = {}): TaskDetail {
     dueDate: "2026-12-10",
     estimateMinutes: 90,
     overdue: true,
+    completedOn: null,
+    completedLate: false,
     blocked: false,
     block: null,
     archived: null,
@@ -848,6 +852,28 @@ describe("/projetos/[id]/tarefas/[numero]", () => {
     expect(
       within(section).getByRole("button", { name: "Adicionar dependência" }),
     ).toBeInTheDocument();
+  });
+
+  it("concluída mostra a data de conclusão e o selo de atraso (R7)", async () => {
+    getTaskDetail.mockResolvedValue(
+      detail({
+        overdue: false,
+        completedOn: "2026-12-12",
+        completedLate: true,
+      }),
+    );
+    getTaskTimeline.mockResolvedValue([]);
+    render(await TaskPage(params("p1", "12")));
+    expect(screen.getByText("Conclusão")).toBeInTheDocument();
+    expect(screen.getByText("12/12/2026")).toBeInTheDocument();
+    expect(screen.getByText("Concluída com atraso")).toBeInTheDocument();
+  });
+
+  it("em aberto não mostra a linha Conclusão (R7)", async () => {
+    getTaskDetail.mockResolvedValue(detail());
+    getTaskTimeline.mockResolvedValue([]);
+    render(await TaskPage(params("p1", "12")));
+    expect(screen.queryByText("Conclusão")).toBeNull();
   });
 
   it("sem campos no projeto não mostra a seção Campos", async () => {

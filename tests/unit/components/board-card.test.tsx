@@ -41,6 +41,8 @@ function row(extra: Partial<TaskRow> = {}): TaskRow {
     assignee: { id: "u1", name: "Ana" },
     dueDate: "2026-12-20",
     overdue: false,
+    completedOn: null,
+    completedLate: false,
     blocked: false,
     waiting: false,
     archived: false,
@@ -206,6 +208,39 @@ describe("TaskBoard", () => {
     expect(screen.queryByRole("button", { name: /Mover/ })).toBeNull();
     expect(
       screen.getByPlaceholderText("Nova tarefa em Geral"),
+    ).toBeInTheDocument();
+  });
+});
+
+describe("TaskBoard: concluída com atraso (R7)", () => {
+  it("o cartão mostra o selo", () => {
+    render(
+      <TaskBoard
+        projectId="p1"
+        columns={boardColumns(
+          [
+            {
+              key: "s3",
+              label: "Concluída",
+              rows: [
+                row({
+                  status: statuses[2],
+                  completedOn: "2026-12-22",
+                  completedLate: true,
+                }),
+              ],
+            },
+          ],
+          statuses,
+          "status",
+        )}
+        statuses={statuses}
+        movable={false}
+        footerCreate={false}
+      />,
+    );
+    expect(
+      within(column("Concluída")).getByText("Concluída com atraso"),
     ).toBeInTheDocument();
   });
 });

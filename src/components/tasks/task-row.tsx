@@ -69,6 +69,15 @@ function Due({ row }: { row: TaskRow }) {
   );
 }
 
+/** R7: dia em que foi concluída; só o sistema grava. */
+function Completed({ row }: { row: TaskRow }) {
+  return row.completedOn ? (
+    <span className="tabular-nums">{formatDateOnly(row.completedOn)}</span>
+  ) : (
+    <span className="text-muted-foreground">—</span>
+  );
+}
+
 /** Altura da linha pela densidade do contêiner (`data-densidade`, L4): 40 px ou 32 px. */
 const ROW_HEIGHT =
   "group/row hover:bg-row-highlight has-aria-expanded:bg-row-highlight h-10 group-data-[densidade=compacta]/densidade:h-8";
@@ -130,6 +139,7 @@ export function TaskTableRows({
             <span className="flex shrink-0 items-center gap-2 empty:hidden">
               <TaskFlags
                 overdue={row.overdue}
+                completedLate={row.completedLate}
                 blocked={row.blocked}
                 waiting={row.waiting}
               />
@@ -168,6 +178,9 @@ export function TaskTableRows({
         </TableCell>
         <TableCell className="py-0">
           {row.can.update ? <DueDateCell row={row} /> : <Due row={row} />}
+        </TableCell>
+        <TableCell className="py-0">
+          <Completed row={row} />
         </TableCell>
       </TableRow>
       {expanded
@@ -233,6 +246,7 @@ export function TaskCard({
         <ProjectPriorityBadge priority={row.priority} />
         <TaskFlags
           overdue={row.overdue}
+          completedLate={row.completedLate}
           blocked={row.blocked}
           waiting={row.waiting}
         />

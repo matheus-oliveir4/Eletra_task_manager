@@ -16,6 +16,7 @@ import {
   parseTaskNumber,
   summarizeProgress,
   todayInTimeZone,
+  isCompletedLate,
   type ProgressSummary,
   type StatusCategory,
   type StatusColor,
@@ -86,6 +87,9 @@ export type TaskRow = {
   assignee: Ref | null;
   dueDate: string | null;
   overdue: boolean;
+  /** R7: dia da conclusão no fuso da organização. */
+  completedOn: string | null;
+  completedLate: boolean;
   blocked: boolean;
   /** D23: com predecessora `BLOCKS` pendente (de qualquer efeito). */
   waiting: boolean;
@@ -148,6 +152,7 @@ const rowSelect = (actorId: string) =>
     listId: true,
     priority: true,
     dueDate: true,
+    completedAt: true,
     blockedAt: true,
     archivedAt: true,
     status: statusSelect,
@@ -194,15 +199,37 @@ const taskOrder: Prisma.TaskOrderByWithRelationInput[] = [
   { number: "asc" },
 ];
 
-async function organizationToday(actor: Actor): Promise<string> {
+/** Hoje e o fuso da organização, para o atraso e o dia da conclusão. */
+type Calendar = { today: string; timeZone: string };
+
+async function organizationCalendar(actor: Actor): Promise<Calendar> {
   const org = await db.organization.findUniqueOrThrow({
     where: { id: actor.organizationId },
     select: { timezone: true },
   });
-  return todayInTimeZone(org.timezone);
+  return {
+    today: todayInTimeZone(org.timezone),
+    timeZone: org.timezone,
+  };
 }
 
-function toRow(task: RowData, today: string, viewer: RowViewer): TaskRow {
+/** R7: o dia da conclusão e se ele passou do vencimento. */
+function completion(
+  completedAt: Date | null,
+  dueDate: string | null,
+  timeZone: string,
+): { completedOn: string | null; completedLate: boolean } {
+  const completedOn = completedAt
+    ? todayInTimeZone(timeZone, completedAt)
+    : null;
+  return { completedOn, completedLate: isCompletedLate(completedOn, dueDate) };
+}
+
+function toRow(
+  task: RowData,
+  { today, timeZone }: Calendar,
+  viewer: RowViewer,
+): TaskRow {
   const dueDate = dateToDateOnly(task.dueDate);
   return {
     id: task.id,
@@ -215,6 +242,7 @@ function toRow(task: RowData, today: string, viewer: RowViewer): TaskRow {
     assignee: task.assignee,
     dueDate,
     overdue: isOverdue(dueDate, task.status.category, today),
+    ...completion(task.completedAt, dueDate, timeZone),
     blocked: Boolean(task.blockedAt),
     waiting: task.predecessorLinks.length > 0,
     archived: Boolean(task.archivedAt),
@@ -329,7 +357,7 @@ async function listFilterOptions(projectId: string) {
 function attachSubtasks(
   roots: TaskRow[],
   descendants: RowData[],
-  today: string,
+  calendar: Calendar,
   viewer: RowViewer,
 ): void {
   const byId = new Map<string, TaskRow>(roots.map((row) => [row.id, row]));
@@ -337,7 +365,7 @@ function attachSubtasks(
   for (const task of sorted) {
     const parent = task.parentId ? byId.get(task.parentId) : undefined;
     if (!parent) continue;
-    const row = toRow(task, today, viewer);
+    const row = toRow(task, calendar, viewer);
     parent.subtasks.push(row);
     byId.set(row.id, row);
   }
@@ -401,8 +429,8 @@ export async function listTasks(
     taskArchived: false,
     involved: false,
   });
-  const [today, filterOptions] = await Promise.all([
-    organizationToday(actor),
+  const [calendar, filterOptions] = await Promise.all([
+    organizationCalendar(actor),
     listFilterOptions(project.id),
   ]);
   const archivedWhere: Prisma.TaskWhereInput = filters.archived
@@ -416,7 +444,7 @@ export async function listTasks(
           visibleTasksWhere(actor),
           { projectId: project.id, parentId: null },
           archivedWhere,
-          ...filterWhere(actor, filters, today),
+          ...filterWhere(actor, filters, calendar.today),
           ...extraFilterWhere(
             filters,
             filterOptions.labels,
@@ -444,7 +472,7 @@ export async function listTasks(
   const viewer = { actor, permission, archived };
   const kept = roots.slice(0, TASK_LIST_LIMIT);
   const rootRows = kept.map((task) => ({
-    ...toRow(task, today, viewer),
+    ...toRow(task, calendar, viewer),
     listId: task.listId,
   }));
   const ids = kept.map((task) => task.id);
@@ -468,7 +496,7 @@ export async function listTasks(
           orderBy: taskOrder,
           select: rowSelect(actor.id),
         });
-  attachSubtasks(rootRows, descendants, today, viewer);
+  attachSubtasks(rootRows, descendants, calendar, viewer);
 
   // Listas arquivadas aparecem como grupo só quando têm tarefas no resultado (ex.: filtro de arquivadas).
   const usedLists = new Set(rootRows.map((row) => row.listId));
@@ -586,6 +614,8 @@ export type TaskDetail = {
   dueDate: string | null;
   estimateMinutes: number | null;
   overdue: boolean;
+  completedOn: string | null;
+  completedLate: boolean;
   blocked: boolean;
   /** D11: motivo, quem resolve, quando e por quem foi aberto. */
   block: {
@@ -651,7 +681,7 @@ export async function getTaskDetail(
   const access = await getTaskAccess(actor, projectId, number);
   authorize(actor, "task.view", access.target);
   const { project, target, permission } = access;
-  const today = await organizationToday(actor);
+  const calendar = await organizationCalendar(actor);
 
   const task = await db.task.findFirstOrThrow({
     where: { AND: [{ id: access.task.id }, visibleTasksWhere(actor)] },
@@ -847,11 +877,11 @@ export async function getTaskDetail(
   const viewer = { actor, permission, archived: Boolean(project.archivedAt) };
   const children = descendants
     .filter((row) => row.parentId === task.id)
-    .map((row) => toRow(row, today, viewer));
+    .map((row) => toRow(row, calendar, viewer));
   attachSubtasks(
     children,
     descendants.filter((row) => row.parentId !== task.id),
-    today,
+    calendar,
     viewer,
   );
   const progress = summarizeProgress(
@@ -859,7 +889,7 @@ export async function getTaskDetail(
       const dueDate = dateToDateOnly(row.dueDate);
       return {
         category: row.status.category,
-        overdue: isOverdue(dueDate, row.status.category, today),
+        overdue: isOverdue(dueDate, row.status.category, calendar.today),
         blocked: Boolean(row.blockedAt),
         estimateMinutes: row.estimateMinutes,
       };
@@ -933,7 +963,8 @@ export async function getTaskDetail(
     startDate: dateToDateOnly(task.startDate),
     dueDate,
     estimateMinutes: task.estimateMinutes,
-    overdue: isOverdue(dueDate, task.status.category, today),
+    overdue: isOverdue(dueDate, task.status.category, calendar.today),
+    ...completion(task.completedAt, dueDate, calendar.timeZone),
     blocked: Boolean(task.blockedAt),
     block:
       task.blockedAt && task.blockedReason
@@ -1015,7 +1046,7 @@ export async function projectTaskSummary(
     taskArchived: false,
     involved: false,
   });
-  const today = await organizationToday(actor);
+  const { today } = await organizationCalendar(actor);
   const tasks = await db.task.findMany({
     where: {
       AND: [

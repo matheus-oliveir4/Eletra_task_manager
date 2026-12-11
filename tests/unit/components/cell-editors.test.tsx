@@ -63,6 +63,8 @@ function row(extra: Partial<TaskRow> = {}): TaskRow {
     assignee: { id: "u2", name: "Ana Lima" },
     dueDate: null,
     overdue: false,
+    completedOn: null,
+    completedLate: false,
     blocked: false,
     waiting: false,
     archived: false,

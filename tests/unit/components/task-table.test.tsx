@@ -35,6 +35,8 @@ function row(extra: Partial<TaskRow> = {}): TaskRow {
     assignee: null,
     dueDate: null,
     overdue: false,
+    completedOn: null,
+    completedLate: false,
     blocked: false,
     waiting: false,
     archived: false,
@@ -180,5 +182,23 @@ describe("TaskTable: densidade", () => {
       "data-densidade",
       "confortavel",
     );
+  });
+});
+
+describe("coluna Conclusão (R7)", () => {
+  it("vem depois de Vencimento", () => {
+    render(
+      <TaskTable
+        projectId="p1"
+        groups={groups}
+        filtered={false}
+        archived={false}
+        canCreate={false}
+      />,
+    );
+    const headers = within(screen.getAllByRole("table")[0])
+      .getAllByRole("columnheader")
+      .map((header) => header.textContent);
+    expect(headers.slice(-2)).toEqual(["Vencimento", "Conclusão"]);
   });
 });

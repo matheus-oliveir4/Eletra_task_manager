@@ -101,6 +101,7 @@ export function BoardCard({
         <ProjectPriorityBadge priority={row.priority} />
         <TaskFlags
           overdue={row.overdue}
+          completedLate={row.completedLate}
           blocked={row.blocked}
           waiting={row.waiting}
         />

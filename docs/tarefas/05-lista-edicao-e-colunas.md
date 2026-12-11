@@ -65,14 +65,21 @@ checklist visual em `docs/design/layout.md`; referência em `docs/design/prototi
     `10-celular-lista`. Ficam fora do repositório.
   - 2026-12-11: push `0a94c94..408d284`; CI `verificar` verde (inclui o E2E completo) e deploy do Preview
     concluído na Vercel.
-- **Próximo passo:** a pessoa valida a Etapa 2 no Preview; depois, Etapa 3.
+- 2026-12-11: **R5 e R6 implementadas** (conclusão com subtarefas; um campo por vez na mesma tarefa), a pedido
+  da pessoa na validação. A regra de R5 fica em `mutations.ts`; a espera, em `task-saving.ts`. No lote, ao
+  concluir, as subtarefas vão antes da principal.
+  - Testes só da implementação na máquina (regra nova); a plataforma toda no CI.
+  - Push `f603331..2370318`: CI falhou em `task-scope-scan` (consulta de tarefa em arquivo fora da lista).
+    Corrigido em `16e004d`: CI `verificar` verde, 103 E2E, deploy do Preview concluído.
+- **Próximo passo:** a pessoa valida a Etapa 2, R5 e R6 no Preview; depois, Etapa 3.
 
 ## Pendências da Etapa 2
 
-- **Mudar outro campo da mesma tarefa antes de a primeira gravação aparecer é recusado** como "alterado por outra
-  pessoa" (reproduzido: etiquetas e, 0,6 s depois, prioridade). O aviso de sucesso sai antes de a lista receber a
-  versão nova. Existe desde a Etapa 1; com cinco células editáveis, ficou mais fácil de acontecer. Correção
-  proposta, à espera da pessoa: enquanto uma célula grava, as outras da mesma linha esperam.
+- (Resolvida por R6) A recusa ao mudar dois campos seguidos da mesma tarefa.
+- R6 não cobre o quadro, colaboradores, bloqueio nem campos personalizados. No painel, escolher numa lista que
+  já estava aberta quando a espera começou não grava: aparece o aviso para escolher de novo.
+- R5 não é conferida ao remover um status ou mudar a categoria dele nas configurações, e não altera dados
+  anteriores (a T-1 da pessoa, no Preview, está concluída com a T-2 aberta).
 - No painel, a linha Vencimento continua depois de Lista; no protótipo, vem logo depois de Prioridade. A
   especificação não define a ordem.
 - No painel, apagar o vencimento esconde a linha, agora vazia, e o foco se perde (mesmo padrão do Responsável).
@@ -85,6 +92,8 @@ checklist visual em `docs/design/layout.md`; referência em `docs/design/prototi
 
 ## Lições da Etapa 2
 
+- Arquivo novo em `src/`: rodar as varreduras (`tests/unit/**/*scan*.test.ts`). Consulta de tarefa só nos
+  arquivos da lista de `task-scope-scan`.
 - No E2E, antes da próxima edição da mesma tarefa, esperar a célula perder o `aria-busy`: o valor novo e o aviso
   aparecem antes de a gravação terminar na tela.
 - O Radix move o foco entre opções num `setTimeout`: depois de Home ou das setas, esperar a opção focada antes do

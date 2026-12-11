@@ -78,6 +78,7 @@ checklist visual em `docs/design/layout.md`; referência em `docs/design/prototi
   - Grava e apaga em `changeTaskStatus` (célula, painel, quadro e lote), `removeStatus` e, ao mudar a categoria,
     `updateStatus` (`workflow.ts`). Regras puras: `completionChange` e `isCompletedLate` (`lib/tasks.ts`).
   - Tela: coluna "Conclusão" na lista, linha em Detalhes e selo `CompletedLateBadge` (`TaskFlags`).
+  - 2026-12-11: push `4fc33d1..92bf998`; CI `verificar` verde e deploy do Preview concluído.
 - **Próximo passo:** validação no Preview pela pessoa; depois, Etapa 3. A validação da Etapa 2, R5 e R6 no Preview ainda não foi confirmada pela pessoa.
 
 ## Pendências da data de conclusão

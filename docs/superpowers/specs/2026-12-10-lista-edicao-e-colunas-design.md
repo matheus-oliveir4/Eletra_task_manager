@@ -69,6 +69,21 @@ projeto como colunas da lista, com soma, e criar uma coluna sem sair da tela.
   tipos de seleção, "Cancelar" e "Criar coluna". Usa `createFieldAction`, com os limites e erros atuais.
 - Renomear, desativar e reordenar continuam em Configurações.
 
+### R5. Conclusão com subtarefas (acrescentado em 2026-12-11, a pedido da pessoa)
+
+- Uma tarefa não é concluída enquanto houver subtarefa, de qualquer nível, não iniciada ou em execução.
+  Cancelada e arquivada não seguram (como a predecessora, D22). Cancelar a principal não exige nada.
+- Com a principal concluída, recusa-se reabrir, criar, converter, duplicar ou restaurar trabalho em aberto sob
+  ela: é preciso reabrir a principal antes.
+- No lote, ao concluir, as subtarefas marcadas são aplicadas antes da principal.
+- Dados anteriores à regra não mudam. Remover um status ou mudar a categoria dele nas configurações não passa
+  pela conferência.
+
+### R6. Um campo por vez na mesma tarefa (idem)
+
+- Enquanto um campo da tarefa grava, os outros campos editáveis dela, na linha e no painel, esperam: a versão
+  nova só chega à tela quando a gravação termina.
+
 ## Restrições
 
 - Sem migration e sem mudança de schema. Só as duas actions de R2 são novas.
@@ -88,6 +103,9 @@ projeto como colunas da lista, com soma, e criar uma coluna sem sair da tela.
 5. "+" cria a coluna e ela aparece sem recarregar a página; não aparece para quem não administra (E2E).
 6. 1366×768 e 390×844 sem rolagem horizontal da página, nas duas densidades; axe nos temas claro e escuro.
 7. Capturas comparadas com `01`, `07` e `09`, desktop e celular, claro e escuro.
+8. R5: integração para cada caminho (status, criação, conversão, duplicação, restauração, lote e disputa entre
+   concluir e reabrir) e E2E pela lista.
+9. R6: unitário na linha e no painel, e E2E com duas edições seguidas da mesma tarefa.
 
 ## Fora do escopo
 
@@ -112,3 +130,7 @@ Uma etapa por sessão, sem subagentes, TDD, com verificação completa e valida�
   (Etapa 1).
 - **D3. Rodapé do grupo.** "+ Nova tarefa" vira uma linha da própria tabela, ao lado das somas (Etapa 3).
 - **D4. Etiquetas.** Editáveis na linha, ao lado do título, na Etapa 2 junto com prioridade e vencimento.
+- **D5. Conclusão (2026-12-11).** Tarefa com subtarefa em aberto não é concluída (R5).
+- **D6. Caminho inverso (2026-12-11).** Em tarefa concluída, reabrir ou criar subtarefa é recusado, em vez de
+  reabrir a principal sozinha ou deixar passar (R5).
+- **D7. Gravações seguidas (2026-12-11).** Corrigidas junto: os outros campos da tarefa esperam (R6).

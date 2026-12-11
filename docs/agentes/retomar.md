@@ -57,9 +57,9 @@ sessão separada.
   um comando por vez:
   `npx vitest run <arquivos> *> "$env:TEMP\test.log"; "EXIT=$LASTEXITCODE"; Get-Content "$env:TEMP\test.log" -Tail 40`.
 - **Testes só do que mudou (regra da pessoa):** implementador e revisores rodam lint, typecheck, os testes ligados
-  aos arquivos alterados, as varreduras de `src/` e só os E2E da tela afetada. A suíte inteira, o build e o E2E
-  inteiro rodam uma vez por etapa, no fechamento (seção 3), pelo orquestrador. Nunca mande um subagente rodar a
-  suíte completa, nem nas rodadas de correção.
+  aos arquivos alterados, as varreduras de `src/` e só os E2E da tela afetada. O build roda uma vez por
+  etapa, no fechamento (seção 3); a suíte inteira e o E2E inteiro, só no CI. Nunca mande um subagente rodar a
+  suíte completa.
 - Leia só a seção da tarefa no plano, pelo intervalo de linhas; o plano tem milhares de linhas.
 - Código: localize com `grep -n` e leia o trecho que importa, pelo intervalo de linhas. Leia o arquivo inteiro
   quando for alterá-lo em vários pontos ou precisar entender o fluxo completo, mas não leia o mesmo arquivo
@@ -85,14 +85,14 @@ Fluxo:
 
 ## 3. Fechamento da tarefa (pelo orquestrador)
 
-1. Rode você mesmo a verificação completa (a única vez na etapa em que a suíte inteira roda), com a saída em
-   arquivo, e leia o resumo e os erros:
-   `(npm run lint && npm run typecheck && npm test && npm run build && npm run format:check) > /tmp/verif.log 2>&1; echo "EXIT=$?"`.
-   Em mudança de fluxo de tela, rode também `npm run test:e2e` (com nenhum `npm run dev` aberto na pasta).
-   Teste que falhar só às vezes: rode de novo isolado e na suíte inteira, ache a causa (em geral corrida no
-   teste) e corrija; não ignore.
+1. Rode você mesmo a verificação do fechamento, com a saída em arquivo, e leia o resumo e os erros:
+   `(npm run lint && npm run typecheck && npm run build && npm run format:check) > /tmp/verif.log 2>&1; echo "EXIT=$?"`,
+   mais os testes da implementação (unitários e integração do que mudou e, em mudança de tela, os E2E daquela
+   tela, com nenhum `npm run dev` aberto na pasta). A suíte inteira e o E2E inteiro ficam com o CI.
+   Teste que falhar só às vezes: rode de novo isolado, ache a causa (em geral corrida no teste) e corrija; não
+   ignore.
 2. Revise o diff final por cima (`git diff <base>..HEAD --stat` e os arquivos sensíveis).
-3. Publique: `git push origin homologacao`.
+3. Publique: `git push origin homologacao` e acompanhe o CI até ficar verde.
 4. Atualize o documento de estado: linha da tabela (situação, contagem de testes, commits), "Próximo passo",
    lições novas das revisões, decisões e pendências. Quando uma entrega for validada pela pessoa, mova as
    entradas de "Estado" dela, sem alterar o texto, para `docs/tarefas/<NN>-<nome>-historico.md` e deixe no

@@ -68,13 +68,13 @@ Regras da tarefa para repetir nos roteiros:
 
 ## 5. Fechar a etapa (você mesmo)
 
-1. Verificação completa (a única da etapa: implementador e revisores testam só o que mudou, sem `npm test`
-   inteiro, build nem E2E inteiro): `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`, `npm run format:check`;
-   `npm run test:e2e` quando a etapa muda fluxo de tela (precisa do `npm run dev` da pessoa fechado; não mate o
-   processo dela, pergunte). Saída longa em arquivo; leia o resumo e o trecho completo de cada erro.
+1. Verificação do fechamento: `npm run lint`, `npm run typecheck`, `npm run build`, `npm run format:check` e os
+   testes da implementação (unitários, integração e E2E do que mudou; precisa do `npm run dev` da pessoa fechado;
+   não mate o processo dela, pergunte). A suíte inteira e o E2E inteiro ficam com o CI. Saída longa em arquivo;
+   leia o resumo e o trecho completo de cada erro.
 2. Checklist de `docs/design/layout.md` e capturas da tela comparadas com o protótipo: desktop e celular, claro
    e escuro.
-3. Push em `homologacao` (helper de credencial), Preview `Ready` na Vercel e validação na URL da branch
+3. Push em `homologacao` (helper de credencial), CI verde, Preview `Ready` na Vercel e validação na URL da branch
    (`AGENTS.md`, "Branches e homologação").
 4. Atualize `docs/tarefas/04-layout-produtividade.md`: estado, commits, contagem de testes, lições das revisões e
    próximo passo.

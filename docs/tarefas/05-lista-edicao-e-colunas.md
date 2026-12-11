@@ -17,6 +17,9 @@ checklist visual em `docs/design/layout.md`; referência em `docs/design/prototi
   escolher, sem os botões "Mudar status" e "Atribuir". **D3** na Etapa 3, "+ Nova tarefa" vira linha da própria
   tabela, ao lado das somas.
 - 2026-12-10 (pessoa): **D4** etiquetas editáveis na linha, ao lado do título, na Etapa 2.
+- 2026-12-11 (pessoa, validando a Etapa 2): **D5** tarefa com subtarefa em aberto não é concluída; **D6** em
+  tarefa concluída, reabrir ou criar subtarefa é recusado; **D7** corrigir junto a recusa entre campos. Regras
+  R5 e R6 da especificação.
 
 ## Estado
 

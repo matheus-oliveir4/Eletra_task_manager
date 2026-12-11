@@ -55,8 +55,8 @@ Nunca altere um teste só para ele passar. Se um teste parecer errado, explique 
 
 1. `npm run format`.
 2. Verificação **direcionada** ao que você mudou, com a saída gravada em arquivo para não encher o contexto.
-   **Não rode a suíte inteira (`npm test`), o `npm run build` nem o E2E inteiro**: eles rodam uma vez só, no
-   fechamento da etapa, pelo orquestrador (regra da pessoa, `AGENTS.md`, Parte 1, seção 2, item 6). Rode:
+   **Não rode a suíte inteira (`npm test`), o `npm run build` nem o E2E inteiro** (regra da pessoa,
+   `AGENTS.md`, Parte 1, seção 2, item 6): a plataforma toda é conferida pelo CI. Rode:
    - `npm run lint`, `npm run typecheck` e `npm run format:check`;
    - os testes unitários e de integração ligados aos arquivos alterados:
      `npx vitest run <arquivos de teste> > /tmp/verif.log 2>&1; echo "EXIT=$?"`, incluindo as varreduras que olham

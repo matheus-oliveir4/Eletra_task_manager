@@ -69,6 +69,12 @@ function numberText(raw: string): string {
     : raw;
 }
 
+/** Texto longo (até 1.000 caracteres) numa linha só, curto para caber no nome acessível da célula. */
+function shortText(raw: string): string {
+  const line = raw.replace(/\s+/g, " ");
+  return line.length > 80 ? `${line.slice(0, 80)}…` : line;
+}
+
 /** O valor como texto simples: nome acessível das células e soma. */
 function valueText(column: ListColumn, raw: string): string {
   switch (column.type) {
@@ -79,7 +85,7 @@ function valueText(column: ListColumn, raw: string): string {
     case "DATE":
       return raw ? formatDateOnly(raw) : "sem valor";
     case "TEXT":
-      return raw ? raw.replace(/\s+/g, " ") : "sem valor";
+      return raw ? shortText(raw) : "sem valor";
     case "SINGLE_SELECT":
     case "MULTI_SELECT": {
       const labels = column.options

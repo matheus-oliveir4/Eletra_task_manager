@@ -200,6 +200,17 @@ describe("colunas de campos", () => {
     expect(tableOf()).toHaveTextContent("Sim");
   });
 
+  it("texto longo: o nome acessível da célula é curto e o texto inteiro fica no title", () => {
+    const long = `${"Linha um ".repeat(20)}
+fim`;
+    renderTable([filled({ values: { fT: { textValue: long } } })]);
+    const button = screen.getByRole("button", { name: /^Nota de T-12: / });
+    const name = button.getAttribute("aria-label") ?? "";
+    expect(name.length).toBeLessThan(100);
+    expect(name.endsWith("…")).toBe(true);
+    expect(button.querySelector("[title]")).toHaveAttribute("title", long);
+  });
+
   it("sem colunas a tabela continua como era", () => {
     renderTable([row()], { columns: [], sums: { l1: {} } });
     expect(

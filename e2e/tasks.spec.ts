@@ -832,7 +832,9 @@ test("quadro: aba Quadro agrupa por status, arrastar com o mouse e o menu Mover 
     "Quadro primeira",
   );
   await expect(page.getByRole("button", { name: /^Mover/ })).toHaveCount(0);
-  await expect(page.getByPlaceholder("Nova tarefa em Geral")).toBeVisible();
+  await expect(
+    page.getByRole("textbox", { name: "Nova tarefa em Geral" }),
+  ).toBeVisible();
 });
 
 test("Ctrl+K: busca a tarefa pela tecla, abre no painel ou na página e faz as ações do projeto", async ({

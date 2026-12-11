@@ -46,18 +46,61 @@ checklist visual em `docs/design/layout.md`; referência em `docs/design/prototi
     status no GitHub continuou mostrando a falha antiga.
 - 2026-12-10: **Etapa 1 validada pela pessoa no Preview. Concluída.** A pessoa aprovou também a inclusão das
   etiquetas na Etapa 2 (D4).
-- **Próximo passo:** Etapa 2 (prioridade e vencimento na célula e no painel, e etiquetas na linha), numa sessão
-  nova.
+- 2026-12-11: **Etapa 2 implementada** (prioridade e vencimento na célula e no painel; etiquetas na linha). Sem
+  migration, sem schema.
+  - Actions `changeTaskPriorityAction` e `changeTaskDueDateAction`, uma mudando só o seu campo (`patchTask`), com
+    a mesma validação, `version`, `task.update` e confirmação D24 do formulário da tarefa. `can` da linha passou a
+    ter `labels`.
+  - Lista: `PriorityCell`, `DueDateCell` e `LabelsCell` (`cell-editors.tsx`). A data grava com Enter ou ao sair do
+    campo; Esc desfaz (`date-draft.ts`).
+  - Painel e página: prioridade e vencimento editáveis em Detalhes (`task-planning.tsx`). Esc com data não gravada
+    só desfaz; sem mudança, fecha o painel.
+  - Verificação de fechamento: lint, typecheck, format e build verdes. 1839 testes (136 arquivos) verdes. E2E
+    completo local: 101 de 102 na última rodada; o AC-03 estourou os 90 s com a máquina em espera e passou
+    isolado (1,4 min). Nenhuma rodada local fechou 102 de 102.
+  - Capturas (1366×768 e 390×844, claro e escuro) comparadas com `01-lista`, `02-lista-painel-detalhes` e
+    `10-celular-lista`. Ficam fora do repositório.
+  - 2026-12-11: push `0a94c94..408d284`; CI `verificar` verde (inclui o E2E completo) e deploy do Preview
+    concluído na Vercel.
+- **Próximo passo:** a pessoa valida a Etapa 2 no Preview; depois, Etapa 3.
+
+## Pendências da Etapa 2
+
+- **Mudar outro campo da mesma tarefa antes de a primeira gravação aparecer é recusado** como "alterado por outra
+  pessoa" (reproduzido: etiquetas e, 0,6 s depois, prioridade). O aviso de sucesso sai antes de a lista receber a
+  versão nova. Existe desde a Etapa 1; com cinco células editáveis, ficou mais fácil de acontecer. Correção
+  proposta, à espera da pessoa: enquanto uma célula grava, as outras da mesma linha esperam.
+- No painel, a linha Vencimento continua depois de Lista; no protótipo, vem logo depois de Prioridade. A
+  especificação não define a ordem.
+- No painel, apagar o vencimento esconde a linha, agora vazia, e o foco se perde (mesmo padrão do Responsável).
+- Se o painel fechar antes da resposta que pede a confirmação D24 (data gravada ao sair do campo), a data não é
+  gravada e não há aviso.
+- No conflito, o alerta do painel diz que o que foi digitado continua ali, mas o campo volta ao valor anterior
+  (o status já se comportava assim).
+- Retirar a última etiqueta arquivada, sem nenhuma ativa no projeto, faz o botão de etiquetas sumir.
+- Em título curto sobra um espaço antes do ícone de etiquetas (largura mínima do título, que já existia).
+
+## Lições da Etapa 2
+
+- No E2E, antes da próxima edição da mesma tarefa, esperar a célula perder o `aria-busy`: o valor novo e o aviso
+  aparecem antes de a gravação terminar na tela.
+- O Radix move o foco entre opções num `setTimeout`: depois de Home ou das setas, esperar a opção focada antes do
+  Enter.
+- Cada E2E precisa de matrícula própria. Repetida, o cadastro é recusado e o teste só passa isolado ou na
+  repetição do CI; foi a causa das falhas de "link de convite" do fechamento da Etapa 1.
+- Teste de tela que estoura o tempo continua rodando dentro do seguinte; o limite dos testes `unit` agora é 20 s.
+- O "1 Issue" da Etapa 1 era da própria captura: o Playwright injeta `caret-color` nos campos, e a foto tirada
+  antes da hidratação acusa divergência. Esperar a página hidratar.
+- Nesta máquina, a tela apagada leva à espera e derruba a rodada E2E; manter a tela ligada durante a rodada.
 
 ## Pendências da Etapa 1
 
 - Enquanto uma célula grava, abrir a mesma célula é ignorado.
 - Se a edição tira a linha da lista filtrada, o foco não volta para ela.
 - Se uma tarefa principal muda de grupo, as subtarefas abertas nela se recolhem.
-- Na Etapa 2, conferir o foco quando a linha muda de posição por causa do novo vencimento.
-- E2E AC-03 passa perto do limite de 90 s nesta máquina (sem as mudanças: 1,1 min; com elas: 1,3 min).
-- O aviso "1 Issue" do `next dev` apareceu numa rodada de capturas e não se repetiu em outras quatro com o
-  console registrado (inclusive com o cache de desenvolvimento limpo). Sem causa identificada.
+- (Conferido na Etapa 2) O foco acompanha a linha que muda de posição por causa do novo vencimento (E2E).
+- E2E AC-03 passa perto do limite de 90 s nesta máquina (Etapa 1: 1,3 min; Etapa 2: 1,4 min).
+- (Explicado na Etapa 2) O aviso "1 Issue" do `next dev` vinha da própria captura de tela.
 
 ## Lições da Etapa 1
 

@@ -1,4 +1,9 @@
-export const SPRINT_STATUSES = ["PLANNED", "ACTIVE", "CLOSED", "CANCELED"] as const;
+export const SPRINT_STATUSES = [
+  "PLANNED",
+  "ACTIVE",
+  "CLOSED",
+  "CANCELED",
+] as const;
 export type SprintStatus = (typeof SPRINT_STATUSES)[number];
 
 export const SPRINT_STATUS_LABELS: Record<SprintStatus, string> = {
@@ -58,7 +63,11 @@ export function backlogFlags(task: {
 export type BacklogMove = "up" | "down" | "top";
 
 /** Nova ordem depois de mover `id`; sem efeito nos extremos ou com id desconhecido. */
-export function moveInOrder(ids: string[], id: string, move: BacklogMove): string[] {
+export function moveInOrder(
+  ids: string[],
+  id: string,
+  move: BacklogMove,
+): string[] {
   const index = ids.indexOf(id);
   if (index < 0) return ids;
   const next = [...ids];

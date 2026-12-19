@@ -36,13 +36,21 @@ describe("estados da sprint", () => {
 describe("marcadores do backlog (A2, A3)", () => {
   it("sem responsável, sem estimativa e sem descrição", () => {
     expect(
-      backlogFlags({ assigneeId: null, estimateMinutes: null, description: null }),
+      backlogFlags({
+        assigneeId: null,
+        estimateMinutes: null,
+        description: null,
+      }),
     ).toEqual({ noAssignee: true, noEstimate: true, noDescription: true });
     expect(
       backlogFlags({ assigneeId: "u", estimateMinutes: 0, description: "  " }),
     ).toEqual({ noAssignee: false, noEstimate: false, noDescription: true });
     expect(
-      backlogFlags({ assigneeId: "u", estimateMinutes: 60, description: "Texto" }),
+      backlogFlags({
+        assigneeId: "u",
+        estimateMinutes: 60,
+        description: "Texto",
+      }),
     ).toEqual({ noAssignee: false, noEstimate: false, noDescription: false });
   });
 });

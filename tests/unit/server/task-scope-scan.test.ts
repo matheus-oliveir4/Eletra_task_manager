@@ -15,6 +15,10 @@ const ALLOWED = new Set([
   "src/server/tasks/dependencies.ts",
   "src/server/tasks/duplicate.ts",
   "src/server/tasks/batch.ts",
+  // 06a
+  "src/server/sprints/shared.ts",
+  "src/server/sprints/mutations.ts",
+  "src/server/sprints/queries.ts",
 ]);
 
 const MODELS =

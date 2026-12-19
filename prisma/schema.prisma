@@ -84,6 +84,8 @@ model Organization {
   customFields         CustomField[]
   customFieldOptions   CustomFieldOption[]
   taskFieldValues      TaskFieldValue[]
+  sprints              Sprint[]
+  sprintTasks          SprintTask[]
 
   @@map("organization")
 }
@@ -141,6 +143,12 @@ model User {
   addedTaskLabelAssignments TaskLabelAssignment[] @relation("TaskLabelAssignmentAddedBy")
   createdCustomFields       CustomField[]         @relation("CustomFieldCreatedBy")
   updatedTaskFieldValues    TaskFieldValue[]      @relation("TaskFieldValueUpdatedBy")
+  ownedSprints              Sprint[]              @relation("SprintOwner")
+  closedSprints             Sprint[]              @relation("SprintClosedBy")
+  canceledSprints           Sprint[]              @relation("SprintCanceledBy")
+  createdSprints            Sprint[]              @relation("SprintCreatedBy")
+  addedSprintTasks          SprintTask[]          @relation("SprintTaskAddedBy")
+  removedSprintTasks        SprintTask[]          @relation("SprintTaskRemovedBy")
 
   @@unique([organizationId], map: "user_one_master_per_org", where: raw("\"role\" = 'MASTER'"))
   @@index([organizationId, status])
@@ -353,6 +361,7 @@ model Project {
   taskDependencies TaskDependency[]
   taskLabels       TaskLabel[]
   customFields     CustomField[]
+  sprints          Sprint[]
 
   @@index([organizationId, archivedAt])
   @@index([spaceId])
@@ -481,6 +490,8 @@ model Task {
   startDate          DateTime?             @db.Date
   dueDate            DateTime?             @db.Date
   estimateMinutes    Int?
+  /// 06a: ordem manual no backlog; só tarefa principal (CHECK task_backlog_root).
+  backlogPosition    Int?
   /// R7: preenchido enquanto o status é de categoria concluído.
   completedAt        DateTime?
   blockedReason      String?
@@ -503,6 +514,7 @@ model Task {
   predecessorLinks   TaskDependency[]      @relation("TaskDependencySuccessor")
   labelAssignments   TaskLabelAssignment[]
   fieldValues        TaskFieldValue[]
+  sprintLinks        SprintTask[]
 
   @@unique([organizationId, number])
   @@index([projectId, archivedAt])
@@ -510,6 +522,7 @@ model Task {
   @@index([assigneeId])
   @@index([statusId])
   @@index([listId])
+  @@index([projectId, backlogPosition])
   @@map("task")
 }
 
@@ -696,4 +709,77 @@ model TaskFieldValue {
   @@unique([taskId, fieldId])
   @@index([fieldId])
   @@map("task_field_value")
+}
+
+enum SprintStatus {
+  PLANNED
+  ACTIVE
+  CLOSED
+  CANCELED
+}
+
+enum SprintOutcome {
+  COMPLETED
+  RETURNED
+  TRANSFERRED
+  CANCELED
+}
+
+model Sprint {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  projectId      String
+  project        Project      @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  name           String
+  nameKey        String
+  goal           String?
+  description    String?
+  ownerId        String
+  owner          User         @relation("SprintOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  startsAt       DateTime
+  endsAt         DateTime
+  status         SprintStatus @default(PLANNED)
+  startedAt      DateTime?
+  closedAt       DateTime?
+  closedById     String?
+  closedBy       User?        @relation("SprintClosedBy", fields: [closedById], references: [id], onDelete: Restrict)
+  canceledAt     DateTime?
+  canceledById   String?
+  canceledBy     User?        @relation("SprintCanceledBy", fields: [canceledById], references: [id], onDelete: Restrict)
+  summary        String?
+  version        Int          @default(1)
+  createdById    String
+  createdBy      User         @relation("SprintCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  tasks          SprintTask[]
+
+  @@unique([projectId, nameKey])
+  @@index([projectId, status])
+  @@map("sprint")
+}
+
+model SprintTask {
+  id                      String         @id @default(cuid())
+  organizationId          String
+  organization            Organization   @relation(fields: [organizationId], references: [id])
+  sprintId                String
+  sprint                  Sprint         @relation(fields: [sprintId], references: [id], onDelete: Restrict)
+  taskId                  String
+  task                    Task           @relation(fields: [taskId], references: [id], onDelete: Restrict)
+  addedAt                 DateTime       @default(now())
+  addedById               String
+  addedBy                 User           @relation("SprintTaskAddedBy", fields: [addedById], references: [id], onDelete: Restrict)
+  removedAt               DateTime?
+  removedById             String?
+  removedBy               User?          @relation("SprintTaskRemovedBy", fields: [removedById], references: [id], onDelete: Restrict)
+  outcome                 SprintOutcome?
+  baselineSet             Boolean        @default(false)
+  baselineEstimateMinutes Int?
+
+  @@unique([taskId], map: "sprint_task_one_open", where: raw("\"removedAt\" IS NULL"))
+  @@index([sprintId, removedAt])
+  @@index([taskId])
+  @@map("sprint_task")
 }

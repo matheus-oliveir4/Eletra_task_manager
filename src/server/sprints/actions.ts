@@ -4,9 +4,12 @@ import { revalidatePath } from "next/cache";
 import type { z } from "zod";
 import type { FormState } from "@/lib/form-state";
 import {
+  cancelSprintSchema,
+  closeSprintSchema,
   createSprintSchema,
   planTasksSchema,
   reorderBacklogSchema,
+  startSprintSchema,
   updateSprintSchema,
 } from "@/lib/validation/sprint";
 import {
@@ -16,6 +19,11 @@ import {
 } from "@/server/action-utils";
 import { requireUser } from "@/server/auth/session";
 import type { Actor } from "@/server/authz/policy";
+import {
+  cancelSprint,
+  closeSprint,
+  startSprint,
+} from "@/server/sprints/lifecycle";
 import {
   addTasksToSprint,
   createSprint,
@@ -97,4 +105,25 @@ export async function reorderBacklogAction(
     reorderBacklog,
     "Ordem do backlog atualizada.",
   );
+}
+
+export async function startSprintAction(
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  return run(formData, startSprintSchema, startSprint, "Sprint iniciada.");
+}
+
+export async function closeSprintAction(
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  return run(formData, closeSprintSchema, closeSprint, "Sprint encerrada.");
+}
+
+export async function cancelSprintAction(
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  return run(formData, cancelSprintSchema, cancelSprint, "Sprint cancelada.");
 }

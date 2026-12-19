@@ -22,7 +22,7 @@ export type SprintRow = {
   endsAt: Date;
   timeZone: string;
   owner: { id: string; name: string };
-  /** Participações abertas; concluídas pela categoria DONE. */
+  /** Ciclo: participações abertas (ou, se fechada, as da conciliação); concluídas pela categoria ou pelo desfecho. */
   counts: { total: number; done: number };
   /** Soma das estimativas; null quando nenhuma tarefa tem estimativa ("sem dados"). */
   estimateMinutes: number | null;
@@ -62,8 +62,10 @@ export async function listSprints(actor: Actor, projectId: string) {
       include: {
         owner: { select: { id: true, name: true } },
         tasks: {
-          where: { removedAt: null, task: visibleTasksWhere(actor) },
+          where: { task: visibleTasksWhere(actor) },
           select: {
+            removedAt: true,
+            outcome: true,
             task: {
               select: {
                 estimateMinutes: true,
@@ -77,7 +79,15 @@ export async function listSprints(actor: Actor, projectId: string) {
   ]);
   const now = new Date();
   const rows: SprintRow[] = sprints.map((sprint) => {
-    const estimates = sprint.tasks
+    // Em aberto: as participações abertas. Encerrada ou Cancelada: as fechadas na conciliação (mesmo
+    // instante de closedAt/canceledAt), sem as removidas antes no planejamento.
+    const settledAt = sprint.closedAt ?? sprint.canceledAt;
+    const cycle = sprint.tasks.filter((link) =>
+      settledAt
+        ? link.removedAt?.getTime() === settledAt.getTime()
+        : link.removedAt === null,
+    );
+    const estimates = cycle
       .map((link) => link.task.estimateMinutes)
       .filter((value): value is number => value !== null);
     const target = {
@@ -96,9 +106,11 @@ export async function listSprints(actor: Actor, projectId: string) {
       timeZone: org.timezone,
       owner: sprint.owner,
       counts: {
-        total: sprint.tasks.length,
-        done: sprint.tasks.filter(
-          (link) => link.task.status.category === "DONE",
+        total: cycle.length,
+        done: cycle.filter((link) =>
+          settledAt
+            ? link.outcome === "COMPLETED"
+            : link.task.status.category === "DONE",
         ).length,
       },
       estimateMinutes: estimates.length

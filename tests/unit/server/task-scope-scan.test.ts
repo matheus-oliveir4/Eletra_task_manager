@@ -18,6 +18,7 @@ const ALLOWED = new Set([
   // 06a
   "src/server/sprints/shared.ts",
   "src/server/sprints/mutations.ts",
+  "src/server/sprints/lifecycle.ts",
   "src/server/sprints/queries.ts",
 ]);
 

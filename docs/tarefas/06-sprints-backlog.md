@@ -37,7 +37,7 @@ arquivos e a seção da etapa atual). Regras de layout L1 a L9 no `AGENTS.md`; c
 | Etapa | Conteúdo | Situação |
 |---|---|---|
 | 1 | Schema, migration, política `sprint.*`, varredura, fixtures | concluída (CI verde, migration em `eletra_hml`) |
-| 2 | Servidor: sprints, planejamento e backlog | a fazer |
+| 2 | Servidor: sprints, planejamento e backlog | implementada, aguardando CI |
 | 3 | Servidor: iniciar, encerrar e cancelar | a fazer |
 | 4 | Telas Backlog e Sprints | a fazer |
 | 5 | Página da sprint, Encerrar, campo na tarefa, filtro e agrupamento | a fazer |
@@ -58,8 +58,14 @@ arquivos e a seção da etapa atual). Regras de layout L1 a L9 no `AGENTS.md`; c
   `UPDATE` em `sprint_task`, e 0 linhas de sprint (migration só aditiva: o código do Preview atual segue
   compatível). Produção intocada.
 - 2026-12-19: **CI verde** no commit `2f946a5` (código completo da Etapa 1) e deploy do Preview na Vercel `Ready` em `a90b012`, `5ae66f8` e `2f946a5`. A Etapa 1 não tem tela: nada a validar no Preview.
-- **Próximo passo:** Etapa 2 (servidor: sprints,
-  planejamento e backlog), numa sessão nova.
+- 2026-12-19: **Etapa 2 implementada** (commits `d3ea466`, `43c6b1b`, `82b3ddc`). `src/lib/sprints.ts`,
+  `localDateTimeToUtc` em `dates.ts`, `src/lib/validation/sprint.ts` e `src/server/sprints/` (`shared`, `mutations`,
+  `queries`, `actions`). Sem tela e sem migration nova. Verificação do fechamento: lint, typecheck, format:check e
+  build verdes; 82 testes (unitários da etapa, política, varredura, schema e 2 arquivos de integração novos).
+  Reaproveitar nas Etapas 3 a 5: `loadSprint` e `lockSprint` (`shared.ts`), o `run()` de `actions.ts`,
+  `listSprints` e `listBacklog` (`queries.ts`; `backlogWhere` exportado), `period()` e `organizationZone()`
+  (`mutations.ts`, hoje locais: exportar quando a Etapa 3 precisar).
+- **Próximo passo:** acompanhar o CI da Etapa 2; depois, Etapa 3 (iniciar, encerrar e cancelar), numa sessão nova.
 
 ## Pendências e lições
 
@@ -76,3 +82,13 @@ arquivos e a seção da etapa atual). Regras de layout L1 a L9 no `AGENTS.md`; c
   como a especificação dizia; a especificação foi ajustada.
 - A varredura `task-scope-scan` exige que cada arquivo de `ALLOWED` exista: incluir os de `src/server/sprints/`
   só quando forem criados.
+- Projeto arquivado: a política recusa com `FORBIDDEN`, mas o padrão das tarefas é a mensagem "Este projeto está
+  arquivado…". Os serviços de sprint conferem o arquivamento **antes** de `authorize` (como `createTask`).
+- Incluir tarefa na sprint: `lockTask` com `allowArchived: true` e a recusa por `TASK_NOT_PLANNABLE` (senão a
+  arquivada receberia a mensagem de tarefa arquivada); tarefa de projeto que a pessoa não vê dá "não encontrado"
+  (contagem com `visibleTasksWhere` antes da transação), sem revelar que existe.
+- Python no Windows grava com CRLF: arquivos editados por script precisam de `npx prettier --write` antes do
+  `format:check` (o repositório normaliza para LF no commit).
+- **Para a Etapa 3 a 5:** `getSprintPage` não foi escrita (o plano só dá o contrato de `listSprints` e
+  `listBacklog`); defini-la na Etapa 5. `listSprints` conta só participações **abertas**: numa sprint Encerrada ou
+  Cancelada o progresso sai 0/0; a Etapa 3 (que grava os desfechos) decide como mostrar o resumo do ciclo fechado.

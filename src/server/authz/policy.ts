@@ -85,10 +85,7 @@ export type TaskTarget = {
 };
 
 export type SprintAction =
-  | "sprint.view"
-  | "sprint.create"
-  | "sprint.plan"
-  | "sprint.manage";
+  "sprint.view" | "sprint.create" | "sprint.plan" | "sprint.manage";
 
 /**
  * `permission` vem de getProjectAccess. `isOwner` = o ator é a pessoa responsável pela sprint (D3); só

@@ -40,18 +40,22 @@ describe("política de sprint", () => {
 
   it("gerir: ADMIN, ou a pessoa responsável com EDIT; EDIT sozinho não", () => {
     expect(can(member, "sprint.manage", target("EDIT"))).toBe(false);
-    expect(can(member, "sprint.manage", target("EDIT", { isOwner: true }))).toBe(
-      true,
-    );
-    expect(can(member, "sprint.manage", target("VIEW", { isOwner: true }))).toBe(
-      false,
-    );
+    expect(
+      can(member, "sprint.manage", target("EDIT", { isOwner: true })),
+    ).toBe(true);
+    expect(
+      can(member, "sprint.manage", target("VIEW", { isOwner: true })),
+    ).toBe(false);
     expect(can(member, "sprint.manage", target("ADMIN"))).toBe(true);
     expect(
       can(member, "sprint.manage", target("ADMIN", { archived: true })),
     ).toBe(false);
     expect(
-      can(member, "sprint.manage", target("EDIT", { isOwner: true, archived: true })),
+      can(
+        member,
+        "sprint.manage",
+        target("EDIT", { isOwner: true, archived: true }),
+      ),
     ).toBe(false);
   });
 

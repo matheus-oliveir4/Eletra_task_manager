@@ -207,3 +207,43 @@ export async function createTask(options: {
     },
   });
 }
+
+export async function createSprint(options: {
+  organizationId: string;
+  projectId: string;
+  ownerId: string;
+  name?: string;
+  status?: "PLANNED" | "ACTIVE" | "CLOSED" | "CANCELED";
+  startsAt?: Date;
+  endsAt?: Date;
+}) {
+  sequence += 1;
+  const name = options.name ?? `Sprint ${sequence}`;
+  return db.sprint.create({
+    data: {
+      organizationId: options.organizationId,
+      projectId: options.projectId,
+      name,
+      nameKey: name.toLocaleLowerCase("pt-BR"),
+      ownerId: options.ownerId,
+      createdById: options.ownerId,
+      status: options.status ?? "PLANNED",
+      startedAt:
+        options.status === "ACTIVE" || options.status === "CLOSED"
+          ? new Date()
+          : null,
+      startsAt: options.startsAt ?? new Date("2026-12-21T12:00:00Z"),
+      endsAt: options.endsAt ?? new Date("2026-12-28T12:00:00Z"),
+    },
+  });
+}
+
+/** Participação aberta: a tarefa "está na sprint". */
+export async function openSprintTask(options: {
+  organizationId: string;
+  sprintId: string;
+  taskId: string;
+  addedById: string;
+}) {
+  return db.sprintTask.create({ data: options });
+}

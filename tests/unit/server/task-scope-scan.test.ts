@@ -18,9 +18,9 @@ const ALLOWED = new Set([
 ]);
 
 const MODELS =
-  "task|taskStatus|taskList|taskCollaborator|checklistItem|taskDependency|taskLabel|taskLabelAssignment|customField|customFieldOption|taskFieldValue";
+  "task|taskStatus|taskList|taskCollaborator|checklistItem|taskDependency|taskLabel|taskLabelAssignment|customField|customFieldOption|taskFieldValue|sprint|sprintTask";
 const TABLES =
-  "task|task_status|task_list|task_collaborator|checklist_item|task_dependency|task_label|task_label_assignment|custom_field|custom_field_option|task_field_value";
+  "task|task_status|task_list|task_collaborator|checklist_item|task_dependency|task_label|task_label_assignment|custom_field|custom_field_option|task_field_value|sprint|sprint_task";
 const DELEGATE_METHODS =
   "findMany|findFirst|findFirstOrThrow|findUnique|findUniqueOrThrow|count|aggregate|groupBy|create|createMany|createManyAndReturn|update|updateMany|updateManyAndReturn|upsert|delete|deleteMany";
 
@@ -42,6 +42,8 @@ const TASK_MODELS = [
   "CustomField",
   "CustomFieldOption",
   "TaskFieldValue",
+  "Sprint",
+  "SprintTask",
 ];
 
 /**
@@ -83,6 +85,11 @@ describe("escopo de leitura de tarefas (R5)", () => {
     expect(touchesDirectly("await db.task.findMany()")).toBe(true);
     expect(touchesDirectly("await tx.taskStatus.updateMany({})")).toBe(true);
     expect(touchesDirectly("await tx.checklistItem\n  .create()")).toBe(true);
+    expect(touchesDirectly("await tx.sprintTask.create({})")).toBe(true);
+    expect(touchesDirectly("await db.sprint.findMany()")).toBe(true);
+    expect(touchesDirectly('db.$queryRaw`SELECT 1 FROM "sprint_task"`')).toBe(
+      true,
+    );
     expect(touchesDirectly('db["taskList"].findMany()')).toBe(true);
     expect(touchesDirectly('db.$queryRaw`SELECT * FROM "task_status"`')).toBe(
       true,
@@ -108,6 +115,8 @@ describe("escopo de leitura de tarefas (R5)", () => {
       "taskAssignments",
       "taskLabels",
       "customFields",
+      "sprintLinks",
+      "sprints",
     ])
       expect(NESTED.test(`include: { ${relation}: true }`)).toBe(true);
     expect(NESTED.test("const tasks = rows")).toBe(false);

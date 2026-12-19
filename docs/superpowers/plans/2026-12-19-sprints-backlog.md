@@ -353,8 +353,10 @@ function canOnSprint(action: SprintAction, target: SprintTarget): boolean {
 
 - [ ] **Passo 1:** em `task-scope-scan.test.ts`: acrescentar `sprint|sprintTask` em `MODELS`,
   `sprint|sprint_task` em `TABLES`, `"Sprint"` e `"SprintTask"` em `TASK_MODELS` (as relações `tasks`/`sprintLinks`
-  entram sozinhas, lidas do schema) e, em `ALLOWED`, `src/server/sprints/shared.ts`, `mutations.ts`,
-  `lifecycle.ts` e `queries.ts`. Acrescentar um caso aos testes dos padrões:
+  entram sozinhas, lidas do schema). **Os caminhos de `src/server/sprints/` não entram em `ALLOWED` nesta
+  etapa:** o teste "cada arquivo autorizado existe" falharia. Cada arquivo entra na lista na etapa em que nasce
+  (`shared.ts`, `mutations.ts` e `queries.ts` na Etapa 2; `lifecycle.ts` na Etapa 3). Acrescentar um caso aos
+  testes dos padrões:
   `expect(touchesDirectly("await tx.sprintTask.create({})")).toBe(true)`.
 - [ ] **Passo 2:** em `fixtures.ts`, acrescentar:
 
@@ -715,6 +717,8 @@ export type CancelSprintInput = z.infer<typeof cancelSprintSchema>;
 `tests/integration/sprints-actions.test.ts` e `backlog-actions.test.ts` (escritos na Task 2.5, contra as
 actions; esta task deixa só os serviços compilando, conferido com `npm run typecheck`).
 
+- [ ] **Passo 0:** acrescentar `src/server/sprints/shared.ts`, `mutations.ts` e `queries.ts` à lista `ALLOWED` de
+  `tests/unit/server/task-scope-scan.test.ts` à medida que cada arquivo é criado.
 - [ ] **Passo 1: `shared.ts`**
 
 ```ts

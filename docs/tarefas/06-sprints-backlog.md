@@ -36,7 +36,7 @@ arquivos e a seção da etapa atual). Regras de layout L1 a L9 no `AGENTS.md`; c
 
 | Etapa | Conteúdo | Situação |
 |---|---|---|
-| 1 | Schema, migration local, política `sprint.*`, varredura, fixtures | em andamento |
+| 1 | Schema, migration local, política `sprint.*`, varredura, fixtures | implementada; aguarda CI e validação da pessoa |
 | 2 | Servidor: sprints, planejamento e backlog | a fazer |
 | 3 | Servidor: iniciar, encerrar e cancelar | a fazer |
 | 4 | Telas Backlog e Sprints | a fazer |
@@ -44,8 +44,27 @@ arquivos e a seção da etapa atual). Regras de layout L1 a L9 no `AGENTS.md`; c
 | 6 | Fechamento | a fazer |
 
 - 2026-12-19: especificação e plano aprovados e publicados. Etapa 1 iniciada.
-- **Próximo passo:** concluir a Etapa 1 (Tasks 1.2 a 1.4 do plano) e validar com a pessoa.
+- 2026-12-19: **Etapa 1 implementada** (commits `a82c6e4`, `148e7a9`, `599d241`). Migration
+  `20261219134015_sprints_e_backlog` aplicada só no `eletra_dev` e no `eletra_test`; **não** está em `eletra_hml`
+  (aplicar só com aprovação da pessoa, com backup, antes da Etapa 4). Verificação do fechamento: lint, typecheck,
+  format:check e build verdes; 31 testes (schema da 06a e das tarefas, política `sprint.*`, varredura).
+  Reaproveitar na Etapa 2: `createSprint` e `openSprintTask` em `tests/integration/helpers/fixtures.ts`;
+  `SprintAction` e `SprintTarget` em `policy.ts` (`isOwner` só pesa em `sprint.manage`).
+- **Próximo passo:** CI verde e validação da Etapa 1 pela pessoa; depois, Etapa 2 (servidor: sprints,
+  planejamento e backlog), numa sessão nova.
 
 ## Pendências e lições
 
-(vazio; registrar aqui o que surgir em cada etapa)
+- `prisma format` não nomeia relações inversas quando um modelo (aqui `User`) tem várias relações com o mesmo
+  modelo (`Sprint`): ele duplica o campo. Declarar as inversas à mão, com `@relation("Nome")` (feito).
+- Índice único **parcial** e CHECKs: o índice parcial precisa estar no `schema.prisma`
+  (`@@unique([taskId], map: ..., where: raw(...))`), senão o `prisma migrate dev` vê diferença e propõe apagá-lo
+  numa migration nova; as CHECKs o Prisma não acompanha. Conferir com
+  `npx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --script` (esperado:
+  "empty migration").
+- O `prisma migrate dev` pergunta o nome de uma migration nova quando há diferença e fica esperando; rodar em
+  segundo plano e ler o log, nunca esperar a resposta.
+- `startsAt` e `endsAt` são `DateTime` do Prisma (`timestamp(3)` em UTC, como o resto do schema), não `timestamptz`
+  como a especificação dizia; a especificação foi ajustada.
+- A varredura `task-scope-scan` exige que cada arquivo de `ALLOWED` exista: incluir os de `src/server/sprints/`
+  só quando forem criados.

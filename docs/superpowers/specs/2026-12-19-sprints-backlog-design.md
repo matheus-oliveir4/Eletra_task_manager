@@ -35,7 +35,7 @@ encerrar conciliando cada pendência, sem perder o histórico de participação.
 ### R1. Dados (muda o schema)
 
 - **`Sprint`**: `organizationId`, `projectId`, `name` e `nameKey` (único no projeto), `goal?`, `description?`,
-  `ownerId` (responsável), `startsAt` e `endsAt` (`timestamptz`, exibidos no fuso da organização), `status`
+  `ownerId` (responsável), `startsAt` e `endsAt` (`DateTime` do Prisma, gravado em UTC como as demais colunas de data e hora; exibidos no fuso da organização), `status`
   (`PLANNED`, `ACTIVE`, `CLOSED`, `CANCELED`), `startedAt?`, `closedAt?`, `closedById?`, `canceledAt?`,
   `canceledById?`, `summary?`, `version`, `createdById`, datas. CHECK `ends_at > starts_at`.
 - **`SprintTask`** (participação): `sprintId`, `taskId`, `addedAt`, `addedById`, `removedAt?`, `removedById?`,

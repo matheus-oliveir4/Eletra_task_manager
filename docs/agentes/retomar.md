@@ -9,9 +9,11 @@ Siga na ordem, sem pular etapas. O `AGENTS.md` prevalece sobre este roteiro.
 
 1. Leia `AGENTS.md` inteiro (no Claude Code, se ele já veio carregado pelo `CLAUDE.md`, não leia de novo).
 2. Leia o documento da tarefa longa em andamento em `docs/tarefas/` (hoje
-   `docs/tarefas/05-lista-edicao-e-colunas.md`, concluída em 2026-12-11, com o contrato em
-   `docs/superpowers/specs/2026-12-10-lista-edicao-e-colunas-design.md`; sem tarefa aberta, a próxima é
-   combinada com a pessoa; a Tarefa 04 também está concluída):
+   `docs/tarefas/06-sprints-backlog.md`, Tarefa 06a, com o contrato em
+   `docs/superpowers/specs/2026-12-19-sprints-backlog-design.md` e o plano em
+   `docs/superpowers/plans/2026-12-19-sprints-backlog.md`; **por pedido da pessoa, a 06a roda sem subagentes**,
+   então ignore a seção 2 deste roteiro nela e siga "Como executar" do documento da tarefa; as Tarefas 04 e 05
+   estão concluídas):
    tabela de tarefas, "Como retomar" (próximo passo, comando de push, lições das revisões), decisões e
    pendências. Das tarefas fechadas, leia só as seções de lições e decisões, não o arquivo inteiro:
    `docs/tarefas/02-projetos-e-acesso.md` ("Decisões" e "Lições e pendências") e `docs/tarefas/00-fundacao.md`

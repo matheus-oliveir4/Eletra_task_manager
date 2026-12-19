@@ -37,8 +37,8 @@ arquivos e a seção da etapa atual). Regras de layout L1 a L9 no `AGENTS.md`; c
 | Etapa | Conteúdo | Situação |
 |---|---|---|
 | 1 | Schema, migration, política `sprint.*`, varredura, fixtures | concluída (CI verde, migration em `eletra_hml`) |
-| 2 | Servidor: sprints, planejamento e backlog | implementada, aguardando CI |
-| 3 | Servidor: iniciar, encerrar e cancelar | a fazer |
+| 2 | Servidor: sprints, planejamento e backlog | concluída (CI verde) |
+| 3 | Servidor: iniciar, encerrar e cancelar | implementada, aguardando CI |
 | 4 | Telas Backlog e Sprints | a fazer |
 | 5 | Página da sprint, Encerrar, campo na tarefa, filtro e agrupamento | a fazer |
 | 6 | Fechamento | a fazer |
@@ -65,7 +65,14 @@ arquivos e a seção da etapa atual). Regras de layout L1 a L9 no `AGENTS.md`; c
   Reaproveitar nas Etapas 3 a 5: `loadSprint` e `lockSprint` (`shared.ts`), o `run()` de `actions.ts`,
   `listSprints` e `listBacklog` (`queries.ts`; `backlogWhere` exportado), `period()` e `organizationZone()`
   (`mutations.ts`, hoje locais: exportar quando a Etapa 3 precisar).
-- **Próximo passo:** acompanhar o CI da Etapa 2; depois, Etapa 3 (iniciar, encerrar e cancelar), numa sessão nova.
+- 2026-12-19: **CI verde** no commit `20eef03` (o E2E de a11y falhou antes por corrida do `<title>`; o helper `seriousViolations` agora espera `toHaveTitle`) e Preview `Ready`. Etapa 2 sem tela: nada a validar.
+- 2026-12-19: **Etapa 3 implementada** (commit abaixo, junto ao push). `src/server/sprints/lifecycle.ts`
+  (`startSprint`, `closeSprint`, `cancelSprint` sobre `settleSprint`) e as actions `startSprintAction`,
+  `closeSprintAction`, `cancelSprintAction`. Sem tela e sem migration nova (a de sprints já está em `eletra_hml`).
+  Verificação do fechamento: lint, typecheck, format:check e build verdes; 99 testes (as três etapas). Reaproveitar
+  nas Etapas 4 e 5: a recusa de vencimento do início sai com `field: "confirmLate"` (a tela troca o botão por
+  "Iniciar assim mesmo"); `listSprints` agora conta o ciclo fechado (conciliação) em sprint Encerrada ou Cancelada.
+- **Próximo passo:** acompanhar o CI da Etapa 3; depois, Etapa 4 (telas Backlog e Sprints), numa sessão nova.
 
 ## Pendências e lições
 
@@ -92,3 +99,13 @@ arquivos e a seção da etapa atual). Regras de layout L1 a L9 no `AGENTS.md`; c
 - **Para a Etapa 3 a 5:** `getSprintPage` não foi escrita (o plano só dá o contrato de `listSprints` e
   `listBacklog`); defini-la na Etapa 5. `listSprints` conta só participações **abertas**: numa sprint Encerrada ou
   Cancelada o progresso sai 0/0; a Etapa 3 (que grava os desfechos) decide como mostrar o resumo do ciclo fechado.
+- Conciliação (`settleSprint`): decisão para tarefa **fora** da sprint → "não encontrado"; decisão para tarefa que
+  *agora* está Concluída ou Cancelada → ignorada (a tarefa fecha sozinha, critério 10); pendência sem decisão
+  desfaz a transação inteira. Destino de `TRANSFER` é validado mesmo quando a decisão acaba ignorada.
+- Evento `task.sprint` ganhou o valor `transferred` (com `toSprintId` e `toSprintName`), além de `added`, `removed`,
+  `closed` e `canceled`: a Task 5.4 (atividade da tarefa) deve tratá-lo.
+- O plano mandava pedir a migration em `eletra_hml` no fim desta etapa: já foi aplicada na Etapa 1.
+- `lockTask` com `allowArchived: true` em iniciar e encerrar: tarefa arquivada dentro da sprint não pode travar o
+  ciclo; ela cai como pendência (ou fecha, se concluída).
+- Substituir texto em arquivo com Python depois de um `prettier --write` falha em silêncio se o trecho mudou de
+  formatação: conferir com `assert old in s`.

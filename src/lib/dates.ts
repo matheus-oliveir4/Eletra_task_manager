@@ -52,3 +52,12 @@ export function dateToDateOnly(value: Date | null): string | null {
 export function formatDateOnly(value: string): string {
   return formatDate(dateOnlyToDate(value), "UTC");
 }
+
+/** "AAAA-MM-DDTHH:mm" no fuso informado → `Date` (instante). Duas passadas cobrem a mudança de horário de verão. */
+export function localDateTimeToUtc(local: string, timeZone: string): Date {
+  const asUtc = Date.parse(`${local}:00Z`);
+  let guess = new Date(asUtc);
+  for (let pass = 0; pass < 2; pass += 1)
+    guess = new Date(asUtc - timeZoneOffsetMinutes(timeZone, guess) * 60_000);
+  return guess;
+}

@@ -4,6 +4,7 @@ import {
   dateToDateOnly,
   formatDateOnly,
   formatDateTime,
+  localDateTimeToUtc,
   timeZoneOffsetMinutes,
   timeZonesDiffer,
 } from "@/lib/dates";
@@ -63,5 +64,16 @@ describe("datas sem horário (coluna date)", () => {
 
   it("formatam em dd/mm/aaaa independente do fuso", () => {
     expect(formatDateOnly("2026-03-01")).toBe("01/03/2026");
+  });
+});
+
+describe("data e hora local para UTC", () => {
+  it("converte data e hora locais do fuso em instante UTC", () => {
+    expect(localDateTimeToUtc("2026-12-21T09:30", "America/Sao_Paulo").toISOString()).toBe(
+      "2026-12-21T12:30:00.000Z",
+    );
+    expect(localDateTimeToUtc("2026-12-21T09:30", "UTC").toISOString()).toBe(
+      "2026-12-21T09:30:00.000Z",
+    );
   });
 });

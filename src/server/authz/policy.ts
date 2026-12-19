@@ -84,6 +84,18 @@ export type TaskTarget = {
   involved: boolean;
 };
 
+export type SprintAction =
+  | "sprint.view"
+  | "sprint.create"
+  | "sprint.plan"
+  | "sprint.manage";
+
+/**
+ * `permission` vem de getProjectAccess. `isOwner` = o ator é a pessoa responsável pela sprint (D3); só
+ * pesa em `sprint.manage` e vale `false` em `create` e `plan`.
+ */
+export type SprintTarget = ProjectTarget & { isOwner: boolean };
+
 /** Uma concessão ativa do ator no projeto; viaTeam = recebida por equipe. */
 export type ProjectGrant = {
   level: PermissionLevel;
@@ -96,7 +108,8 @@ type CanArgs =
   | [action: OrgAction, target?: undefined]
   | [action: "project.create", target: { spaceArchived: boolean }]
   | [action: ProjectAction, target: ProjectTarget]
-  | [action: TaskAction, target: TaskTarget];
+  | [action: TaskAction, target: TaskTarget]
+  | [action: SprintAction, target: SprintTarget];
 
 /** Nível mínimo, se vale em projeto arquivado (D6) e se exige Financeiro (D5). */
 const PROJECT_RULES: Record<
@@ -265,6 +278,24 @@ function canOnTask(action: TaskAction, target: TaskTarget): boolean {
   );
 }
 
+/**
+ * D3: ver exige VIEW (vale com o projeto arquivado); criar e planejar exigem EDIT; gerir (editar a
+ * configuração, iniciar, encerrar, cancelar) é de ADMIN (inclui o gestor) ou da pessoa responsável com EDIT.
+ * Projeto arquivado só permite ver.
+ */
+function canOnSprint(action: SprintAction, target: SprintTarget): boolean {
+  const { permission, archived } = target;
+  if (!permission) return false;
+  if (action === "sprint.view") return hasLevel(permission.level, "VIEW");
+  if (archived) return false;
+  if (action === "sprint.manage")
+    return (
+      hasLevel(permission.level, "ADMIN") ||
+      (target.isOwner && hasLevel(permission.level, "EDIT"))
+    );
+  return hasLevel(permission.level, "EDIT");
+}
+
 function canOnUser(
   actor: Actor,
   action: UserAdminAction,
@@ -319,6 +350,11 @@ export function can(actor: Actor, ...args: CanArgs): boolean {
     case "task.duplicate":
     case "task.batch":
       return canOnTask(action, target);
+    case "sprint.view":
+    case "sprint.create":
+    case "sprint.plan":
+    case "sprint.manage":
+      return canOnSprint(action, target);
     default:
       return canOnUser(actor, action, target);
   }

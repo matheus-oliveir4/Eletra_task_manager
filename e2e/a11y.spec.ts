@@ -22,6 +22,9 @@ async function seriousViolations(
   } else {
     await expect(page.locator("html")).not.toHaveClass(/\bdark\b/);
   }
+  // O Next entrega o <title> (generateMetadata) depois do corpo e pode refazê-lo depois de uma Server Action:
+  // o axe só deve olhar quando ele já chegou.
+  await expect(page).toHaveTitle(/\S/);
   const results = await new AxeBuilder({ page })
     .withTags(TAGS)
     .disableRules(disableRules)

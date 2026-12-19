@@ -38,7 +38,7 @@ arquivos e a seção da etapa atual). Regras de layout L1 a L9 no `AGENTS.md`; c
 |---|---|---|
 | 1 | Schema, migration, política `sprint.*`, varredura, fixtures | concluída (CI verde, migration em `eletra_hml`) |
 | 2 | Servidor: sprints, planejamento e backlog | concluída (CI verde) |
-| 3 | Servidor: iniciar, encerrar e cancelar | implementada, aguardando CI |
+| 3 | Servidor: iniciar, encerrar e cancelar | implementada; Vercel Preview Ready; CI em reexecução (run 50505109956) |
 | 4 | Telas Backlog e Sprints | a fazer |
 | 5 | Página da sprint, Encerrar, campo na tarefa, filtro e agrupamento | a fazer |
 | 6 | Fechamento | a fazer |
@@ -66,13 +66,13 @@ arquivos e a seção da etapa atual). Regras de layout L1 a L9 no `AGENTS.md`; c
   `listSprints` e `listBacklog` (`queries.ts`; `backlogWhere` exportado), `period()` e `organizationZone()`
   (`mutations.ts`, hoje locais: exportar quando a Etapa 3 precisar).
 - 2026-12-19: **CI verde** no commit `20eef03` (o E2E de a11y falhou antes por corrida do `<title>`; o helper `seriousViolations` agora espera `toHaveTitle`) e Preview `Ready`. Etapa 2 sem tela: nada a validar.
-- 2026-12-19: **Etapa 3 implementada** (commit abaixo, junto ao push). `src/server/sprints/lifecycle.ts`
+- 2026-12-19: **Etapa 3 implementada** (commit `897ab54`). `src/server/sprints/lifecycle.ts`
   (`startSprint`, `closeSprint`, `cancelSprint` sobre `settleSprint`) e as actions `startSprintAction`,
   `closeSprintAction`, `cancelSprintAction`. Sem tela e sem migration nova (a de sprints já está em `eletra_hml`).
   Verificação do fechamento: lint, typecheck, format:check e build verdes; 99 testes (as três etapas). Reaproveitar
   nas Etapas 4 e 5: a recusa de vencimento do início sai com `field: "confirmLate"` (a tela troca o botão por
   "Iniciar assim mesmo"); `listSprints` agora conta o ciclo fechado (conciliação) em sprint Encerrada ou Cancelada.
-- **Próximo passo:** acompanhar o CI da Etapa 3; depois, Etapa 4 (telas Backlog e Sprints), numa sessão nova.
+- **Próximo passo:** no início da sessão nova, UM `gh run view 50505109956 --json status,conclusion` (a rodada de `c8e9e5e` estourou 30 min por lentidão do runner e foi reexecutada; não ficar esperando). Verde: marcar a Etapa 3 como concluída. Depois, Etapa 4 (telas Backlog e Sprints). CI lento (E2E ~12 min com `next dev`, 1 worker): ideias em conversa, ainda sem tarefa: reporter `list`, E2E com `next start`, jobs em paralelo.
 
 ## Pendências e lições
 

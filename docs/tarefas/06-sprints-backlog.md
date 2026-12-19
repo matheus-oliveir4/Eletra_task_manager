@@ -36,7 +36,7 @@ arquivos e a seção da etapa atual). Regras de layout L1 a L9 no `AGENTS.md`; c
 
 | Etapa | Conteúdo | Situação |
 |---|---|---|
-| 1 | Schema, migration local, política `sprint.*`, varredura, fixtures | implementada; aguarda CI e validação da pessoa |
+| 1 | Schema, migration, política `sprint.*`, varredura, fixtures | concluída (CI verde, migration em `eletra_hml`) |
 | 2 | Servidor: sprints, planejamento e backlog | a fazer |
 | 3 | Servidor: iniciar, encerrar e cancelar | a fazer |
 | 4 | Telas Backlog e Sprints | a fazer |
@@ -57,7 +57,8 @@ arquivos e a seção da etapa atual). Regras de layout L1 a L9 no `AGENTS.md`; c
   as 3 CHECKs e o índice parcial `sprint_task_one_open` presentes, `eletra_app_hml` com `INSERT` em `sprint` e
   `UPDATE` em `sprint_task`, e 0 linhas de sprint (migration só aditiva: o código do Preview atual segue
   compatível). Produção intocada.
-- **Próximo passo:** CI verde e validação da Etapa 1 pela pessoa; depois, Etapa 2 (servidor: sprints,
+- 2026-12-19: **CI verde** no commit `2f946a5` (código completo da Etapa 1) e deploy do Preview na Vercel `Ready` em `a90b012`, `5ae66f8` e `2f946a5`. A Etapa 1 não tem tela: nada a validar no Preview.
+- **Próximo passo:** Etapa 2 (servidor: sprints,
   planejamento e backlog), numa sessão nova.
 
 ## Pendências e lições

@@ -50,6 +50,13 @@ arquivos e a seção da etapa atual). Regras de layout L1 a L9 no `AGENTS.md`; c
   format:check e build verdes; 31 testes (schema da 06a e das tarefas, política `sprint.*`, varredura).
   Reaproveitar na Etapa 2: `createSprint` e `openSprintTask` em `tests/integration/helpers/fixtures.ts`;
   `SprintAction` e `SprintTarget` em `policy.ts` (`isOwner` só pesa em `sprint.manage`).
+- 2026-12-19: **migration aplicada em `eletra_hml`** com aprovação da pessoa ("aprovo da migration"). Backup antes:
+  `eletra_hml_20261219T135054Z.dump` (na VPS, em `/opt/eletra-db/backups/`; 265 itens listáveis). Alvo conferido com
+  `SELECT current_database(), current_user` (`eletra_hml`), `migrate deploy` pelo túnel com o usuário dono e a
+  entrada `_migrate`; depois, no banco real: `_prisma_migrations` com `20261219134015_sprints_e_backlog` concluída,
+  as 3 CHECKs e o índice parcial `sprint_task_one_open` presentes, `eletra_app_hml` com `INSERT` em `sprint` e
+  `UPDATE` em `sprint_task`, e 0 linhas de sprint (migration só aditiva: o código do Preview atual segue
+  compatível). Produção intocada.
 - **Próximo passo:** CI verde e validação da Etapa 1 pela pessoa; depois, Etapa 2 (servidor: sprints,
   planejamento e backlog), numa sessão nova.
 

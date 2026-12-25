@@ -267,7 +267,7 @@ export const archiveTaskSchema = z.object({
 });
 export type ArchiveTaskInput = z.infer<typeof archiveTaskSchema>;
 
-export type TaskGroupBy = "list" | "status";
+export type TaskGroupBy = "list" | "status" | "sprint";
 
 export type TaskListFilters = {
   q?: string;
@@ -275,6 +275,8 @@ export type TaskListFilters = {
   /** "me" = o próprio ator; "none" = sem responsável; senão, id da pessoa. */
   assignee?: string;
   statusId?: string;
+  /** Sprint em que a tarefa está (participação aberta): id, ou "backlog" para as sem sprint. */
+  sprint?: string;
   priority?: ProjectPriority;
   dueFrom?: string;
   dueTo?: string;
@@ -350,6 +352,10 @@ export function parseTaskListFilters(
   const q = searchParam.safeParse(input.q);
   const listId = idSchema.safeParse(input.lista);
   const statusId = idSchema.safeParse(input.status);
+  const sprint =
+    input.sprint === "backlog"
+      ? { success: true as const, data: "backlog" }
+      : idSchema.safeParse(input.sprint);
   const priority = priorityParam.safeParse(input.prioridade);
   const dueFrom = dateParam.safeParse(input.de);
   const dueTo = dateParam.safeParse(input.ate);
@@ -362,6 +368,7 @@ export function parseTaskListFilters(
     ...(listId.success ? { listId: listId.data } : {}),
     ...(assignee ? { assignee } : {}),
     ...(statusId.success ? { statusId: statusId.data } : {}),
+    ...(sprint.success ? { sprint: sprint.data } : {}),
     ...(priority.success ? { priority: priority.data } : {}),
     ...(dueFrom.success ? { dueFrom: dueFrom.data } : {}),
     ...(dueTo.success ? { dueTo: dueTo.data } : {}),
@@ -371,10 +378,12 @@ export function parseTaskListFilters(
     archived: input.arquivadas === "1",
     // No quadro o padrão é status (colunas do fluxo); `agrupar=list` pede colunas por lista.
     groupBy:
-      input.agrupar === "status" ||
-      (input.agrupar !== "list" && view.success && view.data === "quadro")
-        ? "status"
-        : "list",
+      input.agrupar === "sprint"
+        ? "sprint"
+        : input.agrupar === "status" ||
+            (input.agrupar !== "list" && view.success && view.data === "quadro")
+          ? "status"
+          : "list",
     ...(view.success ? { view: view.data } : {}),
     ...(labelIds.length > 0 ? { labelIds } : {}),
     ...(fieldFilters.length > 0 ? { fieldFilters } : {}),

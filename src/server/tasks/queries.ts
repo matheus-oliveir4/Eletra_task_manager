@@ -31,6 +31,7 @@ import {
 import { getTaskAccess, visibleTasksWhere } from "@/server/authz/task-access";
 import { db } from "@/server/db";
 import { DomainError } from "@/server/errors";
+import { listPlannableSprints, type SprintRef } from "@/server/sprints/queries";
 import { storedFieldValue } from "@/server/tasks/fields";
 import { groupSums, type ListColumn } from "@/server/tasks/list-columns";
 import { byPosition } from "@/server/tasks/workflow";
@@ -95,6 +96,8 @@ export type TaskRow = {
   /** D23: com predecessora `BLOCKS` pendente (de qualquer efeito). */
   waiting: boolean;
   archived: boolean;
+  /** Sprint em que a tarefa está (participação aberta); null = backlog. */
+  sprint: SprintRef | null;
   labels: LabelChip[];
   /** Valores dos campos ativos do projeto, por campo (R3); campo sem valor não aparece. */
   values: Record<string, FieldValueData>;
@@ -124,6 +127,8 @@ export type TaskListResult = {
   sums: Record<string, Record<string, string>>;
   /** Listas ativas, na ordem; destino da criação rápida e opções do filtro. */
   lists: Ref[];
+  /** Sprints Planejadas e Em andamento do projeto: opções do filtro e grupos "agrupar por sprint". */
+  sprints: SprintRef[];
   /** Etiquetas ativas, para o filtro (D25: arquivada some dos filtros). */
   labels: LabelChip[];
   filterFields: FilterField[];
@@ -175,6 +180,11 @@ const rowSelect = (actorId: string) =>
       take: 1,
     },
     collaborators: { where: { userId: actorId }, select: { userId: true } },
+    sprintLinks: {
+      where: { removedAt: null },
+      select: { sprint: { select: { id: true, name: true, status: true } } },
+      take: 1,
+    },
   }) satisfies Prisma.TaskSelect;
 
 type RowData = Prisma.TaskGetPayload<{
@@ -258,6 +268,7 @@ function toRow(
     blocked: Boolean(task.blockedAt),
     waiting: task.predecessorLinks.length > 0,
     archived: Boolean(task.archivedAt),
+    sprint: task.sprintLinks[0]?.sprint ?? null,
     labels: sortedChips(task.labelAssignments.map((row) => row.label)),
     values: rowValues(task),
     can: rowCan(viewer, task),
@@ -276,6 +287,7 @@ function rowValues(task: RowData): TaskRow["values"] {
 
 function filterWhere(
   actor: Actor,
+  projectId: string,
   filters: TaskListFilters,
   today: string,
 ): Prisma.TaskWhereInput[] {
@@ -285,6 +297,19 @@ function filterWhere(
   else if (filters.assignee === "none") where.push({ assigneeId: null });
   else if (filters.assignee) where.push({ assigneeId: filters.assignee });
   if (filters.statusId) where.push({ statusId: filters.statusId });
+  if (filters.sprint === "backlog")
+    where.push({ sprintLinks: { none: { removedAt: null } } });
+  else if (filters.sprint)
+    // A sprint tem de ser do projeto da lista: id de outro projeto não traz nada.
+    where.push({
+      sprintLinks: {
+        some: {
+          removedAt: null,
+          sprintId: filters.sprint,
+          sprint: { projectId },
+        },
+      },
+    });
   if (filters.priority) where.push({ priority: filters.priority });
   if (filters.dueFrom)
     where.push({ dueDate: { gte: dateOnlyToDate(filters.dueFrom) } });
@@ -418,24 +443,38 @@ function attachSubtasks(
   }
 }
 
+/** Chave do grupo das tarefas sem sprint (nenhum id de sprint colide com ela). */
+export const NO_SPRINT_GROUP = "backlog";
+
 function groupRows(
   rows: Array<TaskRow & { listId: string | null }>,
   groupBy: TaskGroupBy,
   statuses: TaskStatusRef[],
   lists: Ref[],
+  sprints: SprintRef[],
 ): TaskGroup[] {
   const groups =
     groupBy === "status"
       ? statuses.map((status) => ({ key: status.id, label: status.name }))
-      : lists.map((list) => ({ key: list.id, label: list.name }));
+      : groupBy === "sprint"
+        ? [
+            ...sprints.map((sprint) => ({
+              key: sprint.id,
+              label: sprint.name,
+            })),
+            { key: NO_SPRINT_GROUP, label: "Backlog" },
+          ]
+        : lists.map((list) => ({ key: list.id, label: list.name }));
+  const keyOf = (row: TaskRow & { listId: string | null }) =>
+    groupBy === "status"
+      ? row.status.id
+      : groupBy === "sprint"
+        ? (row.sprint?.id ?? NO_SPRINT_GROUP)
+        : row.listId;
   return groups
     .map((group) => ({
       ...group,
-      rows: rows.filter((row) =>
-        groupBy === "status"
-          ? row.status.id === group.key
-          : row.listId === group.key,
-      ),
+      rows: rows.filter((row) => keyOf(row) === group.key),
     }))
     .filter((group) => group.rows.length > 0);
 }
@@ -484,38 +523,40 @@ export async function listTasks(
     ? { archivedAt: { not: null } }
     : { archivedAt: null };
 
-  const [roots, statuses, allLists, members, columns] = await Promise.all([
-    db.task.findMany({
-      where: {
-        AND: [
-          visibleTasksWhere(actor),
-          { projectId: project.id, parentId: null },
-          archivedWhere,
-          ...filterWhere(actor, filters, calendar.today),
-          ...extraFilterWhere(
-            filters,
-            filterOptions.labels,
-            filterOptions.fields,
-          ),
-        ],
-      },
-      orderBy: taskOrder,
-      take: TASK_LIST_LIMIT + 1,
-      select: rowSelect(actor.id),
-    }),
-    db.taskStatus.findMany({
-      where: { projectId: project.id },
-      orderBy: [{ position: "asc" }, { id: "asc" }],
-      ...statusSelect,
-    }),
-    db.taskList.findMany({
-      where: { projectId: project.id },
-      orderBy: [{ position: "asc" }, { id: "asc" }],
-      select: { id: true, name: true, archivedAt: true },
-    }),
-    membersOf(project),
-    listColumns(project.id),
-  ]);
+  const [roots, statuses, allLists, members, columns, sprints] =
+    await Promise.all([
+      db.task.findMany({
+        where: {
+          AND: [
+            visibleTasksWhere(actor),
+            { projectId: project.id, parentId: null },
+            archivedWhere,
+            ...filterWhere(actor, project.id, filters, calendar.today),
+            ...extraFilterWhere(
+              filters,
+              filterOptions.labels,
+              filterOptions.fields,
+            ),
+          ],
+        },
+        orderBy: taskOrder,
+        take: TASK_LIST_LIMIT + 1,
+        select: rowSelect(actor.id),
+      }),
+      db.taskStatus.findMany({
+        where: { projectId: project.id },
+        orderBy: [{ position: "asc" }, { id: "asc" }],
+        ...statusSelect,
+      }),
+      db.taskList.findMany({
+        where: { projectId: project.id },
+        orderBy: [{ position: "asc" }, { id: "asc" }],
+        select: { id: true, name: true, archivedAt: true },
+      }),
+      membersOf(project),
+      listColumns(project.id),
+      listPlannableSprints(project.id, actor.organizationId),
+    ]);
 
   const viewer = { actor, permission, archived };
   const kept = roots.slice(0, TASK_LIST_LIMIT);
@@ -552,7 +593,7 @@ export async function listTasks(
     .filter((list) => !list.archivedAt || usedLists.has(list.id))
     .map((list) => ({ id: list.id, name: list.name }));
 
-  const groups = groupRows(rootRows, filters.groupBy, statuses, lists);
+  const groups = groupRows(rootRows, filters.groupBy, statuses, lists, sprints);
   return {
     project: { id: project.id, name: project.name, archived },
     groups,
@@ -567,6 +608,7 @@ export async function listTasks(
     lists: allLists
       .filter((list) => !list.archivedAt)
       .map((list) => ({ id: list.id, name: list.name })),
+    sprints,
     labels: filterOptions.labels,
     filterFields: filterOptions.fields,
     canCreate: can(actor, "task.create", {

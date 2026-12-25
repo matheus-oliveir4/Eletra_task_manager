@@ -26,6 +26,7 @@ const base: TaskRow = {
   labels: [],
   values: {},
   can: { progress: false, update: false, labels: false, fields: false },
+  sprint: null,
   subtasks: [],
 };
 

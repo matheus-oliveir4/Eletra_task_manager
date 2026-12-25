@@ -17,6 +17,7 @@ const lookups: FilterLookups = {
   lists: [{ id: "l1", name: "Geral" }],
   statuses: [{ id: "s1", name: "Em andamento" }],
   members: [{ id: "u2", name: "Ana" }],
+  sprints: [],
   labels: [],
   fields: [],
 };
@@ -130,6 +131,7 @@ describe("TaskToolbar", () => {
         "atrasadas",
         "bloqueadas",
         "aguardando",
+        "sprint",
         "arquivadas",
       ].sort(),
     );

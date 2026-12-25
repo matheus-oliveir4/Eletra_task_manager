@@ -33,6 +33,7 @@ function row(extra: Partial<TaskRow> = {}): TaskRow {
     labels: [],
     values: {},
     can: { progress: false, update: false, labels: false, fields: false },
+    sprint: null,
     subtasks: [],
     ...extra,
   };
@@ -185,5 +186,39 @@ describe("data de conclusão (R7)", () => {
       </ul>,
     );
     expect(screen.getByText("Concluída com atraso")).toBeInTheDocument();
+  });
+});
+
+describe("sprint da tarefa", () => {
+  const sprint = { id: "sp1", name: "Sprint 12", status: "ACTIVE" as const };
+
+  it("a linha mostra a sprint, no mesmo contêiner de linha, com nome acessível", () => {
+    renderRow(row({ sprint }));
+    const badge = screen.getByText("Sprint 12");
+    expect(badge.closest("[data-sprint]")).toHaveAccessibleName(
+      "Sprint: Sprint 12",
+    );
+    const line = screen.getByRole("link", { name: "Trocar disjuntor" })
+      .parentElement as HTMLElement;
+    expect(line).toContainElement(badge);
+  });
+
+  it("sem sprint não há selo", () => {
+    renderRow(row());
+    expect(document.querySelector("[data-sprint]")).toBeNull();
+  });
+
+  it("o cartão do celular também mostra a sprint", () => {
+    render(
+      <ul>
+        <TaskCard row={row({ sprint })} projectId="p1" />
+      </ul>,
+    );
+    expect(screen.getByText("Sprint 12")).toBeInTheDocument();
+  });
+
+  it("subtarefa não leva o selo: a sprint é da tarefa principal", () => {
+    renderRow(row({ depth: 1, number: 13, sprint }));
+    expect(document.querySelector("[data-sprint]")).toBeNull();
   });
 });

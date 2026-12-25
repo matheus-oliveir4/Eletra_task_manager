@@ -13,6 +13,8 @@ export type FilterLookups = {
   lists: Option[];
   statuses: Option[];
   members: Option[];
+  /** Sprints Planejadas e Em andamento do projeto (o filtro "Sprint"). */
+  sprints: Option[];
   labels: Option[];
   fields: Array<{
     id: string;
@@ -58,7 +60,7 @@ function entriesOf(
   if (filters.q)
     out.push({ name: "q", value: filters.q, label: `Busca: ${filters.q}` });
   // No quadro o padrão é status: lista precisa ser explícita; fora dele, só status vai ao endereço.
-  if (filters.groupBy === "status" || (view === "quadro" && filters.groupBy))
+  if (filters.groupBy !== "list" || (view === "quadro" && filters.groupBy))
     out.push({ name: "agrupar", value: filters.groupBy, keep: true });
   if (view) out.push({ name: "visao", value: view, keep: true });
   if (filters.listId)
@@ -81,6 +83,16 @@ function entriesOf(
       "status",
       filters.statusId,
       `Status: ${nameOf(lookups.statuses, filters.statusId, NOT_FOUND)}`,
+    );
+  if (filters.sprint)
+    filter(
+      "sprint",
+      filters.sprint,
+      `Sprint: ${
+        filters.sprint === "backlog"
+          ? "Backlog"
+          : nameOf(lookups.sprints, filters.sprint, "não encontrada")
+      }`,
     );
   if (filters.priority)
     filter(
@@ -166,6 +178,7 @@ const EMPTY_LOOKUPS: FilterLookups = {
   lists: [],
   statuses: [],
   members: [],
+  sprints: [],
   labels: [],
   fields: [],
 };

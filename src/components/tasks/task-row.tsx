@@ -17,7 +17,11 @@ import {
 import { FieldCell } from "@/components/tasks/field-cells";
 import { LabelChips } from "@/components/tasks/label-chip";
 import { StatusBadge } from "@/components/tasks/status-badge";
-import { TaskFlags, TaskNumber } from "@/components/tasks/task-badges";
+import {
+  SprintBadge,
+  TaskFlags,
+  TaskNumber,
+} from "@/components/tasks/task-badges";
 import { TableCell, TableRow } from "@/components/ui/table";
 import { formatDateOnly } from "@/lib/dates";
 import { formatTaskNumber } from "@/lib/tasks";
@@ -148,6 +152,9 @@ export function TaskTableRows({
                 blocked={row.blocked}
                 waiting={row.waiting}
               />
+              {row.depth === 0 && row.sprint ? (
+                <SprintBadge name={row.sprint.name} />
+              ) : null}
             </span>
             {row.can.labels ? (
               <LabelsCell row={row} />
@@ -264,6 +271,9 @@ export function TaskCard({
           blocked={row.blocked}
           waiting={row.waiting}
         />
+        {row.depth === 0 && row.sprint ? (
+          <SprintBadge name={row.sprint.name} />
+        ) : null}
       </div>
       <LabelChips
         labels={row.labels}

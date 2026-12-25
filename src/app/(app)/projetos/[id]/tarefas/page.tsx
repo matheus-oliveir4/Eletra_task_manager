@@ -40,6 +40,7 @@ export default async function TasksPage({ params, searchParams }: Props) {
     filters.listId ||
     filters.assignee ||
     filters.statusId ||
+    filters.sprint ||
     filters.priority ||
     filters.dueFrom ||
     filters.dueTo ||
@@ -64,6 +65,7 @@ export default async function TasksPage({ params, searchParams }: Props) {
       lists: result.lists,
       statuses: result.statuses,
       members: result.members,
+      sprints: result.sprints,
       labels: result.labels,
       fields: result.filterFields,
     },
@@ -110,6 +112,7 @@ export default async function TasksPage({ params, searchParams }: Props) {
         lists={result.lists}
         statuses={result.statuses}
         members={result.members}
+        sprints={result.sprints}
         labels={result.labels}
         fields={result.filterFields}
       />

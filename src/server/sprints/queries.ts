@@ -30,6 +30,9 @@ export type SprintRow = {
   can: { manage: boolean; plan: boolean };
 };
 
+/** Sprint resumida, para marcar a tarefa e para os filtros e grupos da lista. */
+export type SprintRef = { id: string; name: string; status: SprintStatus };
+
 export type BacklogRow = {
   id: string;
   number: number;
@@ -210,4 +213,31 @@ export async function listBacklog(
     }))
     .filter((row) => !filters.flag || row.flags[filters.flag]);
   return { rows, sprints, can: { plan: can(actor, "sprint.plan", target) } };
+}
+
+/**
+ * Sprints Planejadas e Em andamento do projeto (as únicas com participações abertas), Em andamento
+ * primeiro e depois pelo início. Só id, nome e estado; o acesso ao projeto já foi verificado por quem chama.
+ */
+export async function listPlannableSprints(
+  projectId: string,
+  organizationId: string,
+): Promise<SprintRef[]> {
+  const sprints = await db.sprint.findMany({
+    where: {
+      projectId,
+      organizationId,
+      status: { in: ["PLANNED", "ACTIVE"] },
+    },
+    select: { id: true, name: true, status: true, startsAt: true },
+  });
+  const rank = (status: SprintStatus) => (status === "ACTIVE" ? 0 : 1);
+  return sprints
+    .sort(
+      (a, b) =>
+        rank(a.status) - rank(b.status) ||
+        a.startsAt.getTime() - b.startsAt.getTime() ||
+        a.id.localeCompare(b.id),
+    )
+    .map(({ id, name, status }) => ({ id, name, status }));
 }

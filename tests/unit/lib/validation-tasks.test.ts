@@ -532,6 +532,17 @@ describe("parseTaskListFilters", () => {
     });
   });
 
+  it("lê o filtro e o agrupamento por sprint", () => {
+    expect(parseTaskListFilters({ sprint: "sp1" }).sprint).toBe("sp1");
+    expect(parseTaskListFilters({ sprint: "backlog" }).sprint).toBe("backlog");
+    expect(parseTaskListFilters({ sprint: ["a", "b"] }).sprint).toBeUndefined();
+    expect(parseTaskListFilters({ sprint: "" }).sprint).toBeUndefined();
+    expect(parseTaskListFilters({ agrupar: "sprint" }).groupBy).toBe("sprint");
+    expect(
+      parseTaskListFilters({ agrupar: "sprint", visao: "quadro" }).groupBy,
+    ).toBe("sprint");
+  });
+
   it("traduz 'eu' e 'nenhum' no responsável", () => {
     expect(parseTaskListFilters({ resp: "eu" }).assignee).toBe("me");
     expect(parseTaskListFilters({ resp: "nenhum" }).assignee).toBe("none");

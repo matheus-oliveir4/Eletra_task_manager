@@ -6,7 +6,11 @@ import type { DragEvent } from "react";
 import { cn } from "cn";
 import { ProjectPriorityBadge } from "@/components/projects/project-badges";
 import { LabelChips } from "@/components/tasks/label-chip";
-import { TaskFlags, TaskNumber } from "@/components/tasks/task-badges";
+import {
+  SprintBadge,
+  TaskFlags,
+  TaskNumber,
+} from "@/components/tasks/task-badges";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -105,6 +109,7 @@ export function BoardCard({
           blocked={row.blocked}
           waiting={row.waiting}
         />
+        {row.sprint ? <SprintBadge name={row.sprint.name} /> : null}
       </div>
       <LabelChips labels={row.labels} label={`Etiquetas de ${number}`} />
       <p className="text-muted-foreground flex flex-wrap gap-x-2 text-sm">

@@ -3,6 +3,7 @@ import {
   CalendarClock,
   Hourglass,
   OctagonAlert,
+  Zap,
 } from "lucide-react";
 import { cn } from "cn";
 import { Badge } from "@/components/ui/badge";
@@ -96,5 +97,27 @@ export function TaskFlags({
       {blocked ? <BlockedBadge /> : null}
       {waiting ? <WaitingBadge /> : null}
     </span>
+  );
+}
+
+/** A sprint em que a tarefa está. Nome visível; o ícone só reforça (WCAG 1.4.1). */
+export function SprintBadge({
+  name,
+  className,
+}: {
+  name: string;
+  className?: string;
+}) {
+  return (
+    <Badge
+      variant="outline"
+      data-sprint=""
+      title={`Sprint: ${name}`}
+      aria-label={`Sprint: ${name}`}
+      className={cn("bg-muted text-foreground max-w-40", className)}
+    >
+      <Zap className="size-3.5 shrink-0" aria-hidden />
+      <span className="truncate">{name}</span>
+    </Badge>
   );
 }

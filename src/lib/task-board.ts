@@ -1,3 +1,5 @@
+import type { TaskGroupBy } from "@/lib/validation/tasks";
+
 /** Coluna do quadro: um status do fluxo (com o status) ou uma lista (sem status). */
 export type BoardColumn<Row, Status extends { id: string }> = {
   key: string;
@@ -13,9 +15,9 @@ export type BoardColumn<Row, Status extends { id: string }> = {
 export function boardColumns<Row, Status extends { id: string; name: string }>(
   groups: Array<{ key: string; label: string; rows: Row[] }>,
   statuses: Status[],
-  groupBy: "list" | "status",
+  groupBy: TaskGroupBy,
 ): BoardColumn<Row, Status>[] {
-  if (groupBy === "list")
+  if (groupBy !== "status")
     return groups.map((group) => ({ ...group, status: null }));
   return statuses.map((status) => ({
     key: status.id,

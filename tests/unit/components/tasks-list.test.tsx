@@ -116,6 +116,7 @@ function row(extra: Partial<TaskRow> = {}): TaskRow {
     labels: [],
     values: {},
     can: { progress: false, update: false, labels: false, fields: false },
+    sprint: null,
     subtasks: [],
     ...extra,
   };
@@ -132,6 +133,7 @@ function listResult(extra: Partial<TaskListResult> = {}): TaskListResult {
     columns: [],
     sums: { l1: {} },
     lists: [{ id: "l1", name: "Geral" }],
+    sprints: [],
     labels: [],
     filterFields: [],
     canCreate: true,
@@ -345,6 +347,29 @@ describe("TaskTable", () => {
 });
 
 describe("TaskFilters", () => {
+  it("o filtro Sprint oferece Backlog e as sprints do projeto, com a atual marcada", async () => {
+    render(
+      <TaskFilters
+        filters={parseTaskListFilters({ sprint: "sp2" })}
+        lists={[{ id: "l1", name: "Geral" }]}
+        statuses={[todo]}
+        members={[]}
+        sprints={[
+          { id: "sp1", name: "Sprint 11" },
+          { id: "sp2", name: "Sprint 12" },
+        ]}
+      />,
+    );
+    const select = within(
+      screen.getByRole("search", { name: "Filtrar tarefas" }),
+    ).getByLabelText("Sprint");
+    expect(fieldValue(select)).toBe("sp2");
+    await userEvent.click(select);
+    expect(
+      screen.getAllByRole("option").map((option) => option.textContent),
+    ).toEqual(["Todas", "Backlog (sem sprint)", "Sprint 11", "Sprint 12"]);
+  });
+
   it("mostra os filtros atuais com os nomes de parâmetro da URL", () => {
     render(
       <TaskFilters
@@ -392,6 +417,7 @@ describe("TaskFilters", () => {
         "atrasadas",
         "bloqueadas",
         "aguardando",
+        "sprint",
         "arquivadas",
       ].sort(),
     );

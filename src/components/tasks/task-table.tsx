@@ -4,6 +4,7 @@ import { DensityScope } from "@/components/tasks/density-scope";
 import { ListEditingProvider } from "@/components/tasks/list-editing";
 import { QuickCreate } from "@/components/tasks/quick-create";
 import { TaskGroupSection } from "@/components/tasks/task-group";
+import type { TaskGroupBy } from "@/lib/validation/tasks";
 import type { ListColumn } from "@/server/tasks/list-columns";
 import type { LabelChip, TaskGroup } from "@/server/tasks/queries";
 
@@ -16,7 +17,7 @@ type Props = {
   /** D31: caixas de seleção para o lote (dentro de `BatchSelection`). */
   selectable?: boolean;
   /** Agrupamento atual: o rodapé de criação só existe por lista (a action não recebe status). */
-  groupBy?: "list" | "status";
+  groupBy?: TaskGroupBy;
   /** Listas ativas e a do filtro, para a criação rápida completa do estado vazio. */
   lists?: { id: string; name: string }[];
   /** Opções da edição na célula. */

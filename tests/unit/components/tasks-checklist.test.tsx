@@ -453,6 +453,7 @@ describe("SubtaskSection", () => {
               labels: false,
               fields: false,
             },
+            sprint: null,
             subtasks: [],
           },
         ]}

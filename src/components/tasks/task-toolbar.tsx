@@ -111,6 +111,7 @@ export function TaskToolbar({
           hrefs={{
             list: groupByHref(basePath, filters, view, "list"),
             status: groupByHref(basePath, filters, view, "status"),
+            sprint: groupByHref(basePath, filters, view, "sprint"),
           }}
         />
         {board ? null : <DensityToggle />}

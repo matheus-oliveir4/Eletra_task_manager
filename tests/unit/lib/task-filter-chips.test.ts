@@ -15,6 +15,7 @@ const lookups: FilterLookups = {
   lists: [{ id: "l1", name: "Geral" }],
   statuses: [{ id: "s1", name: "Em andamento" }],
   members: [{ id: "u2", name: "Ana" }],
+  sprints: [{ id: "sp1", name: "Sprint 12" }],
   labels: [
     { id: "e1", name: "Cliente" },
     { id: "e2", name: "Urgente" },
@@ -152,6 +153,34 @@ describe("filterChips", () => {
       ["agrupar", "status"],
       ["visao", "quadro"],
     ]);
+  });
+});
+
+describe("filtro e agrupamento por sprint", () => {
+  it("a sprint vira o chip 'Sprint: nome' e o backlog, 'Sprint: Backlog'", () => {
+    const named = chipsFor({ sprint: "sp1" });
+    expect(named.chips.map((chip) => chip.label)).toEqual([
+      "Sprint: Sprint 12",
+    ]);
+    expect(named.count).toBe(1);
+    expect(pairs(named.chips[0].href)).toEqual([]);
+    expect(chipsFor({ sprint: "backlog" }).chips[0].label).toBe(
+      "Sprint: Backlog",
+    );
+    expect(chipsFor({ sprint: "xx" }).chips[0].label).toBe(
+      "Sprint: não encontrada",
+    );
+  });
+
+  it("agrupar por sprint vai ao endereço e sobrevive a 'Limpar filtros'", () => {
+    const filters = parseTaskListFilters({ agrupar: "sprint", sprint: "sp1" });
+    expect(pairs(groupByHref(base, filters, undefined, "sprint"))).toEqual([
+      ["agrupar", "sprint"],
+      ["sprint", "sp1"],
+    ]);
+    const out = chipsFor({ agrupar: "sprint", sprint: "sp1" });
+    expect(pairs(out.clearHref)).toEqual([["agrupar", "sprint"]]);
+    expect(out.chips).toHaveLength(1);
   });
 });
 

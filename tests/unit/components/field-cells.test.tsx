@@ -81,6 +81,7 @@ function row(extra: Partial<TaskRow> = {}): TaskRow {
     labels: [],
     values: {},
     can: { progress: true, update: true, labels: true, fields: true },
+    sprint: null,
     subtasks: [],
     ...extra,
   };

@@ -31,7 +31,11 @@ import {
 import { getTaskAccess, visibleTasksWhere } from "@/server/authz/task-access";
 import { db } from "@/server/db";
 import { DomainError } from "@/server/errors";
-import { listPlannableSprints, type SprintRef } from "@/server/sprints/queries";
+import {
+  listPlannableSprints,
+  sprintSettledAt,
+  type SprintSummary,
+} from "@/server/sprints/queries";
 import { storedFieldValue } from "@/server/tasks/fields";
 import { groupSums, type ListColumn } from "@/server/tasks/list-columns";
 import { byPosition } from "@/server/tasks/workflow";
@@ -97,7 +101,7 @@ export type TaskRow = {
   waiting: boolean;
   archived: boolean;
   /** Sprint em que a tarefa está (participação aberta); null = backlog. */
-  sprint: SprintRef | null;
+  sprint: SprintSummary | null;
   labels: LabelChip[];
   /** Valores dos campos ativos do projeto, por campo (R3); campo sem valor não aparece. */
   values: Record<string, FieldValueData>;
@@ -128,7 +132,7 @@ export type TaskListResult = {
   /** Listas ativas, na ordem; destino da criação rápida e opções do filtro. */
   lists: Ref[];
   /** Sprints Planejadas e Em andamento do projeto: opções do filtro e grupos "agrupar por sprint". */
-  sprints: SprintRef[];
+  sprints: SprintSummary[];
   /** Etiquetas ativas, para o filtro (D25: arquivada some dos filtros). */
   labels: LabelChip[];
   filterFields: FilterField[];
@@ -290,6 +294,7 @@ function filterWhere(
   projectId: string,
   filters: TaskListFilters,
   today: string,
+  settledAt: Date | null,
 ): Prisma.TaskWhereInput[] {
   const where: Prisma.TaskWhereInput[] = [];
   if (filters.listId) where.push({ listId: filters.listId });
@@ -300,11 +305,12 @@ function filterWhere(
   if (filters.sprint === "backlog")
     where.push({ sprintLinks: { none: { removedAt: null } } });
   else if (filters.sprint)
-    // A sprint tem de ser do projeto da lista: id de outro projeto não traz nada.
+    // A sprint tem de ser do projeto da lista: id de outro projeto não traz nada. Sprint encerrada ou
+    // cancelada: o ciclo conciliado (participações fechadas no instante da conciliação).
     where.push({
       sprintLinks: {
         some: {
-          removedAt: null,
+          removedAt: settledAt,
           sprintId: filters.sprint,
           sprint: { projectId },
         },
@@ -451,7 +457,7 @@ function groupRows(
   groupBy: TaskGroupBy,
   statuses: TaskStatusRef[],
   lists: Ref[],
-  sprints: SprintRef[],
+  sprints: SprintSummary[],
 ): TaskGroup[] {
   const groups =
     groupBy === "status"
@@ -515,9 +521,12 @@ export async function listTasks(
     taskArchived: false,
     involved: false,
   });
-  const [calendar, filterOptions] = await Promise.all([
+  const [calendar, filterOptions, settledAt] = await Promise.all([
     organizationCalendar(actor),
     listFilterOptions(project.id),
+    filters.sprint && filters.sprint !== NO_SPRINT_GROUP
+      ? sprintSettledAt(project.id, filters.sprint)
+      : null,
   ]);
   const archivedWhere: Prisma.TaskWhereInput = filters.archived
     ? { archivedAt: { not: null } }
@@ -531,7 +540,13 @@ export async function listTasks(
             visibleTasksWhere(actor),
             { projectId: project.id, parentId: null },
             archivedWhere,
-            ...filterWhere(actor, project.id, filters, calendar.today),
+            ...filterWhere(
+              actor,
+              project.id,
+              filters,
+              calendar.today,
+              settledAt,
+            ),
             ...extraFilterWhere(
               filters,
               filterOptions.labels,

@@ -11,6 +11,7 @@ import { authorize, can, type Actor } from "@/server/authz/policy";
 import { getProjectAccess } from "@/server/authz/project-access";
 import { visibleTasksWhere } from "@/server/authz/task-access";
 import { db } from "@/server/db";
+import { notFound } from "@/server/tasks/shared";
 
 export type SprintRow = {
   id: string;
@@ -31,7 +32,7 @@ export type SprintRow = {
 };
 
 /** Sprint resumida, para marcar a tarefa e para os filtros e grupos da lista. */
-export type SprintRef = { id: string; name: string; status: SprintStatus };
+export type SprintSummary = { id: string; name: string; status: SprintStatus };
 
 export type BacklogRow = {
   id: string;
@@ -50,6 +51,68 @@ export type BacklogFilters = {
   flag?: keyof BacklogFlags;
 };
 
+/**
+ * Participações que valem para os indicadores: as abertas (ou, se a sprint foi encerrada ou cancelada, as da
+ * conciliação, fechadas no mesmo instante de `closedAt`/`canceledAt`), sem as removidas antes no planejamento.
+ */
+function cycleOf<T extends { removedAt: Date | null }>(
+  sprint: { closedAt: Date | null; canceledAt: Date | null },
+  links: T[],
+) {
+  const settledAt = sprint.closedAt ?? sprint.canceledAt;
+  return {
+    settledAt,
+    cycle: links.filter((link) =>
+      settledAt
+        ? link.removedAt?.getTime() === settledAt.getTime()
+        : link.removedAt === null,
+    ),
+  };
+}
+
+type CycleLink = {
+  outcome: string | null;
+  task: { estimateMinutes: number | null; status: { category: string } };
+};
+
+/** Concluídas/total e soma das estimativas (null = nenhuma tarefa tem estimativa: "sem dados"). */
+function cycleIndicators(links: CycleLink[], settled: boolean) {
+  const estimates = links
+    .map((link) => link.task.estimateMinutes)
+    .filter((value): value is number => value !== null);
+  return {
+    counts: {
+      total: links.length,
+      done: links.filter((link) =>
+        settled
+          ? link.outcome === "COMPLETED"
+          : link.task.status.category === "DONE",
+      ).length,
+    },
+    estimateMinutes: estimates.length
+      ? estimates.reduce((sum, value) => sum + value, 0)
+      : null,
+  };
+}
+
+/** Participações da sprint nas tarefas que o ator pode ver. */
+const visibleLinks = (actor: Actor) =>
+  ({
+    where: { task: visibleTasksWhere(actor) },
+    select: {
+      taskId: true,
+      removedAt: true,
+      outcome: true,
+      baselineSet: true,
+      task: {
+        select: {
+          estimateMinutes: true,
+          status: { select: { category: true } },
+        },
+      },
+    },
+  }) satisfies Prisma.Sprint$tasksArgs;
+
 export async function listSprints(actor: Actor, projectId: string) {
   const { project, permission } = await getProjectAccess(actor, projectId);
   const archived = Boolean(project.archivedAt);
@@ -64,35 +127,13 @@ export async function listSprints(actor: Actor, projectId: string) {
       orderBy: [{ startsAt: "desc" }, { id: "asc" }],
       include: {
         owner: { select: { id: true, name: true } },
-        tasks: {
-          where: { task: visibleTasksWhere(actor) },
-          select: {
-            removedAt: true,
-            outcome: true,
-            task: {
-              select: {
-                estimateMinutes: true,
-                status: { select: { category: true } },
-              },
-            },
-          },
-        },
+        tasks: visibleLinks(actor),
       },
     }),
   ]);
   const now = new Date();
   const rows: SprintRow[] = sprints.map((sprint) => {
-    // Em aberto: as participações abertas. Encerrada ou Cancelada: as fechadas na conciliação (mesmo
-    // instante de closedAt/canceledAt), sem as removidas antes no planejamento.
-    const settledAt = sprint.closedAt ?? sprint.canceledAt;
-    const cycle = sprint.tasks.filter((link) =>
-      settledAt
-        ? link.removedAt?.getTime() === settledAt.getTime()
-        : link.removedAt === null,
-    );
-    const estimates = cycle
-      .map((link) => link.task.estimateMinutes)
-      .filter((value): value is number => value !== null);
+    const { settledAt, cycle } = cycleOf(sprint, sprint.tasks);
     const target = {
       permission,
       archived,
@@ -108,17 +149,7 @@ export async function listSprints(actor: Actor, projectId: string) {
       endsAt: sprint.endsAt,
       timeZone: org.timezone,
       owner: sprint.owner,
-      counts: {
-        total: cycle.length,
-        done: cycle.filter((link) =>
-          settledAt
-            ? link.outcome === "COMPLETED"
-            : link.task.status.category === "DONE",
-        ).length,
-      },
-      estimateMinutes: estimates.length
-        ? estimates.reduce((sum, value) => sum + value, 0)
-        : null,
+      ...cycleIndicators(cycle, Boolean(settledAt)),
       version: sprint.version,
       can: {
         manage: can(actor, "sprint.manage", target),
@@ -136,6 +167,101 @@ export async function listSprints(actor: Actor, projectId: string) {
       }),
     },
   };
+}
+
+export type SprintPage = {
+  project: { id: string; name: string; archived: boolean };
+  sprint: {
+    id: string;
+    name: string;
+    status: SprintStatus;
+    overdue: boolean;
+    goal: string | null;
+    description: string | null;
+    startsAt: Date;
+    endsAt: Date;
+    timeZone: string;
+    owner: { id: string; name: string };
+    summary: string | null;
+    version: number;
+  };
+  counts: { total: number; done: number };
+  estimateMinutes: number | null;
+  /** Em andamento: tarefas incluídas depois do início (fora da linha de base). */
+  addedAfterStart: string[];
+  can: { manage: boolean; plan: boolean };
+};
+
+/** R6: dados da página de uma sprint do projeto; de outro projeto ou sem acesso, NOT_FOUND. */
+export async function getSprintPage(
+  actor: Actor,
+  projectId: string,
+  sprintId: string,
+): Promise<SprintPage> {
+  const { project, permission } = await getProjectAccess(actor, projectId);
+  const archived = Boolean(project.archivedAt);
+  authorize(actor, "sprint.view", { permission, archived, isOwner: false });
+  const [org, sprint] = await Promise.all([
+    db.organization.findUniqueOrThrow({
+      where: { id: actor.organizationId },
+      select: { timezone: true },
+    }),
+    db.sprint.findFirst({
+      where: {
+        id: sprintId,
+        projectId: project.id,
+        organizationId: actor.organizationId,
+      },
+      include: {
+        owner: { select: { id: true, name: true } },
+        tasks: visibleLinks(actor),
+      },
+    }),
+  ]);
+  if (!sprint) throw notFound();
+  const { settledAt, cycle } = cycleOf(sprint, sprint.tasks);
+  const target = { permission, archived, isOwner: sprint.ownerId === actor.id };
+  return {
+    project: { id: project.id, name: project.name, archived },
+    sprint: {
+      id: sprint.id,
+      name: sprint.name,
+      status: sprint.status,
+      overdue: isSprintOverdue(sprint, new Date()),
+      goal: sprint.goal,
+      description: sprint.description,
+      startsAt: sprint.startsAt,
+      endsAt: sprint.endsAt,
+      timeZone: org.timezone,
+      owner: sprint.owner,
+      summary: sprint.summary,
+      version: sprint.version,
+    },
+    ...cycleIndicators(cycle, Boolean(settledAt)),
+    addedAfterStart:
+      sprint.status === "ACTIVE"
+        ? cycle.filter((link) => !link.baselineSet).map((link) => link.taskId)
+        : [],
+    can: {
+      manage: can(actor, "sprint.manage", target),
+      plan: can(actor, "sprint.plan", target),
+    },
+  };
+}
+
+/**
+ * Instante em que o ciclo da sprint foi conciliado (encerrada ou cancelada); null enquanto está aberta ou
+ * se a sprint não é do projeto. Vale para o filtro da lista: as participações do ciclo fecham nesse instante.
+ */
+export async function sprintSettledAt(
+  projectId: string,
+  sprintId: string,
+): Promise<Date | null> {
+  const sprint = await db.sprint.findFirst({
+    where: { id: sprintId, projectId },
+    select: { closedAt: true, canceledAt: true },
+  });
+  return sprint ? (sprint.closedAt ?? sprint.canceledAt) : null;
 }
 
 /** R2: principais abertas, não arquivadas e sem participação aberta; ordem manual, depois pelo número. */
@@ -222,7 +348,7 @@ export async function listBacklog(
 export async function listPlannableSprints(
   projectId: string,
   organizationId: string,
-): Promise<SprintRef[]> {
+): Promise<SprintSummary[]> {
   const sprints = await db.sprint.findMany({
     where: {
       projectId,

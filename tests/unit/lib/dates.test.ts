@@ -5,6 +5,7 @@ import {
   formatDateOnly,
   formatDateTime,
   localDateTimeToUtc,
+  utcToLocalDateTime,
   timeZoneOffsetMinutes,
   timeZonesDiffer,
 } from "@/lib/dates";
@@ -74,6 +75,22 @@ describe("data e hora local para UTC", () => {
     ).toBe("2026-12-21T12:30:00.000Z");
     expect(localDateTimeToUtc("2026-12-21T09:30", "UTC").toISOString()).toBe(
       "2026-12-21T09:30:00.000Z",
+    );
+  });
+
+  it("converte o instante de volta para data e hora locais do fuso", () => {
+    const instant = new Date("2026-12-21T12:30:00Z");
+    expect(utcToLocalDateTime(instant, "America/Sao_Paulo")).toBe(
+      "2026-12-21T09:30",
+    );
+    expect(utcToLocalDateTime(instant, "UTC")).toBe("2026-12-21T12:30");
+    // Meia-noite sai como 00:00 (não 24:00) e a ida e volta é exata.
+    const midnight = localDateTimeToUtc(
+      "2026-12-22T00:00",
+      "America/Sao_Paulo",
+    );
+    expect(utcToLocalDateTime(midnight, "America/Sao_Paulo")).toBe(
+      "2026-12-22T00:00",
     );
   });
 });

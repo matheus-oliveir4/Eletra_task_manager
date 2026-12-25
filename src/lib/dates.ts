@@ -61,3 +61,21 @@ export function localDateTimeToUtc(local: string, timeZone: string): Date {
     guess = new Date(asUtc - timeZoneOffsetMinutes(timeZone, guess) * 60_000);
   return guess;
 }
+
+/** Instante → "AAAA-MM-DDTHH:mm" no fuso informado (inverso de `localDateTimeToUtc`), para preencher formulários. */
+export function utcToLocalDateTime(value: Date, timeZone: string): string {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat("en-CA", {
+      timeZone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    })
+      .formatToParts(value)
+      .map((part) => [part.type, part.value]),
+  ) as Record<"year" | "month" | "day" | "hour" | "minute", string>;
+  return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}`;
+}

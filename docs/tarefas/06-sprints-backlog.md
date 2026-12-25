@@ -38,8 +38,8 @@ arquivos e a seção da etapa atual). Regras de layout L1 a L9 no `AGENTS.md`; c
 |---|---|---|
 | 1 | Schema, migration, política `sprint.*`, varredura, fixtures | concluída (CI verde, migration em `eletra_hml`) |
 | 2 | Servidor: sprints, planejamento e backlog | concluída (CI verde) |
-| 3 | Servidor: iniciar, encerrar e cancelar | implementada; Vercel Preview Ready; CI em reexecução (run 50505109956) |
-| 4 | Telas Backlog e Sprints | a fazer |
+| 3 | Servidor: iniciar, encerrar e cancelar | concluída (CI verde) |
+| 4 | Telas Backlog e Sprints | implementada; aguardando CI e validação da pessoa no Preview |
 | 5 | Página da sprint, Encerrar, campo na tarefa, filtro e agrupamento | a fazer |
 | 6 | Fechamento | a fazer |
 
@@ -72,7 +72,20 @@ arquivos e a seção da etapa atual). Regras de layout L1 a L9 no `AGENTS.md`; c
   Verificação do fechamento: lint, typecheck, format:check e build verdes; 99 testes (as três etapas). Reaproveitar
   nas Etapas 4 e 5: a recusa de vencimento do início sai com `field: "confirmLate"` (a tela troca o botão por
   "Iniciar assim mesmo"); `listSprints` agora conta o ciclo fechado (conciliação) em sprint Encerrada ou Cancelada.
-- **Próximo passo:** no início da sessão nova, UM `gh run view 50505109956 --json status,conclusion` (a rodada de `c8e9e5e` estourou 30 min por lentidão do runner e foi reexecutada; não ficar esperando). Verde: marcar a Etapa 3 como concluída. Depois, Etapa 4 (telas Backlog e Sprints). CI lento (E2E ~12 min com `next dev`, 1 worker): ideias em conversa, ainda sem tarefa: reporter `list`, E2E com `next start`, jobs em paralelo.
+- 2026-12-25: **Etapa 4 implementada** (commit `feat: telas Backlog e Sprints`). Rotas `projetos/[id]/backlog` e
+  `projetos/[id]/sprints`; `src/components/sprints/` (`backlog-table`, `backlog-row-actions`, `add-to-sprint-menu`,
+  `backlog-filters`, `sprint-list`, `sprint-status-badge`, `sprint-form`, `new-sprint-dialog`, `date-time-field`);
+  `src/components/projects/project-tabs.tsx` (Tarefas, Backlog, Sprints, no cabeçalho da lista também);
+  `src/lib/backlog-filter-chips.ts` (filtros `resp`, `prioridade`, `marcador` e chips); `formatSprintPeriod` em
+  `sprints.ts`. Sem migration. Verificação do fechamento: lint, typecheck, format:check e build verdes; testes
+  unitários das telas, da lib e das varreduras (134 no conjunto relacionado) e E2E `backlog` (3), `sprints` (1) e as
+  linhas novas de a11y (claro e escuro) e celular. Capturas conferidas (desktop e celular, claro e escuro).
+  Reaproveitar na Etapa 5: `SprintForm` (genérico: `action`, `hidden`, `initial`; usar `updateSprintAction` com
+  `sprintId` e `version`), `SprintStatusBadge`, `AddToSprintMenu`, `createSprintViaUi` em `e2e/helpers.ts`.
+- **Próximo passo:** conferir o CI da Etapa 4 (UM `gh run view`, sem esperar), a pessoa valida no Preview e, depois,
+  Etapa 5 (página da sprint, Encerrar, campo na tarefa, filtro e agrupamento). Na Etapa 5, o nome da sprint na lista
+  passa a ser link para a página dela (hoje é texto, a rota ainda não existe). CI lento (E2E ~12 min com `next dev`,
+  1 worker): ideias em conversa, ainda sem tarefa: reporter `list`, E2E com `next start`, jobs em paralelo.
 
 ## Pendências e lições
 
@@ -109,3 +122,11 @@ arquivos e a seção da etapa atual). Regras de layout L1 a L9 no `AGENTS.md`; c
   ciclo; ela cai como pendência (ou fecha, se concluída).
 - Substituir texto em arquivo com Python depois de um `prettier --write` falha em silêncio se o trecho mudou de
   formatação: conferir com `assert old in s`.
+- Etapa 4, desvios do plano (sem mudar o contrato): não havia barra de abas do projeto, então `ProjectTabs` nasceu
+  no cabeçalho (ao lado do título, para manter L2) e **Configurações ficou fora das abas** (continua no resumo do
+  projeto); o resumo ganhou botões Backlog e Sprints. Sem `error.tsx` por rota (o de `(app)` cobre, como na lista de
+  tarefas). O diálogo de nova sprint não tem o campo Descrição (o schema o aceita; entra com a edição). Reordenar não
+  é otimista e, com filtro ativo, o menu só avisa "Limpe os filtros para reordenar" (a ordem é a do backlog inteiro).
+- E2E: ler a ordem das linhas logo depois de `reload` exige esperar o primeiro link da tabela (`order()` em
+  `backlog.spec.ts`); `useEffect` com `setState` falha no lint (`react-hooks/set-state-in-effect`): chamar o callback
+  dentro da action embrulhada em `useToastAction`.

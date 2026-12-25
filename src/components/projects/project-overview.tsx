@@ -1,9 +1,11 @@
 import {
   Archive,
   ArrowLeft,
+  Inbox,
   ListTodo,
   Settings,
   ShieldCheck,
+  Zap,
 } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -125,6 +127,18 @@ export function ProjectOverview({
               <Link href={`/projetos/${project.id}/tarefas`}>
                 <ListTodo className="size-4" aria-hidden />
                 Tarefas
+              </Link>
+            </Button>
+            <Button asChild variant="outline">
+              <Link href={`/projetos/${project.id}/backlog`}>
+                <Inbox className="size-4" aria-hidden />
+                Backlog
+              </Link>
+            </Button>
+            <Button asChild variant="outline">
+              <Link href={`/projetos/${project.id}/sprints`}>
+                <Zap className="size-4" aria-hidden />
+                Sprints
               </Link>
             </Button>
             {canOpenSettings(project) ? (

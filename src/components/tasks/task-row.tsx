@@ -81,7 +81,7 @@ function Completed({ row }: { row: TaskRow }) {
 }
 
 /** Altura da linha pela densidade do contêiner (`data-densidade`, L4): 40 px ou 32 px. */
-const ROW_HEIGHT =
+export const ROW_HEIGHT =
   "group/row hover:bg-row-highlight has-aria-expanded:bg-row-highlight h-10 group-data-[densidade=compacta]/densidade:h-8";
 
 /** Colunas fixas na rolagem horizontal: seleção do lote (40 px) e, ao lado, a coluna Tarefa. */

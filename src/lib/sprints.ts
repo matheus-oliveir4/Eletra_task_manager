@@ -82,3 +82,38 @@ export function moveInOrder(
   [next[index], next[target]] = [next[target]!, next[index]!];
   return next;
 }
+
+/**
+ * "21/12 09:00 – 28/12 18:00 (America/Sao_Paulo)": o período no fuso da organização, com o fuso à vista porque a
+ * pessoa pode estar em outro. O ano só aparece quando difere do ano de `now`.
+ */
+export function formatSprintPeriod(
+  startsAt: Date,
+  endsAt: Date,
+  timeZone: string,
+  now: Date = new Date(),
+): string {
+  const parts = (value: Date) => {
+    const map = Object.fromEntries(
+      new Intl.DateTimeFormat("pt-BR", {
+        timeZone,
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit",
+        hourCycle: "h23",
+      })
+        .formatToParts(value)
+        .map((part) => [part.type, part.value]),
+    );
+    return map as Record<"year" | "month" | "day" | "hour" | "minute", string>;
+  };
+  const currentYear = parts(now).year;
+  const label = (value: Date) => {
+    const p = parts(value);
+    const year = p.year === currentYear ? "" : `/${p.year}`;
+    return `${p.day}/${p.month}${year} ${p.hour}:${p.minute}`;
+  };
+  return `${label(startsAt)} – ${label(endsAt)} (${timeZone})`;
+}

@@ -1,6 +1,7 @@
 import { Plus } from "lucide-react";
 import type { Metadata } from "next";
 import { PageContainer } from "@/components/app-shell/page-container";
+import { ProjectTabs } from "@/components/projects/project-tabs";
 import { BackLink } from "@/components/tasks/back-link";
 import { BatchSelection } from "@/components/tasks/batch-selection";
 import { FilterChips } from "@/components/tasks/filter-chips";
@@ -84,6 +85,7 @@ export default async function TasksPage({ params, searchParams }: Props) {
             /
           </span>
           <h1 className="font-display text-xl font-semibold">Tarefas</h1>
+          <ProjectTabs projectId={projectId} current="tarefas" />
           {result.project.archived ? (
             <p className="text-muted-foreground text-sm">
               Projeto arquivado: as tarefas são só leitura.

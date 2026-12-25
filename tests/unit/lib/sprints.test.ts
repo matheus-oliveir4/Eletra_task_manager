@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   backlogFlags,
   canTransition,
+  formatSprintPeriod,
   isSprintEditable,
   isSprintOverdue,
   moveInOrder,
@@ -66,5 +67,44 @@ describe("moveInOrder", () => {
     expect(moveInOrder(ids, "a", "up")).toEqual(ids);
     expect(moveInOrder(ids, "d", "down")).toEqual(ids);
     expect(moveInOrder(ids, "x", "top")).toEqual(ids);
+  });
+});
+
+describe("formatSprintPeriod", () => {
+  const zone = "America/Sao_Paulo";
+  const now = new Date("2026-12-20T12:00:00Z");
+
+  it("mostra dia/mês e hora no fuso da organização, com o fuso visível", () => {
+    expect(
+      formatSprintPeriod(
+        new Date("2026-12-21T12:00:00Z"),
+        new Date("2026-12-28T21:00:00Z"),
+        zone,
+        now,
+      ),
+    ).toBe("21/12 09:00 – 28/12 18:00 (America/Sao_Paulo)");
+  });
+
+  it("o dia vem do fuso, não do UTC", () => {
+    // 01:30 UTC de 22/12 ainda é 21/12, 22:30, em São Paulo.
+    expect(
+      formatSprintPeriod(
+        new Date("2026-12-22T01:30:00Z"),
+        new Date("2026-12-29T01:30:00Z"),
+        zone,
+        now,
+      ),
+    ).toBe("21/12 22:30 – 28/12 22:30 (America/Sao_Paulo)");
+  });
+
+  it("acrescenta o ano quando ele difere do ano de referência", () => {
+    expect(
+      formatSprintPeriod(
+        new Date("2026-12-28T12:00:00Z"),
+        new Date("2027-01-04T21:00:00Z"),
+        zone,
+        now,
+      ),
+    ).toBe("28/12 09:00 – 04/01/2027 18:00 (America/Sao_Paulo)");
   });
 });

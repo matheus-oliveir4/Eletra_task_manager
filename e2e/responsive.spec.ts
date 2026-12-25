@@ -45,6 +45,8 @@ const PATHS: [string, () => string][] = [
     () => `/projetos/${projectId}/configuracoes`,
   ],
   ["/projetos/[id]/tarefas", () => `/projetos/${projectId}/tarefas`],
+  ["/projetos/[id]/backlog", () => `/projetos/${projectId}/backlog`],
+  ["/projetos/[id]/sprints", () => `/projetos/${projectId}/sprints`],
   ["/projetos/[id]/tarefas/nova", () => `/projetos/${projectId}/tarefas/nova`],
   [
     "/projetos/[id]/tarefas/[numero]",

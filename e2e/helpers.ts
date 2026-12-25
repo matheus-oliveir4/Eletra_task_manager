@@ -434,3 +434,37 @@ export async function seedTask03bViaUi(
     page.getByRole("region", { name: "Dependências" }),
   ).toContainText(predecessor.title);
 }
+
+export type NewSprint = {
+  name: string;
+  /** `AAAA-MM-DD` e `HH:mm`, no fuso da organização. */
+  startDate?: string;
+  startTime?: string;
+  endDate?: string;
+  endTime?: string;
+};
+
+/** Abre Sprints, cria a sprint pelo diálogo "Nova sprint" e espera ela aparecer na lista (responsável: a própria pessoa). */
+export async function createSprintViaUi(
+  page: Page,
+  projectId: string,
+  sprint: NewSprint,
+) {
+  await page.goto(`/projetos/${projectId}/sprints`);
+  await page.getByRole("button", { name: "Nova sprint" }).click();
+  const dialog = page.getByRole("dialog", { name: "Nova sprint" });
+  await dialog.getByLabel("Nome").fill(sprint.name);
+  await dialog
+    .getByLabel("Data de início")
+    .fill(sprint.startDate ?? "2027-01-04");
+  await dialog.getByLabel("Hora de início").fill(sprint.startTime ?? "09:00");
+  await dialog
+    .getByLabel("Data de término")
+    .fill(sprint.endDate ?? "2027-01-15");
+  await dialog.getByLabel("Hora de término").fill(sprint.endTime ?? "18:00");
+  await dialog.getByRole("button", { name: "Criar sprint" }).click();
+  await expect(dialog).toBeHidden({ timeout: 15_000 });
+  await expect(
+    page.getByRole("table").getByText(sprint.name, { exact: true }),
+  ).toBeVisible();
+}

@@ -1,5 +1,11 @@
 import { Zap } from "lucide-react";
+import Link from "next/link";
+import { cn } from "cn";
 import { EmptyState } from "@/components/feedback/empty-state";
+import {
+  SprintEstimate,
+  SprintProgress,
+} from "@/components/sprints/sprint-progress";
 import { SprintStatusBadge } from "@/components/sprints/sprint-status-badge";
 import {
   Table,
@@ -10,42 +16,39 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { formatSprintPeriod } from "@/lib/sprints";
-import { minutesToHours } from "@/lib/tasks";
 import type { SprintRow } from "@/server/sprints/queries";
 
-function Progress({ sprint }: { sprint: SprintRow }) {
-  const { done, total } = sprint.counts;
+function SprintLink({
+  projectId,
+  sprint,
+  truncate = false,
+}: {
+  projectId: string;
+  sprint: SprintRow;
+  truncate?: boolean;
+}) {
   return (
-    <div className="grid min-w-32 gap-1">
-      <span className="text-sm tabular-nums">
-        {done} de {total} concluídas
-      </span>
-      <span
-        aria-hidden
-        className="bg-muted block h-1.5 overflow-hidden rounded-full"
-      >
-        <span
-          className="bg-primary block h-full"
-          style={{ width: total ? `${Math.round((done / total) * 100)}%` : 0 }}
-        />
-      </span>
-    </div>
+    <Link
+      href={`/projetos/${projectId}/sprints/${sprint.id}`}
+      title={sprint.name}
+      className={cn(
+        "focus-visible:ring-ring/50 rounded-sm underline-offset-4 outline-none hover:underline focus-visible:ring-3",
+        truncate && "block truncate",
+      )}
+    >
+      {sprint.name}
+    </Link>
   );
 }
 
-const Estimate = ({ minutes }: { minutes: number | null }) =>
-  minutes === null ? (
-    <span className="text-muted-foreground">—</span>
-  ) : (
-    <span className="tabular-nums">{minutesToHours(minutes)} h</span>
-  );
-
 /** Sprints do projeto (mais recentes primeiro): tabela no desktop e cartões no celular (L4, L9). */
 export function SprintList({
+  projectId,
   sprints,
   canCreate,
   now = new Date(),
 }: {
+  projectId: string;
   sprints: SprintRow[];
   canCreate: boolean;
   /** Referência para decidir se o ano aparece no período. */
@@ -83,9 +86,7 @@ export function SprintList({
             {sprints.map((sprint) => (
               <TableRow key={sprint.id} className="h-10">
                 <TableCell className="max-w-xs py-0 font-medium">
-                  <span className="block truncate" title={sprint.name}>
-                    {sprint.name}
-                  </span>
+                  <SprintLink projectId={projectId} sprint={sprint} truncate />
                 </TableCell>
                 <TableCell className="py-0">
                   <SprintStatusBadge
@@ -98,10 +99,13 @@ export function SprintList({
                 </TableCell>
                 <TableCell className="py-0">{sprint.owner.name}</TableCell>
                 <TableCell className="py-1.5">
-                  <Progress sprint={sprint} />
+                  <SprintProgress
+                    done={sprint.counts.done}
+                    total={sprint.counts.total}
+                  />
                 </TableCell>
                 <TableCell className="py-0 text-right">
-                  <Estimate minutes={sprint.estimateMinutes} />
+                  <SprintEstimate minutes={sprint.estimateMinutes} />
                 </TableCell>
               </TableRow>
             ))}
@@ -114,7 +118,9 @@ export function SprintList({
             key={sprint.id}
             className="bg-card grid gap-2 rounded-lg border p-4"
           >
-            <p className="font-medium break-words">{sprint.name}</p>
+            <p className="font-medium break-words">
+              <SprintLink projectId={projectId} sprint={sprint} />
+            </p>
             <SprintStatusBadge
               status={sprint.status}
               overdue={sprint.overdue}
@@ -123,7 +129,10 @@ export function SprintList({
               {period(sprint)}
             </p>
             <p className="text-muted-foreground text-sm">{sprint.owner.name}</p>
-            <Progress sprint={sprint} />
+            <SprintProgress
+              done={sprint.counts.done}
+              total={sprint.counts.total}
+            />
           </li>
         ))}
       </ul>

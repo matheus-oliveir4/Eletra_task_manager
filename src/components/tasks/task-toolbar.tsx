@@ -108,6 +108,7 @@ export function TaskToolbar({
       <div className="flex items-center gap-3 sm:ml-auto">
         <GroupBySelect
           value={filters.groupBy}
+          withSprint={options.showSprint !== false}
           hrefs={{
             list: groupByHref(basePath, filters, view, "list"),
             status: groupByHref(basePath, filters, view, "status"),

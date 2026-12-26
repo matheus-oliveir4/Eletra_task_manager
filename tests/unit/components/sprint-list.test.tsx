@@ -23,7 +23,14 @@ const sprint = (extra: Partial<SprintRow> = {}): SprintRow => ({
 const now = new Date("2026-12-20T12:00:00Z");
 
 function setup(sprints: SprintRow[], canCreate = true) {
-  render(<SprintList sprints={sprints} canCreate={canCreate} now={now} />);
+  render(
+    <SprintList
+      projectId="p1"
+      sprints={sprints}
+      canCreate={canCreate}
+      now={now}
+    />,
+  );
 }
 
 describe("SprintList", () => {
@@ -38,6 +45,14 @@ describe("SprintList", () => {
     expect(within(row).getByText("Ana Souza")).toBeInTheDocument();
     expect(within(row).getByText("2 de 5 concluídas")).toBeInTheDocument();
     expect(within(row).getByText("10 h")).toBeInTheDocument();
+  });
+
+  it("o nome leva à página da sprint, na tabela e nos cartões", () => {
+    setup([sprint({ id: "s9", name: "Sprint 9" })]);
+    const links = screen.getAllByRole("link", { name: "Sprint 9" });
+    expect(links).toHaveLength(2);
+    for (const link of links)
+      expect(link).toHaveAttribute("href", "/projetos/p1/sprints/s9");
   });
 
   it("o selo Vencida só aparece quando o servidor marca a sprint como vencida", () => {

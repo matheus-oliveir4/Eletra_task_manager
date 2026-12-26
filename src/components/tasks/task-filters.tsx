@@ -49,6 +49,7 @@ export function TaskFilters({
   statuses,
   members,
   sprints = [],
+  showSprint = true,
   labels = [],
   fields = [],
   view,
@@ -59,6 +60,8 @@ export function TaskFilters({
   members: Option[];
   /** Sprints Planejadas e Em andamento, para o filtro "Sprint". */
   sprints?: Option[];
+  /** Falso na página da sprint, onde a sprint já está fixada. */
+  showSprint?: boolean;
   /** Etiquetas ativas (D25). */
   labels?: LabelOption[];
   /** Campos ativos de seleção e caixa de seleção (R3). */
@@ -121,20 +124,22 @@ export function TaskFilters({
             })),
           ]}
         />
-        <SelectField
-          id="filtro-tarefas-sprint"
-          label="Sprint"
-          name="sprint"
-          defaultValue={filters.sprint ?? ""}
-          options={[
-            { value: "", label: "Todas" },
-            { value: "backlog", label: "Backlog (sem sprint)" },
-            ...sprints.map((sprint) => ({
-              value: sprint.id,
-              label: sprint.name,
-            })),
-          ]}
-        />
+        {showSprint ? (
+          <SelectField
+            id="filtro-tarefas-sprint"
+            label="Sprint"
+            name="sprint"
+            defaultValue={filters.sprint ?? ""}
+            options={[
+              { value: "", label: "Todas" },
+              { value: "backlog", label: "Backlog (sem sprint)" },
+              ...sprints.map((sprint) => ({
+                value: sprint.id,
+                label: sprint.name,
+              })),
+            ]}
+          />
+        ) : null}
         <SelectField
           id="filtro-tarefas-prioridade"
           label="Prioridade"

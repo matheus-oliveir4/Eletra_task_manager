@@ -18,9 +18,12 @@ const VALUES: Record<TaskGroupBy, string> = {
 export function GroupBySelect({
   value,
   hrefs,
+  withSprint = true,
 }: {
   value: TaskGroupBy;
   hrefs: Record<TaskGroupBy, string>;
+  /** Falso na página da sprint: agrupar por sprint não faz sentido dentro de uma sprint. */
+  withSprint?: boolean;
 }) {
   const router = useRouter();
   return (
@@ -31,7 +34,7 @@ export function GroupBySelect({
       options={[
         { value: "lista", label: "Lista" },
         { value: "status", label: "Status" },
-        { value: "sprint", label: "Sprint" },
+        ...(withSprint ? [{ value: "sprint", label: "Sprint" }] : []),
       ]}
       onChange={(event) =>
         router.push(

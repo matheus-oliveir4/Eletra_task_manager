@@ -1,7 +1,9 @@
 import {
   AlarmClock,
   CalendarClock,
+  CalendarX,
   Hourglass,
+  PlusCircle,
   OctagonAlert,
   Zap,
 } from "lucide-react";
@@ -77,25 +79,62 @@ export function WaitingBadge() {
   );
 }
 
-/** Atrasada (ou concluída com atraso), bloqueada e aguardando juntas, quando houver. */
+/** Página da sprint: a tarefa vence depois do último dia da sprint. */
+export function DueAfterSprintBadge() {
+  return (
+    <Badge
+      variant="outline"
+      className="bg-warning/20 text-foreground border-warning/50"
+    >
+      <CalendarX className="size-3.5" aria-hidden />
+      Vence depois do fim da sprint
+    </Badge>
+  );
+}
+
+/** Página da sprint: a tarefa entrou depois do início, fora da linha de base. */
+export function AddedLateBadge() {
+  return (
+    <Badge variant="outline" className="bg-muted text-foreground">
+      <PlusCircle className="size-3.5" aria-hidden />
+      Adicionada depois
+    </Badge>
+  );
+}
+
+/** Atrasada (ou concluída com atraso), bloqueada e aguardando juntas, quando houver; avisos da sprint também. */
 export function TaskFlags({
   overdue,
   completedLate = false,
   blocked,
   waiting = false,
+  dueAfterSprintEnd = false,
+  addedAfterStart = false,
 }: {
   overdue: boolean;
   completedLate?: boolean;
   blocked: boolean;
   waiting?: boolean;
+  dueAfterSprintEnd?: boolean;
+  addedAfterStart?: boolean;
 }) {
-  if (!overdue && !completedLate && !blocked && !waiting) return null;
+  if (
+    !overdue &&
+    !completedLate &&
+    !blocked &&
+    !waiting &&
+    !dueAfterSprintEnd &&
+    !addedAfterStart
+  )
+    return null;
   return (
     <span className="inline-flex flex-wrap gap-1.5">
       {overdue ? <OverdueBadge /> : null}
       {completedLate ? <CompletedLateBadge /> : null}
       {blocked ? <BlockedBadge /> : null}
       {waiting ? <WaitingBadge /> : null}
+      {dueAfterSprintEnd ? <DueAfterSprintBadge /> : null}
+      {addedAfterStart ? <AddedLateBadge /> : null}
     </span>
   );
 }

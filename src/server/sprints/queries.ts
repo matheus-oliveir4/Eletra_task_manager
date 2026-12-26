@@ -169,22 +169,24 @@ export async function listSprints(actor: Actor, projectId: string) {
   };
 }
 
+export type SprintDetails = {
+  id: string;
+  name: string;
+  status: SprintStatus;
+  overdue: boolean;
+  goal: string | null;
+  description: string | null;
+  startsAt: Date;
+  endsAt: Date;
+  timeZone: string;
+  owner: { id: string; name: string };
+  summary: string | null;
+  version: number;
+};
+
 export type SprintPage = {
   project: { id: string; name: string; archived: boolean };
-  sprint: {
-    id: string;
-    name: string;
-    status: SprintStatus;
-    overdue: boolean;
-    goal: string | null;
-    description: string | null;
-    startsAt: Date;
-    endsAt: Date;
-    timeZone: string;
-    owner: { id: string; name: string };
-    summary: string | null;
-    version: number;
-  };
+  sprint: SprintDetails;
   counts: { total: number; done: number };
   estimateMinutes: number | null;
   /** Em andamento: tarefas incluídas depois do início (fora da linha de base). */

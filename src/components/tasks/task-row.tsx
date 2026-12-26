@@ -151,6 +151,8 @@ export function TaskTableRows({
                 completedLate={row.completedLate}
                 blocked={row.blocked}
                 waiting={row.waiting}
+                dueAfterSprintEnd={row.dueAfterSprintEnd}
+                addedAfterStart={row.addedAfterStart}
               />
               {row.depth === 0 && row.sprint ? (
                 <SprintBadge name={row.sprint.name} />
@@ -270,6 +272,8 @@ export function TaskCard({
           completedLate={row.completedLate}
           blocked={row.blocked}
           waiting={row.waiting}
+          dueAfterSprintEnd={row.dueAfterSprintEnd}
+          addedAfterStart={row.addedAfterStart}
         />
         {row.depth === 0 && row.sprint ? (
           <SprintBadge name={row.sprint.name} />

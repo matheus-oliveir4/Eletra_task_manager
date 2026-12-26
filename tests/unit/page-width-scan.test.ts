@@ -10,6 +10,7 @@ const EXPECTED: Record<string, "trabalho" | "leitura"> = {
   "projetos/[id]/tarefas/page.tsx": "trabalho",
   "projetos/[id]/backlog/page.tsx": "trabalho",
   "projetos/[id]/sprints/page.tsx": "trabalho",
+  "projetos/[id]/sprints/[sprintId]/page.tsx": "trabalho",
   "projetos/[id]/tarefas/[numero]/page.tsx": "trabalho",
   "perfil/page.tsx": "leitura",
   "admin/usuarios/page.tsx": "leitura",

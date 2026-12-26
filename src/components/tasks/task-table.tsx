@@ -1,4 +1,5 @@
 import { Archive, ListTodo, SearchX } from "lucide-react";
+import type { ReactNode } from "react";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { DensityScope } from "@/components/tasks/density-scope";
 import { ListEditingProvider } from "@/components/tasks/list-editing";
@@ -29,6 +30,8 @@ type Props = {
   sums?: Record<string, Record<string, string>>;
   /** R4: "+" no cabeçalho para criar coluna (Administrar o projeto). */
   canConfigureFields?: boolean;
+  /** Troca o estado vazio "Nenhuma tarefa ainda" (sem filtro nem arquivadas), ex.: na página da sprint. */
+  emptyState?: ReactNode;
 };
 
 function Empty({
@@ -37,7 +40,11 @@ function Empty({
   archived,
   canCreate,
   lists = [],
-}: Pick<Props, "projectId" | "filtered" | "archived" | "canCreate" | "lists">) {
+  emptyState,
+}: Pick<
+  Props,
+  "projectId" | "filtered" | "archived" | "canCreate" | "lists" | "emptyState"
+>) {
   if (filtered)
     return (
       <EmptyState
@@ -54,6 +61,7 @@ function Empty({
         description="Tarefas arquivadas aparecem aqui e podem ser restauradas por quem edita o projeto."
       />
     );
+  if (emptyState) return emptyState;
   return (
     <div className="grid gap-4">
       <EmptyState

@@ -222,3 +222,34 @@ describe("sprint da tarefa", () => {
     expect(document.querySelector("[data-sprint]")).toBeNull();
   });
 });
+
+describe("avisos da página da sprint", () => {
+  it("a linha avisa vencimento depois do fim da sprint e tarefa adicionada depois", () => {
+    renderRow(row({ dueAfterSprintEnd: true, addedAfterStart: true }));
+    expect(
+      screen.getByText("Vence depois do fim da sprint"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Adicionada depois")).toBeInTheDocument();
+  });
+
+  it("o cartão do celular também mostra os avisos", () => {
+    render(
+      <ul>
+        <TaskCard
+          row={row({ dueAfterSprintEnd: true, addedAfterStart: true })}
+          projectId="p1"
+        />
+      </ul>,
+    );
+    expect(
+      screen.getByText("Vence depois do fim da sprint"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Adicionada depois")).toBeInTheDocument();
+  });
+
+  it("sem os marcadores, nenhum aviso aparece", () => {
+    renderRow(row());
+    expect(screen.queryByText("Vence depois do fim da sprint")).toBeNull();
+    expect(screen.queryByText("Adicionada depois")).toBeNull();
+  });
+});

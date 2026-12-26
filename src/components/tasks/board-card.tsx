@@ -108,6 +108,8 @@ export function BoardCard({
           completedLate={row.completedLate}
           blocked={row.blocked}
           waiting={row.waiting}
+          dueAfterSprintEnd={row.dueAfterSprintEnd}
+          addedAfterStart={row.addedAfterStart}
         />
         {row.sprint ? <SprintBadge name={row.sprint.name} /> : null}
       </div>

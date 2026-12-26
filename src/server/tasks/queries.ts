@@ -102,6 +102,10 @@ export type TaskRow = {
   archived: boolean;
   /** Sprint em que a tarefa está (participação aberta); null = backlog. */
   sprint: SprintSummary | null;
+  /** Só na página da sprint: vence depois do último dia dela. */
+  dueAfterSprintEnd?: boolean;
+  /** Só na página da sprint: entrou depois do início (fora da linha de base). */
+  addedAfterStart?: boolean;
   labels: LabelChip[];
   /** Valores dos campos ativos do projeto, por campo (R3); campo sem valor não aparece. */
   values: Record<string, FieldValueData>;

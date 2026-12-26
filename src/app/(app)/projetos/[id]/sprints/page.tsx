@@ -58,7 +58,11 @@ export default async function SprintsPage({ params }: Props) {
           Projeto arquivado: as sprints são só leitura.
         </p>
       ) : null}
-      <SprintList sprints={result.sprints} canCreate={result.can.create} />
+      <SprintList
+        projectId={projectId}
+        sprints={result.sprints}
+        canCreate={result.can.create}
+      />
     </PageContainer>
   );
 }

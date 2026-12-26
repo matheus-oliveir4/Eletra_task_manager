@@ -39,49 +39,12 @@ arquivos e a seção da etapa atual). Regras de layout L1 a L9 no `AGENTS.md`; c
 | 1 | Schema, migration, política `sprint.*`, varredura, fixtures | concluída (CI verde, migration em `eletra_hml`) |
 | 2 | Servidor: sprints, planejamento e backlog | concluída (CI verde) |
 | 3 | Servidor: iniciar, encerrar e cancelar | concluída (CI verde) |
-| 4 | Telas Backlog e Sprints | implementada; validada pela pessoa no Preview; CI vermelho por 2 testes E2E frágeis (corrigidos na Etapa 5) |
-| 5 | Página da sprint, Encerrar, campo na tarefa, filtro e agrupamento | implementada; aguardando CI e validação da pessoa no Preview |
-| 6 | Fechamento | a fazer |
+| 4 | Telas Backlog e Sprints | concluída (validada no Preview; CI corrigido na Etapa 5) |
+| 5 | Página da sprint, Encerrar, campo na tarefa, filtro e agrupamento | concluída (CI verde, validada no Preview) |
+| 6 | Fechamento | feita; aguardando CI do commit final |
 
-- 2026-12-19: especificação e plano aprovados e publicados. Etapa 1 iniciada.
-- 2026-12-19: **Etapa 1 implementada** (commits `a82c6e4`, `148e7a9`, `599d241`). Migration
-  `20261219134015_sprints_e_backlog` aplicada só no `eletra_dev` e no `eletra_test`; **não** está em `eletra_hml`
-  (aplicar só com aprovação da pessoa, com backup, antes da Etapa 4). Verificação do fechamento: lint, typecheck,
-  format:check e build verdes; 31 testes (schema da 06a e das tarefas, política `sprint.*`, varredura).
-  Reaproveitar na Etapa 2: `createSprint` e `openSprintTask` em `tests/integration/helpers/fixtures.ts`;
-  `SprintAction` e `SprintTarget` em `policy.ts` (`isOwner` só pesa em `sprint.manage`).
-- 2026-12-19: **migration aplicada em `eletra_hml`** com aprovação da pessoa ("aprovo da migration"). Backup antes:
-  `eletra_hml_20261219T135054Z.dump` (na VPS, em `/opt/eletra-db/backups/`; 265 itens listáveis). Alvo conferido com
-  `SELECT current_database(), current_user` (`eletra_hml`), `migrate deploy` pelo túnel com o usuário dono e a
-  entrada `_migrate`; depois, no banco real: `_prisma_migrations` com `20261219134015_sprints_e_backlog` concluída,
-  as 3 CHECKs e o índice parcial `sprint_task_one_open` presentes, `eletra_app_hml` com `INSERT` em `sprint` e
-  `UPDATE` em `sprint_task`, e 0 linhas de sprint (migration só aditiva: o código do Preview atual segue
-  compatível). Produção intocada.
-- 2026-12-19: **CI verde** no commit `2f946a5` (código completo da Etapa 1) e deploy do Preview na Vercel `Ready` em `a90b012`, `5ae66f8` e `2f946a5`. A Etapa 1 não tem tela: nada a validar no Preview.
-- 2026-12-19: **Etapa 2 implementada** (commits `d3ea466`, `43c6b1b`, `82b3ddc`). `src/lib/sprints.ts`,
-  `localDateTimeToUtc` em `dates.ts`, `src/lib/validation/sprint.ts` e `src/server/sprints/` (`shared`, `mutations`,
-  `queries`, `actions`). Sem tela e sem migration nova. Verificação do fechamento: lint, typecheck, format:check e
-  build verdes; 82 testes (unitários da etapa, política, varredura, schema e 2 arquivos de integração novos).
-  Reaproveitar nas Etapas 3 a 5: `loadSprint` e `lockSprint` (`shared.ts`), o `run()` de `actions.ts`,
-  `listSprints` e `listBacklog` (`queries.ts`; `backlogWhere` exportado), `period()` e `organizationZone()`
-  (`mutations.ts`, hoje locais: exportar quando a Etapa 3 precisar).
-- 2026-12-19: **CI verde** no commit `20eef03` (o E2E de a11y falhou antes por corrida do `<title>`; o helper `seriousViolations` agora espera `toHaveTitle`) e Preview `Ready`. Etapa 2 sem tela: nada a validar.
-- 2026-12-19: **Etapa 3 implementada** (commit `897ab54`). `src/server/sprints/lifecycle.ts`
-  (`startSprint`, `closeSprint`, `cancelSprint` sobre `settleSprint`) e as actions `startSprintAction`,
-  `closeSprintAction`, `cancelSprintAction`. Sem tela e sem migration nova (a de sprints já está em `eletra_hml`).
-  Verificação do fechamento: lint, typecheck, format:check e build verdes; 99 testes (as três etapas). Reaproveitar
-  nas Etapas 4 e 5: a recusa de vencimento do início sai com `field: "confirmLate"` (a tela troca o botão por
-  "Iniciar assim mesmo"); `listSprints` agora conta o ciclo fechado (conciliação) em sprint Encerrada ou Cancelada.
-- 2026-12-25: **Etapa 4 implementada** (commit `feat: telas Backlog e Sprints`). Rotas `projetos/[id]/backlog` e
-  `projetos/[id]/sprints`; `src/components/sprints/` (`backlog-table`, `backlog-row-actions`, `add-to-sprint-menu`,
-  `backlog-filters`, `sprint-list`, `sprint-status-badge`, `sprint-form`, `new-sprint-dialog`, `date-time-field`);
-  `src/components/projects/project-tabs.tsx` (Tarefas, Backlog, Sprints, no cabeçalho da lista também);
-  `src/lib/backlog-filter-chips.ts` (filtros `resp`, `prioridade`, `marcador` e chips); `formatSprintPeriod` em
-  `sprints.ts`. Sem migration. Verificação do fechamento: lint, typecheck, format:check e build verdes; testes
-  unitários das telas, da lib e das varreduras (134 no conjunto relacionado) e E2E `backlog` (3), `sprints` (1) e as
-  linhas novas de a11y (claro e escuro) e celular. Capturas conferidas (desktop e celular, claro e escuro).
-  Reaproveitar na Etapa 5: `SprintForm` (genérico: `action`, `hidden`, `initial`; usar `updateSprintAction` com
-  `sprintId` e `version`), `SprintStatusBadge`, `AddToSprintMenu`, `createSprintViaUi` em `e2e/helpers.ts`.
+- Etapas 1 a 4 (2026-12-19 a 2026-12-25): entradas em `docs/tarefas/06-sprints-backlog-historico.md`. A migration
+  `20261219134015_sprints_e_backlog` está em `eletra_hml` desde a Etapa 1 (backup `eletra_hml_20261219T135054Z.dump`).
 - 2026-12-25: **CI da Etapa 4 vermelho** (`b8fd5f9`, E2E; lint, formato, typecheck e `npm test` passaram). Causas, as
   duas de teste e não de produto: (1) `backlog.spec.ts` buscava `Reordenar T-3`, `T-1` e `Selecionar T-2`, mas o
   número da tarefa é único **na organização** (`@@unique([organizationId, number])`), então só dava T-3 em banco
@@ -102,13 +65,38 @@ arquivos e a seção da etapa atual). Regras de layout L1 a L9 no `AGENTS.md`; c
   Desvios: o link de tarefa na página da sprint abre a página inteira (não o painel); sem `error.tsx` por rota; a
   sprint não é criada a partir da página dela; o campo Sprint na tarefa remove e depois inclui (duas actions, não
   atômico: se a inclusão falhar, a tarefa volta ao backlog e o aviso diz isso).
-- **Próximo passo:** conferir o CI da Etapa 5 (UM `gh run view`, sem esperar), a pessoa valida no Preview (página da
-  sprint, Encerrar e Cancelar, tarefas agrupadas por sprint, campo Sprint no detalhe e na atividade) e, depois,
-  Etapa 6 (fechamento: tabela dos 16 critérios, axe e 1366×768/390×844 nas 4 telas, exceções em `layout.md`,
-  conferir a migration em `eletra_hml`, verificação final; parar e perguntar sobre a 06b). CI lento (E2E ~20 min
-  com `next dev`, 1 worker): ideias em conversa, ainda sem tarefa: reporter `list`, E2E com `next start`, jobs em
-  paralelo.
+- 2026-12-25: **CI da Etapa 5 verde** (`1a7cccb`, E2E 114+ testes) e **validação da pessoa no Preview: "tudo validado"**
+  (Etapas 4 e 5).
+- 2026-12-26: **Etapa 6, fechamento.** Conferência dos 16 critérios (tabela abaixo); um teste novo (critério 3,
+  subtarefas acompanham a principal, em `task-list-sprints.test.ts`). Exceções L3 e L5 registradas em
+  `docs/design/layout.md`. `AGENTS.md` não mudou (nenhuma regra recorrente nova; as lições estão abaixo). Migration:
+  aplicada em `eletra_hml` na Etapa 1 (backup registrado) e comprovada pelo Preview, que roda as telas de sprint
+  contra esse banco; **nenhum comando foi rodado no banco de homologação nem em produção nesta etapa**.
 
+| # | Critério | Teste que cobre |
+|---|---|---|
+| 1 | Criar sprint; nome repetido, fim antes do início e VIEW/COMMENT recusados | `sprints-actions` (cria, nome repetido, período, leitora e convidado), `validation-sprints`, E2E `sprints` |
+| 2 | Backlog: só principais abertas sem sprint; marcadores; ordem persiste | `backlog-actions` (lista, marcadores, filtros, reordenar), E2E `backlog` (recarrega) |
+| 3 | Incluir tira do backlog; remover devolve na mesma posição; subtarefas acompanham | `backlog-actions` (inclui, RETURNED na mesma posição, recusa subtarefa), `task-list-sprints` (subtarefa acompanha) |
+| 4 | Corrida: a mesma tarefa em duas sprints | `backlog-actions` ("corrida"), índice parcial em `schema-sprints` |
+| 5 | Outro projeto, arquivada, concluída e cancelada não entram | `backlog-actions` (outro projeto, não planejável, subtarefa/concluída/cancelada/arquivada) |
+| 6 | Iniciar grava a linha de base; vencimento tardio exige confirmação | `sprint-lifecycle-actions` (inicia, `confirmLate`), `sprint-actions-menu` (unit, "Iniciar assim mesmo") |
+| 7 | Mudanças depois do início registradas; "adicionada depois" | `backlog-actions` (`whileActive`), `sprints-actions` (período), `sprint-page` e `sprint-lifecycle-actions` (sem linha de base) |
+| 8 | "Vencida" só Em andamento depois do `endsAt`, no fuso | `tests/unit/lib/sprints.test.ts` (`isSprintOverdue`), `sprints-actions` (lista) |
+| 9 | Encerrar só com tudo decidido; voltar e transferir sem duplicar | `sprint-lifecycle-actions` (RETURN, TRANSFER, sem decisão), `close-sprint-form` (unit), E2E `sprints` |
+| 10 | Tarefa que mudou de status na conciliação refaz a decisão | `sprint-lifecycle-actions` (critério 10, dois testes) |
+| 11 | Encerrada/Cancelada só leitura; cancelar concilia; máquina de estados | `sprint-lifecycle-actions` (critério 11, cancelar, só de Em andamento), `sprints-actions`, `sprint-rows` (unit) |
+| 12 | Só responsável, gerente e Admin gerem; Editar planeja | `policy-sprints`, `sprint-lifecycle-actions` e `sprints-actions` (editor não responsável recusado) |
+| 13 | Página da sprint com lista e quadro; campo e histórico na tarefa; filtro e agrupamento | `sprint-page`, `task-detail-sprint`, `task-list-sprints`, E2E `sprints` (página, campo Sprint) |
+| 14 | "Sem dados" sem estimativa | `sprint-page` (indicadores), `sprint-page-parts` (unit) |
+| 15 | Axe nos dois temas, celular sem rolagem horizontal, teclado | E2E `a11y` (claro e escuro) e `responsive` nas 4 telas; teclado: menus e diálogos Radix e as ações sem arrastar (Reordenar, Adicionar à sprint) cobertas pelos E2E, **sem teste dedicado de tabulação** |
+| 16 | Migration em `eletra_hml` com backup; validação no Preview | Etapa 1 (backup `eletra_hml_20261219T135054Z.dump`), validação da pessoa em 2026-12-25 |
+
+- **Ficou para a 06b:** capacidade, dias úteis e feriados; sobreposição entre pessoas; retrospectiva; pontos;
+  subtarefa em outro ciclo; progresso por esforço; reabrir sprint. Pendências menores da 06a: link de tarefa na página
+  da sprint abre a página (não o painel); sem `error.tsx` por rota; sem criação de sprint na página dela; troca de
+  sprint na tarefa não atômica; capturas de celular não conferidas a olho (só o teste de rolagem).
+- **Próximo passo:** conferir o CI do fechamento (UM `gh run view`) e **perguntar à pessoa se segue para a 06b**.
 ## Pendências e lições
 
 - `prisma format` não nomeia relações inversas quando um modelo (aqui `User`) tem várias relações com o mesmo

@@ -117,6 +117,26 @@ describe("filtro por sprint na lista (Task 5.1)", () => {
     expect(titles(await w.list({ sprint: "backlog" }))).toEqual(["Saiu"]);
   });
 
+  it("as subtarefas acompanham a principal da sprint, sem participação própria (critério 3)", async () => {
+    const sprint = await w.sprint("Sprint A");
+    const parent = await w.task("Principal");
+    await createTask({
+      projectId: w.project.id,
+      createdById: w.manager.id,
+      title: "Filha",
+      parentId: parent.id,
+    });
+    await w.join(parent.id, sprint.id);
+
+    const result = await w.list({ sprint: sprint.id });
+    expect(titles(result)).toEqual(["Principal"]);
+    const row = result.groups.flatMap((group) => group.rows)[0];
+    expect(row.subtasks.map((sub) => sub.title)).toEqual(["Filha"]);
+    expect(await db.sprintTask.count({ where: { sprintId: sprint.id } })).toBe(
+      1,
+    );
+  });
+
   it("?sprint=backlog pega as tarefas sem sprint", async () => {
     const sprint = await w.sprint("Sprint A");
     const inside = await w.task("Dentro");

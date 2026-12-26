@@ -197,6 +197,23 @@ test("página da sprint: aviso de vencimento, iniciar com confirmação, adicion
   );
   await expect(indicators).toContainText("1 adicionada depois do início");
 
+  // Clicar na tarefa abre o painel por cima da página da sprint; Esc volta para a sprint (L5).
+  const panel = page.getByRole("dialog");
+  await row("Tarefa dentro do prazo").locator("a[data-tarefa]:visible").click();
+  await expect(page).toHaveURL(/\/tarefas\/\d+$/, { timeout: 20_000 });
+  await expect(panel).toContainText("Tarefa dentro do prazo");
+  // A página da sprint continua montada atrás do painel (fica oculta só para a árvore de acessibilidade).
+  await expect(
+    page.getByRole("heading", {
+      level: 1,
+      name: "Sprint da Página",
+      includeHidden: true,
+    }),
+  ).toBeAttached();
+  await page.keyboard.press("Escape");
+  await expect(panel).toBeHidden();
+  await expect(page).toHaveURL(new RegExp(`/sprints/[^/]+$`));
+
   // Editar o período: o término passa de 15/01 para 25/01 e o aviso de vencimento some.
   await page.getByRole("button", { name: "Mais ações" }).click();
   await page.getByRole("menuitem", { name: "Editar sprint" }).click();

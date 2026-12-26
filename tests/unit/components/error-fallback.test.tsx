@@ -18,4 +18,18 @@ describe("ErrorFallback", () => {
     );
     expect(retry).toHaveBeenCalledTimes(1);
   });
+
+  it("sem destino de volta não mostra link; com destino mostra o link", () => {
+    const { rerender } = render(<ErrorFallback retry={vi.fn()} />);
+    expect(screen.queryByRole("link")).toBeNull();
+    rerender(
+      <ErrorFallback
+        retry={vi.fn()}
+        back={{ href: "/projetos/p1", label: "Voltar ao projeto" }}
+      />,
+    );
+    expect(
+      screen.getByRole("link", { name: "Voltar ao projeto" }),
+    ).toHaveAttribute("href", "/projetos/p1");
+  });
 });

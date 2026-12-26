@@ -214,6 +214,23 @@ test("página da sprint: aviso de vencimento, iniciar com confirmação, adicion
   await expect(panel).toBeHidden();
   await expect(page).toHaveURL(new RegExp(`/sprints/[^/]+$`));
 
+  // Nova sprint também a partir da página da sprint; o foco volta ao botão e a sprint aparece na lista.
+  await page.getByRole("button", { name: "Nova sprint" }).click();
+  const created = page.getByRole("dialog", { name: "Nova sprint" });
+  await created.getByLabel("Nome").fill("Sprint criada da página");
+  await created.getByLabel("Data de início").fill("2027-02-01");
+  await created.getByLabel("Hora de início").fill("09:00");
+  await created.getByLabel("Data de término").fill("2027-02-12");
+  await created.getByLabel("Hora de término").fill("18:00");
+  await created.getByRole("button", { name: "Criar sprint" }).click();
+  await expect(created).toBeHidden({ timeout: 15_000 });
+  await expect(page.getByRole("button", { name: "Nova sprint" })).toBeFocused();
+  await page.goto(`/projetos/${id}/sprints`);
+  await expect(
+    page.getByRole("link", { name: "Sprint criada da página", exact: true }),
+  ).toBeVisible();
+  await page.getByRole("link", { name: "Sprint da Página" }).first().click();
+
   // Editar o período: o término passa de 15/01 para 25/01 e o aviso de vencimento some.
   await page.getByRole("button", { name: "Mais ações" }).click();
   await page.getByRole("menuitem", { name: "Editar sprint" }).click();
@@ -241,6 +258,9 @@ test("página da sprint: aviso de vencimento, iniciar com confirmação, adicion
     b.page.getByRole("link", { name: "Encerrar sprint" }),
   ).toHaveCount(0);
   await expect(b.page.getByRole("button", { name: "Mais ações" })).toHaveCount(
+    0,
+  );
+  await expect(b.page.getByRole("button", { name: "Nova sprint" })).toHaveCount(
     0,
   );
   await b.page.goto(`/projetos/${id}/sprints/inexistente`);

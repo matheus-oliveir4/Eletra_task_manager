@@ -123,7 +123,7 @@ describe("getSprintPage (Task 5.2)", () => {
       owner: { id: w.manager.id, name: "Gina Gestora" },
     });
     expect(page.project).toMatchObject({ id: w.project.id, archived: false });
-    expect(page.can).toEqual({ manage: true, plan: true });
+    expect(page.can).toEqual({ manage: true, plan: true, create: true });
   });
 
   it("indicadores: concluídas/total e soma da estimativa; 'sem dados' sem estimativas", async () => {
@@ -176,7 +176,11 @@ describe("getSprintPage (Task 5.2)", () => {
 
     const page = await getSprintPage(w.viewerActor, w.project.id, sprint.id);
 
-    expect(page.can).toEqual({ manage: false, plan: false });
+    expect(page.can).toEqual({
+      manage: false,
+      plan: false,
+      create: false,
+    });
   });
 
   it("sprint de outro projeto ou inexistente: não encontrada", async () => {

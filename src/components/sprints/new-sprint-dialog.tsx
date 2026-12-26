@@ -22,11 +22,14 @@ export function NewSprintDialog({
   members,
   defaultOwnerId,
   timeZone,
+  variant = "default",
 }: {
   projectId: string;
   members: Array<{ id: string; name: string }>;
   defaultOwnerId: string;
   timeZone: string;
+  /** `outline` quando outra ação principal (Iniciar, Encerrar) divide o cabeçalho. */
+  variant?: "default" | "outline";
 }) {
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -36,6 +39,7 @@ export function NewSprintDialog({
       <Button
         ref={triggerRef}
         type="button"
+        variant={variant}
         aria-haspopup="dialog"
         onClick={() => setOpen(true)}
       >

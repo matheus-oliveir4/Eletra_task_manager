@@ -192,7 +192,7 @@ export type SprintPage = {
   estimateMinutes: number | null;
   /** Em andamento: tarefas incluídas depois do início (fora da linha de base). */
   addedAfterStart: string[];
-  can: { manage: boolean; plan: boolean };
+  can: { manage: boolean; plan: boolean; create: boolean };
 };
 
 /** R6: dados da página de uma sprint do projeto; de outro projeto ou sem acesso, NOT_FOUND. */
@@ -248,6 +248,7 @@ export async function getSprintPage(
     can: {
       manage: can(actor, "sprint.manage", target),
       plan: can(actor, "sprint.plan", target),
+      create: can(actor, "sprint.create", { ...target, isOwner: false }),
     },
   };
 }

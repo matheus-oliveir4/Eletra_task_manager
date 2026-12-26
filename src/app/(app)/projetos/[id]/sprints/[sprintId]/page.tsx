@@ -2,6 +2,7 @@ import { Zap } from "lucide-react";
 import type { Metadata } from "next";
 import { PageContainer } from "@/components/app-shell/page-container";
 import { EmptyState } from "@/components/feedback/empty-state";
+import { NewSprintDialog } from "@/components/sprints/new-sprint-dialog";
 import { SprintActionsMenu } from "@/components/sprints/sprint-actions-menu";
 import { SprintHeader } from "@/components/sprints/sprint-header";
 import { SprintIndicators } from "@/components/sprints/sprint-indicators";
@@ -94,12 +95,23 @@ export default async function SprintPageRoute({ params, searchParams }: Props) {
         projectId={projectId}
         sprint={sprint}
         actions={
-          <SprintActionsMenu
-            projectId={projectId}
-            sprint={sprint}
-            members={members}
-            canManage={page.can.manage && !page.project.archived}
-          />
+          <div className="flex items-center gap-2">
+            <SprintActionsMenu
+              projectId={projectId}
+              sprint={sprint}
+              members={members}
+              canManage={page.can.manage && !page.project.archived}
+            />
+            {page.can.create ? (
+              <NewSprintDialog
+                projectId={projectId}
+                members={members}
+                defaultOwnerId={actor.id}
+                timeZone={actor.organization.timezone}
+                variant="outline"
+              />
+            ) : null}
+          </div>
         }
       />
       {page.project.archived ? (

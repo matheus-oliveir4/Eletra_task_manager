@@ -3,6 +3,7 @@ import {
   cancelSprintSchema,
   closeSprintSchema,
   createSprintSchema,
+  moveTaskSprintSchema,
   planTasksSchema,
   reorderBacklogSchema,
   startSprintSchema,
@@ -108,6 +109,30 @@ describe("planejar e reordenar", () => {
         }),
       ),
     ).toEqual(["move"]);
+  });
+});
+
+describe("trocar a tarefa de sprint", () => {
+  it("exige tarefa, origem e destino diferentes", () => {
+    expect(
+      moveTaskSprintSchema.parse({
+        taskId: "t",
+        fromSprintId: "a",
+        toSprintId: "b",
+      }),
+    ).toEqual({ taskId: "t", fromSprintId: "a", toSprintId: "b" });
+    expect(
+      errorPaths(
+        moveTaskSprintSchema.safeParse({
+          taskId: "t",
+          fromSprintId: "a",
+          toSprintId: "a",
+        }),
+      ),
+    ).toEqual(["toSprintId"]);
+    expect(errorPaths(moveTaskSprintSchema.safeParse({ taskId: "t" }))).toEqual(
+      ["fromSprintId", "toSprintId"],
+    );
   });
 });
 

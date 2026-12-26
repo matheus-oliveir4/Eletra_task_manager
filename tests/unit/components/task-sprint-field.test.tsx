@@ -6,7 +6,10 @@ import type { TaskSprintInfo } from "@/server/sprints/queries";
 
 const addAction = vi.hoisted(() => vi.fn());
 const removeAction = vi.hoisted(() => vi.fn());
+const moveAction = vi.hoisted(() => vi.fn());
 vi.mock("@/server/sprints/actions", () => ({
+  moveTaskToSprintAction: (prev: unknown, data: FormData) =>
+    moveAction(prev, data),
   addTasksToSprintAction: (prev: unknown, data: FormData) =>
     addAction(prev, data),
   removeTasksFromSprintAction: (prev: unknown, data: FormData) =>
@@ -48,6 +51,7 @@ async function choose(option: string) {
 beforeEach(() => {
   addAction.mockReset();
   removeAction.mockReset();
+  moveAction.mockReset();
   toast.success.mockReset();
   toast.error.mockReset();
 });
@@ -119,25 +123,23 @@ describe("TaskSprintField: trocar de sprint", () => {
     expect(sent(removeAction)).toEqual({ sprintId: "sp1", taskIds: "t1" });
   });
 
-  it("de uma sprint para outra: remove da atual e inclui na nova, nessa ordem", async () => {
-    const order: string[] = [];
-    removeAction.mockImplementation(async () => {
-      order.push("remove");
-      return { status: "success", message: "Saiu." };
-    });
-    addAction.mockImplementation(async () => {
-      order.push("add");
-      return { status: "success", message: "Incluída." };
-    });
+  it("de uma sprint para outra: uma só chamada atômica de troca", async () => {
+    moveAction.mockResolvedValue({ status: "success", message: "Movida." });
     setup(info({ current: alfa }));
     await choose("Sprint Beta (Planejada)");
-    await waitFor(() => expect(addAction).toHaveBeenCalled());
-    expect(order).toEqual(["remove", "add"]);
-    expect(sent(addAction)).toEqual({ sprintId: "sp2", taskIds: "t1" });
+    await waitFor(() => expect(moveAction).toHaveBeenCalledTimes(1));
+    expect(sent(moveAction)).toEqual({
+      taskId: "t1",
+      fromSprintId: "sp1",
+      toSprintId: "sp2",
+    });
+    expect(removeAction).not.toHaveBeenCalled();
+    expect(addAction).not.toHaveBeenCalled();
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Movida."));
   });
 
-  it("recusa ao remover: avisa e não tenta incluir na outra", async () => {
-    removeAction.mockResolvedValue({
+  it("recusa na troca: avisa com a mensagem do servidor (a tarefa continua na sprint de origem)", async () => {
+    moveAction.mockResolvedValue({
       status: "error",
       message: "Esta sprint já foi encerrada ou cancelada.",
     });
@@ -148,27 +150,14 @@ describe("TaskSprintField: trocar de sprint", () => {
         "Esta sprint já foi encerrada ou cancelada.",
       ),
     );
+    expect(removeAction).not.toHaveBeenCalled();
     expect(addAction).not.toHaveBeenCalled();
-  });
-
-  it("recusa ao incluir depois de remover: avisa que a tarefa ficou no backlog", async () => {
-    removeAction.mockResolvedValue({ status: "success", message: "Saiu." });
-    addAction.mockResolvedValue({
-      status: "error",
-      message: "Só tarefas principais abertas e sem sprint entram numa sprint.",
-    });
-    setup(info({ current: alfa }));
-    await choose("Sprint Beta (Planejada)");
-    await waitFor(() => expect(toast.error).toHaveBeenCalled());
-    expect(toast.error.mock.calls[0]![0]).toContain(
-      "Só tarefas principais abertas e sem sprint entram numa sprint.",
-    );
-    expect(toast.error.mock.calls[0]![0]).toContain("voltou ao backlog");
   });
 
   it("escolher a mesma sprint não faz nada", async () => {
     setup(info({ current: alfa }));
     await choose("Sprint Alfa (Em andamento)");
+    expect(moveAction).not.toHaveBeenCalled();
     expect(removeAction).not.toHaveBeenCalled();
     expect(addAction).not.toHaveBeenCalled();
   });

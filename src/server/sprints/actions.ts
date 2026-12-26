@@ -7,6 +7,7 @@ import {
   cancelSprintSchema,
   closeSprintSchema,
   createSprintSchema,
+  moveTaskSprintSchema,
   planTasksSchema,
   reorderBacklogSchema,
   startSprintSchema,
@@ -27,6 +28,7 @@ import {
 import {
   addTasksToSprint,
   createSprint,
+  moveTaskToSprint,
   removeTasksFromSprint,
   reorderBacklog,
   updateSprint,
@@ -92,6 +94,18 @@ export async function removeTasksFromSprintAction(
     planTasksSchema,
     removeTasksFromSprint,
     "Tarefas devolvidas ao backlog.",
+  );
+}
+
+export async function moveTaskToSprintAction(
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  return run(
+    formData,
+    moveTaskSprintSchema,
+    moveTaskToSprint,
+    "Tarefa movida de sprint.",
   );
 }
 

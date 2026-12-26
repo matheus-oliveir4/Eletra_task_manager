@@ -12,6 +12,7 @@ import { db } from "@/server/db";
 import { FORBIDDEN_MESSAGE, NOT_FOUND_MESSAGE } from "@/server/errors";
 import {
   addTasksToSprintAction,
+  moveTaskToSprintAction,
   removeTasksFromSprintAction,
   reorderBacklogAction,
 } from "@/server/sprints/actions";
@@ -545,5 +546,152 @@ describe("reorderBacklogAction (R2)", () => {
       message: FORBIDDEN_MESSAGE,
     });
     expect(await titles(w)).toEqual(["A", "B", "C"]);
+  });
+});
+
+describe("moveTaskToSprintAction (troca atômica de sprint)", () => {
+  const swap = (from: string, to: string, task: { id: string }) =>
+    moveTaskToSprintAction(
+      IDLE,
+      form({ taskId: task.id, fromSprintId: from, toSprintId: to }),
+    );
+
+  it("fecha a participação na origem (RETURNED) e abre na destino, com as auditorias", async () => {
+    const w = await world();
+    const from = await w.sprint("Origem");
+    const to = await w.sprint("Destino");
+    await add(from.id, w.a);
+
+    const state = await swap(from.id, to.id, w.a);
+
+    expect(state).toMatchObject({
+      status: "success",
+      message: "Tarefa movida de sprint.",
+    });
+    const links = await openLinks(w.a.id);
+    expect(links).toHaveLength(1);
+    expect(links[0]).toMatchObject({ sprintId: to.id, addedById: w.editor.id });
+    const old = await db.sprintTask.findFirstOrThrow({
+      where: { taskId: w.a.id, sprintId: from.id },
+    });
+    expect(old).toMatchObject({
+      outcome: "RETURNED",
+      removedById: w.editor.id,
+    });
+    const events = await db.auditLog.findMany({
+      where: { entityId: w.a.id, action: "task.sprint" },
+      orderBy: { createdAt: "asc" },
+    });
+    expect(events.map((e) => (e.after as { event: string }).event)).toEqual([
+      "added",
+      "removed",
+      "added",
+    ]);
+  });
+
+  it("destino recusa: a tarefa continua na origem, nada é gravado", async () => {
+    const w = await world();
+    const from = await w.sprint("Origem");
+    const closed = await w.sprint("Fim", "CLOSED");
+    await add(from.id, w.a);
+
+    expect(await swap(from.id, closed.id, w.a)).toMatchObject({
+      status: "error",
+      message: SPRINT_CLOSED,
+    });
+
+    const links = await openLinks(w.a.id);
+    expect(links).toHaveLength(1);
+    expect(links[0]!.sprintId).toBe(from.id);
+    expect(
+      await db.auditLog.count({
+        where: { entityId: w.a.id, action: "task.sprint" },
+      }),
+    ).toBe(1);
+  });
+
+  it("destino de outro projeto: recusa como não planejável e a tarefa fica onde estava", async () => {
+    const w = await world();
+    const from = await w.sprint("Origem");
+    const foreign = await createSprint({
+      organizationId: w.organizationId,
+      projectId: w.other.id,
+      ownerId: w.manager.id,
+      name: "De outro projeto",
+    });
+    await add(from.id, w.a);
+
+    const state = await swap(from.id, foreign.id, w.a);
+
+    expect(state).toMatchObject({ status: "error" });
+    const links = await openLinks(w.a.id);
+    expect(links).toHaveLength(1);
+    expect(links[0]!.sprintId).toBe(from.id);
+  });
+
+  it("tarefa que não está na origem dá 'não encontrado' e nada muda", async () => {
+    const w = await world();
+    const from = await w.sprint("Origem");
+    const to = await w.sprint("Destino");
+    const third = await w.sprint("Terceira");
+    await add(third.id, w.a);
+
+    expect(await swap(from.id, to.id, w.a)).toMatchObject({
+      status: "error",
+      message: NOT_FOUND_MESSAGE,
+    });
+    expect((await openLinks(w.a.id))[0]!.sprintId).toBe(third.id);
+  });
+
+  it("origem e destino iguais são recusados", async () => {
+    const w = await world();
+    const from = await w.sprint("Origem");
+    await add(from.id, w.a);
+
+    expect(await swap(from.id, from.id, w.a)).toMatchObject({
+      status: "error",
+    });
+    expect(await openLinks(w.a.id)).toHaveLength(1);
+  });
+
+  it("leitora não troca; origem Encerrada recusa", async () => {
+    const w = await world();
+    const from = await w.sprint("Origem");
+    const to = await w.sprint("Destino");
+    await add(from.id, w.a);
+
+    actAs(w.viewer);
+    expect(await swap(from.id, to.id, w.a)).toMatchObject({
+      message: FORBIDDEN_MESSAGE,
+    });
+
+    actAs(w.editor);
+    await db.sprint.update({
+      where: { id: from.id },
+      data: { status: "CLOSED" },
+    });
+    expect(await swap(from.id, to.id, w.a)).toMatchObject({
+      message: SPRINT_CLOSED,
+    });
+  });
+
+  it("quem não vê o projeto recebe 'não encontrado'", async () => {
+    const w = await world();
+    const from = await w.sprint("Origem");
+    const to = await w.sprint("Destino");
+    await add(from.id, w.a);
+    actAs(w.outsider);
+    expect(await swap(from.id, to.id, w.a)).toMatchObject({
+      message: NOT_FOUND_MESSAGE,
+    });
+  });
+
+  it("entrada inválida (ids faltando) é recusada", async () => {
+    const w = await world();
+    expect(
+      await moveTaskToSprintAction(IDLE, form({ taskId: w.a.id })),
+    ).toMatchObject({
+      status: "error",
+    });
   });
 });

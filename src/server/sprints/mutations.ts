@@ -4,6 +4,7 @@ import { nameKey } from "@/lib/projects";
 import { moveInOrder } from "@/lib/sprints";
 import type {
   CreateSprintInput,
+  MoveTaskSprintInput,
   PlanTasksInput,
   ReorderBacklogInput,
   UpdateSprintInput,
@@ -15,6 +16,7 @@ import {
   lockProjectRow,
 } from "@/server/authz/project-access";
 import { lockTask, visibleTasksWhere } from "@/server/authz/task-access";
+import type { Prisma } from "@/generated/prisma/client";
 import { db } from "@/server/db";
 import {
   SPRINT_CLOSED_MESSAGE,
@@ -165,6 +167,77 @@ export async function updateSprint(
   return { id: sprint.id, projectId: project.id };
 }
 
+type SprintRow = { id: string; name: string; projectId: string };
+
+/** Núcleo de "incluir", dentro da transação, com a sprint e as tarefas já travadas. */
+async function includeTasks(
+  tx: Prisma.TransactionClient,
+  actor: Actor,
+  sprint: SprintRow,
+  taskIds: string[],
+  whileActive: boolean,
+) {
+  // Em ordem de id (taskIds já está ordenado), como o resto das travas.
+  for (const taskId of taskIds)
+    await lockTask(tx, taskId, { allowArchived: true });
+  const tasks = await tx.task.findMany({
+    where: { id: { in: taskIds }, organizationId: actor.organizationId },
+    select: {
+      id: true,
+      projectId: true,
+      parentId: true,
+      archivedAt: true,
+      number: true,
+      status: { select: { category: true } },
+      sprintLinks: { where: { removedAt: null }, select: { id: true } },
+    },
+  });
+  if (tasks.length !== taskIds.length) throw notFound();
+  for (const task of tasks) {
+    if (
+      task.projectId !== sprint.projectId ||
+      task.parentId !== null ||
+      task.archivedAt ||
+      task.status.category === "DONE" ||
+      task.status.category === "CANCELED"
+    )
+      throw invalidState(TASK_NOT_PLANNABLE);
+    if (task.sprintLinks.length > 0) throw invalidState(TASK_IN_OTHER_SPRINT);
+  }
+  await tx.sprintTask.createMany({
+    data: taskIds.map((taskId) => ({
+      organizationId: actor.organizationId,
+      sprintId: sprint.id,
+      taskId,
+      addedById: actor.id,
+    })),
+  });
+  await recordAudit(tx, {
+    organizationId: actor.organizationId,
+    actorId: actor.id,
+    action: "sprint.plan",
+    entityType: "sprint",
+    entityId: sprint.id,
+    after: {
+      added: tasks.map((task) => task.number).sort((a, b) => a - b),
+      whileActive,
+    },
+  });
+  for (const task of tasks)
+    await recordAudit(tx, {
+      organizationId: actor.organizationId,
+      actorId: actor.id,
+      action: "task.sprint",
+      entityType: "task",
+      entityId: task.id,
+      after: {
+        sprintId: sprint.id,
+        sprintName: sprint.name,
+        event: "added",
+      },
+    });
+}
+
 /** Incluir (R3): só tarefa principal aberta, do projeto da sprint e sem participação aberta. */
 export async function addTasksToSprint(
   actor: Actor,
@@ -190,72 +263,52 @@ export async function addTasksToSprint(
       });
       if (fresh.status === "CLOSED" || fresh.status === "CANCELED")
         throw invalidState(SPRINT_CLOSED_MESSAGE);
-      // Em ordem de id (taskIds já está ordenado), como o resto das travas.
-      for (const taskId of taskIds)
-        await lockTask(tx, taskId, { allowArchived: true });
-      const tasks = await tx.task.findMany({
-        where: { id: { in: taskIds }, organizationId: actor.organizationId },
-        select: {
-          id: true,
-          projectId: true,
-          parentId: true,
-          archivedAt: true,
-          number: true,
-          status: { select: { category: true } },
-          sprintLinks: { where: { removedAt: null }, select: { id: true } },
-        },
-      });
-      if (tasks.length !== taskIds.length) throw notFound();
-      for (const task of tasks) {
-        if (
-          task.projectId !== sprint.projectId ||
-          task.parentId !== null ||
-          task.archivedAt ||
-          task.status.category === "DONE" ||
-          task.status.category === "CANCELED"
-        )
-          throw invalidState(TASK_NOT_PLANNABLE);
-        if (task.sprintLinks.length > 0)
-          throw invalidState(TASK_IN_OTHER_SPRINT);
-      }
-      await tx.sprintTask.createMany({
-        data: taskIds.map((taskId) => ({
-          organizationId: actor.organizationId,
-          sprintId: sprint.id,
-          taskId,
-          addedById: actor.id,
-        })),
-      });
-      await recordAudit(tx, {
-        organizationId: actor.organizationId,
-        actorId: actor.id,
-        action: "sprint.plan",
-        entityType: "sprint",
-        entityId: sprint.id,
-        after: {
-          added: tasks.map((task) => task.number).sort((a, b) => a - b),
-          whileActive: fresh.status === "ACTIVE",
-        },
-      });
-      for (const task of tasks)
-        await recordAudit(tx, {
-          organizationId: actor.organizationId,
-          actorId: actor.id,
-          action: "task.sprint",
-          entityType: "task",
-          entityId: task.id,
-          after: {
-            sprintId: sprint.id,
-            sprintName: sprint.name,
-            event: "added",
-          },
-        });
+      await includeTasks(tx, actor, sprint, taskIds, fresh.status === "ACTIVE");
     });
   } catch (error) {
     if (isUniqueViolation(error)) throw invalidState(TASK_IN_OTHER_SPRINT);
     throw error;
   }
   return { id: sprint.id, projectId: sprint.projectId };
+}
+
+/** Núcleo de "remover", dentro da transação, com a sprint e as tarefas já travadas. */
+async function excludeTasks(
+  tx: Prisma.TransactionClient,
+  actor: Actor,
+  sprint: SprintRow,
+  taskIds: string[],
+) {
+  const result = await tx.sprintTask.updateMany({
+    where: { sprintId: sprint.id, taskId: { in: taskIds }, removedAt: null },
+    data: {
+      removedAt: new Date(),
+      removedById: actor.id,
+      outcome: "RETURNED",
+    },
+  });
+  if (result.count !== taskIds.length) throw notFound();
+  await recordAudit(tx, {
+    organizationId: actor.organizationId,
+    actorId: actor.id,
+    action: "sprint.unplan",
+    entityType: "sprint",
+    entityId: sprint.id,
+    after: { removedTaskIds: taskIds },
+  });
+  for (const taskId of taskIds)
+    await recordAudit(tx, {
+      organizationId: actor.organizationId,
+      actorId: actor.id,
+      action: "task.sprint",
+      entityType: "task",
+      entityId: taskId,
+      after: {
+        sprintId: sprint.id,
+        sprintName: sprint.name,
+        event: "removed",
+      },
+    });
 }
 
 /** Remover (R3): fecha a participação com RETURNED; a tarefa volta ao backlog na posição que tinha. */
@@ -279,38 +332,60 @@ export async function removeTasksFromSprint(
       throw invalidState(SPRINT_CLOSED_MESSAGE);
     for (const taskId of taskIds)
       await lockTask(tx, taskId, { allowArchived: true });
-    const result = await tx.sprintTask.updateMany({
-      where: { sprintId: sprint.id, taskId: { in: taskIds }, removedAt: null },
-      data: {
-        removedAt: new Date(),
-        removedById: actor.id,
-        outcome: "RETURNED",
-      },
-    });
-    if (result.count !== taskIds.length) throw notFound();
-    await recordAudit(tx, {
-      organizationId: actor.organizationId,
-      actorId: actor.id,
-      action: "sprint.unplan",
-      entityType: "sprint",
-      entityId: sprint.id,
-      after: { removedTaskIds: taskIds },
-    });
-    for (const taskId of taskIds)
-      await recordAudit(tx, {
-        organizationId: actor.organizationId,
-        actorId: actor.id,
-        action: "task.sprint",
-        entityType: "task",
-        entityId: taskId,
-        after: {
-          sprintId: sprint.id,
-          sprintName: sprint.name,
-          event: "removed",
-        },
-      });
+    await excludeTasks(tx, actor, sprint, taskIds);
   });
   return { id: sprint.id, projectId: sprint.projectId };
+}
+
+/**
+ * Trocar a tarefa de uma sprint para outra (R3) numa transação só: ou ela sai de uma e entra na outra, ou nada
+ * muda. Exige planejar nas duas; as duas travadas em ordem de id, como o resto.
+ */
+export async function moveTaskToSprint(
+  actor: Actor,
+  input: MoveTaskSprintInput,
+): Promise<SprintRef> {
+  const from = await loadSprint(actor, input.fromSprintId);
+  const to = await loadSprint(actor, input.toSprintId);
+  for (const { target } of [from, to]) {
+    if (target.archived) throw invalidState(PROJECT_ARCHIVED_MESSAGE);
+    authorize(actor, "sprint.plan", target);
+  }
+  for (const { sprint } of [from, to])
+    if (sprint.status === "CLOSED" || sprint.status === "CANCELED")
+      throw invalidState(SPRINT_CLOSED_MESSAGE);
+  const taskIds = [input.taskId];
+  const visible = await db.task.count({
+    where: { AND: [{ id: input.taskId }, visibleTasksWhere(actor)] },
+  });
+  if (visible !== 1) throw notFound();
+  try {
+    await db.$transaction(async (tx) => {
+      const sprints = [from.sprint, to.sprint].sort((x, y) =>
+        x.id < y.id ? -1 : 1,
+      );
+      for (const sprint of sprints) await lockSprint(tx, sprint.id);
+      const fresh = await tx.sprint.findMany({
+        where: { id: { in: sprints.map((sprint) => sprint.id) } },
+        select: { id: true, status: true },
+      });
+      for (const row of fresh)
+        if (row.status === "CLOSED" || row.status === "CANCELED")
+          throw invalidState(SPRINT_CLOSED_MESSAGE);
+      await excludeTasks(tx, actor, from.sprint, taskIds);
+      await includeTasks(
+        tx,
+        actor,
+        to.sprint,
+        taskIds,
+        fresh.find((row) => row.id === to.sprint.id)?.status === "ACTIVE",
+      );
+    });
+  } catch (error) {
+    if (isUniqueViolation(error)) throw invalidState(TASK_IN_OTHER_SPRINT);
+    throw error;
+  }
+  return { id: to.sprint.id, projectId: to.sprint.projectId };
 }
 
 /** Reordenar o backlog (R2): renumera tudo de 1 a n (a ordem exibida) e aplica o movimento. */

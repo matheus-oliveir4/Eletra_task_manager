@@ -46,6 +46,18 @@ export const planTasksSchema = z.object({
 });
 export type PlanTasksInput = z.infer<typeof planTasksSchema>;
 
+export const moveTaskSprintSchema = z
+  .object({
+    taskId: idSchema,
+    fromSprintId: idSchema,
+    toSprintId: idSchema,
+  })
+  .refine((value) => value.fromSprintId !== value.toSprintId, {
+    path: ["toSprintId"],
+    message: "Escolha uma sprint diferente da atual.",
+  });
+export type MoveTaskSprintInput = z.infer<typeof moveTaskSprintSchema>;
+
 export const reorderBacklogSchema = z.object({
   projectId: idSchema,
   taskId: idSchema,

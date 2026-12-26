@@ -10,6 +10,7 @@ import { formatDate } from "@/lib/dates";
 import { SPRINT_OUTCOME_LABELS, SPRINT_STATUS_LABELS } from "@/lib/sprints";
 import {
   addTasksToSprintAction,
+  moveTaskToSprintAction,
   removeTasksFromSprintAction,
 } from "@/server/sprints/actions";
 import type { TaskSprintInfo } from "@/server/sprints/queries";
@@ -24,10 +25,18 @@ function planData(sprintId: string, taskId: string) {
   return data;
 }
 
+function moveData(fromSprintId: string, toSprintId: string, taskId: string) {
+  const data = new FormData();
+  data.set("taskId", taskId);
+  data.set("fromSprintId", fromSprintId);
+  data.set("toSprintId", toSprintId);
+  return data;
+}
+
 /**
  * Sprint da tarefa em Detalhes: a atual (link para a página dela) ou Backlog, e o histórico das anteriores com o
- * resultado. Quem planeja (`sprint.plan`) troca pelo campo: sair de uma sprint e entrar em outra são duas ações do
- * servidor, nessa ordem; se a inclusão for recusada depois de a tarefa sair, o aviso diz que ela voltou ao backlog.
+ * resultado. Quem planeja (`sprint.plan`) troca pelo campo; de uma sprint para outra é uma só ação do servidor
+ * (atômica): se o destino recusar, a tarefa continua na sprint de origem.
  */
 export function TaskSprintField({
   projectId,
@@ -48,31 +57,23 @@ export function TaskSprintField({
     startTransition(async () => {
       setShown(next);
       try {
-        if (current) {
-          const left = await removeTasksFromSprintAction(
-            IDLE_STATE,
-            planData(current.id, taskId),
-          );
-          if (left.status === "error") {
-            toast.error(left.message);
-            return;
-          }
-          if (!next) {
-            if (left.status === "success") toast.success(left.message);
-            return;
-          }
-        }
-        const joined = await addTasksToSprintAction(
-          IDLE_STATE,
-          planData(next, taskId),
-        );
-        if (joined.status === "error")
-          toast.error(
-            current
-              ? `${joined.message} A tarefa voltou ao backlog.`
-              : joined.message,
-          );
-        else if (joined.status === "success") toast.success(joined.message);
+        const result =
+          current && next
+            ? await moveTaskToSprintAction(
+                IDLE_STATE,
+                moveData(current.id, next, taskId),
+              )
+            : current
+              ? await removeTasksFromSprintAction(
+                  IDLE_STATE,
+                  planData(current.id, taskId),
+                )
+              : await addTasksToSprintAction(
+                  IDLE_STATE,
+                  planData(next, taskId),
+                );
+        if (result.status === "error") toast.error(result.message);
+        else if (result.status === "success") toast.success(result.message);
       } catch {
         toast.error(FAILED);
       }

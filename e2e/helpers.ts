@@ -464,7 +464,41 @@ export async function createSprintViaUi(
   await dialog.getByLabel("Hora de término").fill(sprint.endTime ?? "18:00");
   await dialog.getByRole("button", { name: "Criar sprint" }).click();
   await expect(dialog).toBeHidden({ timeout: 15_000 });
+  // O nome é um link, na tabela (desktop) ou no cartão (celular); só o visível entra na árvore de acessibilidade.
   await expect(
-    page.getByRole("table").getByText(sprint.name, { exact: true }),
+    page.getByRole("link", { name: sprint.name, exact: true }),
   ).toBeVisible();
+}
+
+/** Marca a tarefa no Backlog e a inclui na sprint pelo menu "Adicionar à sprint…". */
+export async function addTaskToSprintViaUi(
+  page: Page,
+  projectId: string,
+  taskTitle: string,
+  sprintName: string,
+) {
+  await page.goto(`/projetos/${projectId}/backlog`);
+  // Linha da tabela (desktop) ou cartão (celular): só o que está visível tem a caixa na árvore de acessibilidade.
+  const row = page
+    .locator("tr, li")
+    .filter({ hasText: taskTitle })
+    .filter({ has: page.getByRole("checkbox") });
+  await row.getByRole("checkbox").click();
+  await page.getByRole("button", { name: "Adicionar à sprint…" }).click();
+  await page.getByRole("button", { name: new RegExp(sprintName) }).click();
+  await expect(row).toHaveCount(0);
+}
+
+/** Abre a página da sprint pelo link da lista e devolve o id dela (da URL). */
+export async function openSprintViaUi(
+  page: Page,
+  projectId: string,
+  sprintName: string,
+) {
+  await page.goto(`/projetos/${projectId}/sprints`);
+  await page.getByRole("link", { name: sprintName }).first().click();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(
+    sprintName,
+  );
+  return new URL(page.url()).pathname.split("/").at(-1)!;
 }

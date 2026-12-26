@@ -169,6 +169,25 @@ function describeDependency(added: boolean, snapshot: Snapshot): string[] {
   }
 }
 
+/** Eventos `task.sprint`: a tarefa entrou, saiu, foi transferida ou a sprint terminou (6a). */
+function describeSprint(after: Snapshot): string[] {
+  const name = text(after?.sprintName);
+  switch (after?.event) {
+    case "added":
+      return [`Entrou na sprint ${name}`];
+    case "removed":
+      return [`Saiu da sprint ${name}`];
+    case "closed":
+      return [`Sprint ${name} encerrada`];
+    case "canceled":
+      return [`Sprint ${name} cancelada`];
+    case "transferred":
+      return [`Transferida da sprint ${name} para ${text(after.toSprintName)}`];
+    default:
+      return ["Sprint alterada"];
+  }
+}
+
 /**
  * Frases da linha do tempo para uma entrada de auditoria da tarefa (D16). Ações desconhecidas viram
  * "Tarefa alterada", para a linha do tempo nunca quebrar com uma ação nova.
@@ -253,6 +272,8 @@ export function describeTaskChange(
         action === "task.dependency.add",
         action === "task.dependency.add" ? after : before,
       );
+    case "task.sprint":
+      return describeSprint(after);
     case "task.fieldValue":
       return [
         arrow(

@@ -1,9 +1,12 @@
 import { expect, test } from "@playwright/test";
 import {
+  chooseOption,
   createProjectViaUi,
   createSpaceViaMaster,
   createSprintViaUi,
   createTaskViaUi,
+  openTab,
+  openTask,
   person,
   shareWithPerson,
   signedInUser,
@@ -354,6 +357,80 @@ test("encerrar e cancelar: decidir cada pendência, ver o resultado e proteger q
   await expect(
     b.page.getByRole("heading", { name: "Sprint não encontrada" }),
   ).toBeVisible();
+
+  await a.context.close();
+  await b.context.close();
+});
+
+test("tarefa: campo Sprint em Detalhes, troca de sprint e eventos na Atividade", async ({
+  browser,
+}, testInfo) => {
+  test.setTimeout(300_000);
+  const retry = testInfo.retry;
+  const owner = person("E2E6107", retry, "Ana Gestora Campo");
+  const viewer = person("E2E6108", retry, "Caio Leitor Campo");
+  const space = `Espaço Campo Sprint R${retry}`;
+
+  const a = await signedInUser(browser, owner, "MEMBER");
+  const b = await signedInUser(browser, viewer, "MEMBER");
+  await createSpaceViaMaster(browser, space);
+  const id = await createProjectViaUi(
+    a.page,
+    `Projeto Campo Sprint R${retry}`,
+    space,
+  );
+  await shareWithPerson(a.page, id, viewer, "VIEW");
+  const page = a.page;
+  const number = await createTaskViaUi(page, id, { title: "Tarefa de troca" });
+  await createSprintViaUi(page, id, { name: "Sprint X" });
+  await createSprintViaUi(page, id, {
+    name: "Sprint Y",
+    startDate: "2027-02-01",
+    endDate: "2027-02-12",
+  });
+
+  // No backlog: o campo existe, mesmo sem sprint.
+  await openTask(page, id, number);
+  const field = page.getByRole("combobox", { name: "Sprint" });
+  await expect(field).toContainText("Backlog (sem sprint)");
+
+  // Entrar numa sprint e depois trocar de sprint.
+  await chooseOption(page, field, "Sprint X (Planejada)");
+  await expect(field).toContainText("Sprint X");
+  await expect(page.getByRole("link", { name: "Sprint X" })).toBeVisible();
+  await chooseOption(page, field, "Sprint Y (Planejada)");
+  await expect(field).toContainText("Sprint Y");
+  await expect(page.getByRole("link", { name: "Sprint Y" })).toBeVisible();
+  // A anterior fica no histórico, com o resultado.
+  await page.reload();
+  await expect(
+    page.getByRole("list", { name: "Histórico de sprints" }),
+  ).toContainText("Sprint X");
+  await expect(
+    page.getByRole("list", { name: "Histórico de sprints" }),
+  ).toContainText("Voltou ao backlog");
+
+  await openTab(page, "Atividade");
+  const activity = page.getByRole("tabpanel");
+  await expect(activity).toContainText("Entrou na sprint Sprint X");
+  await expect(activity).toContainText("Saiu da sprint Sprint X");
+  await expect(activity).toContainText("Entrou na sprint Sprint Y");
+
+  // Voltar ao backlog pelo campo.
+  await openTab(page, "Detalhes");
+  await chooseOption(
+    page,
+    page.getByRole("combobox", { name: "Sprint" }),
+    "Backlog (sem sprint)",
+  );
+  await expect(page.getByRole("combobox", { name: "Sprint" })).toContainText(
+    "Backlog (sem sprint)",
+  );
+
+  // Quem só vê enxerga a sprint (ou o backlog), sem poder trocar.
+  await openTask(b.page, id, number);
+  await expect(b.page.getByText("Backlog", { exact: true })).toBeVisible();
+  await expect(b.page.getByRole("combobox", { name: "Sprint" })).toHaveCount(0);
 
   await a.context.close();
   await b.context.close();

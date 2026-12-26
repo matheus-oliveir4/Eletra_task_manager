@@ -101,18 +101,16 @@ export function CloseSprintForm({
       }}
     >
       {failure && !failure.fieldErrors ? <FormMessage state={failure} /> : null}
-      <dl
-        role="group"
-        aria-label="Resumo da sprint"
-        className="flex flex-wrap gap-x-8 gap-y-2 text-sm"
-      >
-        {summaryStats.map(([label, value]) => (
-          <div key={label} className="grid gap-0.5">
-            <dt className="text-muted-foreground">{label}</dt>
-            <dd className="text-lg font-semibold tabular-nums">{value}</dd>
-          </div>
-        ))}
-      </dl>
+      <div role="group" aria-label="Resumo da sprint">
+        <dl className="flex flex-wrap gap-x-8 gap-y-2 text-sm">
+          {summaryStats.map(([label, value]) => (
+            <div key={label} className="grid gap-0.5">
+              <dt className="text-muted-foreground">{label}</dt>
+              <dd className="text-lg font-semibold tabular-nums">{value}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
       <section aria-labelledby="pendencias-titulo" className="grid gap-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2

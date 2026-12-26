@@ -114,6 +114,14 @@ describe("prepareSprintGroups", () => {
     expect(parent.subtasks[0].can).toEqual(none);
   });
 
+  it("não repete o selo da sprint em cada linha: a página já é dessa sprint", () => {
+    const sprint = { id: "sp1", name: "Sprint 12", status: "ACTIVE" as const };
+    const [only] = rowsOf(
+      prepareSprintGroups([group([row("a", { sprint })])], options),
+    );
+    expect(only.sprint).toBeNull();
+  });
+
   it("editável mantém as permissões como vieram e não altera a entrada", () => {
     const input = [group([row("a")])];
     const [only] = rowsOf(prepareSprintGroups(input, options));

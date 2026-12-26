@@ -5,6 +5,7 @@ import {
   backlogFlags,
   isSprintOverdue,
   type BacklogFlags,
+  type SprintOutcome,
   type SprintStatus,
 } from "@/lib/sprints";
 import { authorize, can, type Actor } from "@/server/authz/policy";
@@ -476,4 +477,80 @@ export async function listPlannableSprints(
         a.id.localeCompare(b.id),
     )
     .map(({ id, name, status }) => ({ id, name, status }));
+}
+
+export type TaskSprintInfo = {
+  /** Só tarefa principal participa de sprint; subtarefa não mostra o campo. */
+  applicable: boolean;
+  /** Sprint da participação aberta; null = backlog. */
+  current: SprintSummary | null;
+  /** Participações já fechadas, da mais recente para a mais antiga, com o resultado. */
+  history: Array<{
+    id: string;
+    sprintId: string;
+    name: string;
+    outcome: SprintOutcome;
+    at: Date;
+  }>;
+  /** Para quem troca de sprint: Planejadas e Em andamento; vazia para quem não troca. */
+  options: SprintSummary[];
+  canChange: boolean;
+};
+
+/**
+ * Sprint atual e histórico de uma tarefa para o detalhe. O acesso à tarefa já foi verificado por quem chama
+ * (`getTaskDetail`); aqui só se lê a participação dela e, se `canChange`, as sprints de destino.
+ */
+export async function getTaskSprintInfo(input: {
+  taskId: string;
+  projectId: string;
+  organizationId: string;
+  applicable: boolean;
+  canChange: boolean;
+}): Promise<TaskSprintInfo> {
+  if (!input.applicable)
+    return {
+      applicable: false,
+      current: null,
+      history: [],
+      options: [],
+      canChange: false,
+    };
+  const [links, options] = await Promise.all([
+    db.sprintTask.findMany({
+      where: { taskId: input.taskId, organizationId: input.organizationId },
+      orderBy: [{ addedAt: "desc" }, { id: "desc" }],
+      select: {
+        id: true,
+        removedAt: true,
+        outcome: true,
+        sprint: { select: { id: true, name: true, status: true } },
+      },
+    }),
+    input.canChange
+      ? listPlannableSprints(input.projectId, input.organizationId)
+      : [],
+  ]);
+  const open = links.find((link) => link.removedAt === null);
+  return {
+    applicable: true,
+    current: open?.sprint ?? null,
+    history: links
+      .filter(
+        (
+          link,
+        ): link is typeof link & { removedAt: Date; outcome: SprintOutcome } =>
+          link.removedAt !== null && link.outcome !== null,
+      )
+      .sort((a, b) => b.removedAt.getTime() - a.removedAt.getTime())
+      .map((link) => ({
+        id: link.id,
+        sprintId: link.sprint.id,
+        name: link.sprint.name,
+        outcome: link.outcome,
+        at: link.removedAt,
+      })),
+    options,
+    canChange: input.canChange,
+  };
 }

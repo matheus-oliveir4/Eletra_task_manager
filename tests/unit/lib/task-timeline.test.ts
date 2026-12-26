@@ -262,6 +262,38 @@ describe("describeTaskChange", () => {
     ]);
   });
 
+  it("eventos da sprint: entrou, saiu, transferida, encerrada e cancelada", () => {
+    const at = (event: string, extra: Record<string, unknown> = {}) =>
+      describeTaskChange("task.sprint", null, {
+        sprintId: "s1",
+        sprintName: "Sprint 12",
+        event,
+        ...extra,
+      });
+    expect(at("added")).toEqual(["Entrou na sprint Sprint 12"]);
+    expect(at("removed")).toEqual(["Saiu da sprint Sprint 12"]);
+    expect(at("closed")).toEqual(["Sprint Sprint 12 encerrada"]);
+    expect(at("canceled")).toEqual(["Sprint Sprint 12 cancelada"]);
+    expect(
+      at("transferred", { toSprintId: "s2", toSprintName: "Sprint 13" }),
+    ).toEqual(["Transferida da sprint Sprint 12 para Sprint 13"]);
+  });
+
+  it("evento de sprint desconhecido ou sem nome não quebra", () => {
+    expect(
+      describeTaskChange("task.sprint", null, {
+        sprintId: "s1",
+        event: "novo",
+      }),
+    ).toEqual(["Sprint alterada"]);
+    expect(describeTaskChange("task.sprint", null, { event: "added" })).toEqual(
+      ["Entrou na sprint —"],
+    );
+    expect(describeTaskChange("task.sprint", null, null)).toEqual([
+      "Sprint alterada",
+    ]);
+  });
+
   it("ação desconhecida não quebra a linha do tempo", () => {
     expect(describeTaskChange("task.algo", null, null)).toEqual([
       "Tarefa alterada",

@@ -1,9 +1,13 @@
 import { expect, test } from "@playwright/test";
 import {
+  addTaskToSprintViaUi,
   chooseOption,
   createProjectViaUi,
   createSpaceViaMaster,
+  createSprintViaUi,
+  createTaskViaUi,
   MASTER_STATE,
+  openSprintViaUi,
   openTab,
   seedTask03bViaUi,
   seedTaskDetailViaUi,
@@ -14,6 +18,7 @@ test.use({ storageState: MASTER_STATE });
 /** Um projeto do master com uma tarefa completa (inclusive a 03b), para conferir as telas no celular. */
 let projectId = "";
 let taskNumber = 0;
+let sprintId = "";
 test.beforeAll(async ({ browser }) => {
   // Muitas telas compiladas na hora no `next dev`.
   test.setTimeout(180_000);
@@ -28,6 +33,16 @@ test.beforeAll(async ({ browser }) => {
   );
   taskNumber = await seedTaskDetailViaUi(page, projectId);
   await seedTask03bViaUi(page, projectId, taskNumber);
+  // Uma sprint com uma tarefa, para auditar a página da sprint e a tela de encerrar com pendência.
+  await createTaskViaUi(page, projectId, { title: "Tarefa da sprint" });
+  await createSprintViaUi(page, projectId, { name: "Sprint Auditoria" });
+  await addTaskToSprintViaUi(
+    page,
+    projectId,
+    "Tarefa da sprint",
+    "Sprint Auditoria",
+  );
+  sprintId = await openSprintViaUi(page, projectId, "Sprint Auditoria");
   await context.close();
 });
 
@@ -47,6 +62,14 @@ const PATHS: [string, () => string][] = [
   ["/projetos/[id]/tarefas", () => `/projetos/${projectId}/tarefas`],
   ["/projetos/[id]/backlog", () => `/projetos/${projectId}/backlog`],
   ["/projetos/[id]/sprints", () => `/projetos/${projectId}/sprints`],
+  [
+    "/projetos/[id]/sprints/[sprintId]",
+    () => `/projetos/${projectId}/sprints/${sprintId}`,
+  ],
+  [
+    "/projetos/[id]/sprints/[sprintId]/encerrar",
+    () => `/projetos/${projectId}/sprints/${sprintId}/encerrar`,
+  ],
   ["/projetos/[id]/tarefas/nova", () => `/projetos/${projectId}/tarefas/nova`],
   [
     "/projetos/[id]/tarefas/[numero]",
@@ -95,8 +118,10 @@ test("painel da tarefa no celular ocupa a tela e nenhuma aba rola na horizontal"
   await page.locator(`a[data-tarefa="${taskNumber}"]:visible`).first().click();
   const panel = page.getByRole("dialog");
   await expect(panel).toBeVisible({ timeout: 20_000 });
-  expect((await panel.boundingBox())?.width).toBe(
+  // O navegador devolve a largura com fração (411,99998 em vez de 412).
+  expect((await panel.boundingBox())?.width ?? 0).toBeCloseTo(
     page.viewportSize()?.width ?? 0,
+    0,
   );
   for (const name of [
     "Detalhes",

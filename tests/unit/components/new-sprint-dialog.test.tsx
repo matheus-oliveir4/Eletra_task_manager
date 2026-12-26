@@ -126,8 +126,14 @@ describe("NewSprintDialog", () => {
     await userEvent.click(
       within(dialog).getByRole("button", { name: "Criar sprint" }),
     );
-    const name = await within(dialog).findByLabelText("Nome");
-    await waitFor(() => expect(name).toHaveAttribute("aria-invalid", "true"));
+    // O campo é remontado quando os valores voltam do servidor: a consulta é refeita a cada tentativa.
+    await waitFor(() =>
+      expect(within(dialog).getByLabelText("Nome")).toHaveAttribute(
+        "aria-invalid",
+        "true",
+      ),
+    );
+    const name = within(dialog).getByLabelText("Nome");
     expect(
       within(dialog).getByText(
         "Já existe uma sprint com esse nome neste projeto.",

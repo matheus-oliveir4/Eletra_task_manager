@@ -39,8 +39,8 @@ arquivos e a seção da etapa atual). Regras de layout L1 a L9 no `AGENTS.md`; c
 | 1 | Schema, migration, política `sprint.*`, varredura, fixtures | concluída (CI verde, migration em `eletra_hml`) |
 | 2 | Servidor: sprints, planejamento e backlog | concluída (CI verde) |
 | 3 | Servidor: iniciar, encerrar e cancelar | concluída (CI verde) |
-| 4 | Telas Backlog e Sprints | implementada; aguardando CI e validação da pessoa no Preview |
-| 5 | Página da sprint, Encerrar, campo na tarefa, filtro e agrupamento | a fazer |
+| 4 | Telas Backlog e Sprints | implementada; validada pela pessoa no Preview; CI vermelho por 2 testes E2E frágeis (corrigidos na Etapa 5) |
+| 5 | Página da sprint, Encerrar, campo na tarefa, filtro e agrupamento | implementada; aguardando CI e validação da pessoa no Preview |
 | 6 | Fechamento | a fazer |
 
 - 2026-12-19: especificação e plano aprovados e publicados. Etapa 1 iniciada.
@@ -82,10 +82,32 @@ arquivos e a seção da etapa atual). Regras de layout L1 a L9 no `AGENTS.md`; c
   linhas novas de a11y (claro e escuro) e celular. Capturas conferidas (desktop e celular, claro e escuro).
   Reaproveitar na Etapa 5: `SprintForm` (genérico: `action`, `hidden`, `initial`; usar `updateSprintAction` com
   `sprintId` e `version`), `SprintStatusBadge`, `AddToSprintMenu`, `createSprintViaUi` em `e2e/helpers.ts`.
-- **Próximo passo:** conferir o CI da Etapa 4 (UM `gh run view`, sem esperar), a pessoa valida no Preview e, depois,
-  Etapa 5 (página da sprint, Encerrar, campo na tarefa, filtro e agrupamento). Na Etapa 5, o nome da sprint na lista
-  passa a ser link para a página dela (hoje é texto, a rota ainda não existe). CI lento (E2E ~12 min com `next dev`,
-  1 worker): ideias em conversa, ainda sem tarefa: reporter `list`, E2E com `next start`, jobs em paralelo.
+- 2026-12-25: **CI da Etapa 4 vermelho** (`b8fd5f9`, E2E; lint, formato, typecheck e `npm test` passaram). Causas, as
+  duas de teste e não de produto: (1) `backlog.spec.ts` buscava `Reordenar T-3`, `T-1` e `Selecionar T-2`, mas o
+  número da tarefa é único **na organização** (`@@unique([organizationId, number])`), então só dava T-3 em banco
+  vazio (passava local rodando o arquivo sozinho; no CI, depois de 30 testes, o botão nunca existia e o teste estourou
+  os 240 s nas duas tentativas) → agora acha a linha pelo título (`rowOf`); (2) `responsive.spec.ts` comparava a
+  largura do painel com `toBe(412)` e o navegador devolveu 411,99998 (passou na retentativa) → `toBeCloseTo(…, 0)`.
+- 2026-12-25: **Etapa 5 implementada** (commits `63e0b81`, `011b9fe`, `166923a`, `2bcac44` e o do campo Sprint).
+  Task 5.1: filtro `?sprint=` (`backlog` ou id) e `?agrupar=sprint` na lista (grupos: Em andamento, Planejadas por
+  início, "Backlog" por último), `SprintBadge` e sinalizadores nas linhas e cartões, componente compartilhado
+  `TaskListView`. Task 5.2: `getSprintPage`, rota `projetos/[id]/sprints/[sprintId]` (cabeçalho, indicadores, "Mais
+  ações", editar, iniciar com confirmação de atraso, lista reaproveitada; só leitura em sprint Encerrada, Cancelada ou
+  projeto arquivado). Task 5.3: `getCloseSprintPage` e `.../encerrar` (decisão por pendência: voltar ao backlog ou
+  transferir; `?acao=cancelar`). Task 5.4: campo Sprint no detalhe da tarefa (`TaskSprintField`, histórico) e eventos
+  `task.sprint` na atividade. Sem migration. Telas de a11y e celular (sem rolagem horizontal) já cobrem a página da
+  sprint e o Encerrar. Verificação do fechamento: lint, typecheck, format:check e build verdes; testes unitários e de
+  integração dos módulos tocados e E2E `sprints` (4), `backlog` (3), `tasks`, `list-columns`, a11y e responsive das
+  rotas novas. Capturas de desktop conferidas; **as de celular só passaram pelo teste de rolagem, sem olhar a olho**.
+  Desvios: o link de tarefa na página da sprint abre a página inteira (não o painel); sem `error.tsx` por rota; a
+  sprint não é criada a partir da página dela; o campo Sprint na tarefa remove e depois inclui (duas actions, não
+  atômico: se a inclusão falhar, a tarefa volta ao backlog e o aviso diz isso).
+- **Próximo passo:** conferir o CI da Etapa 5 (UM `gh run view`, sem esperar), a pessoa valida no Preview (página da
+  sprint, Encerrar e Cancelar, tarefas agrupadas por sprint, campo Sprint no detalhe e na atividade) e, depois,
+  Etapa 6 (fechamento: tabela dos 16 critérios, axe e 1366×768/390×844 nas 4 telas, exceções em `layout.md`,
+  conferir a migration em `eletra_hml`, verificação final; parar e perguntar sobre a 06b). CI lento (E2E ~20 min
+  com `next dev`, 1 worker): ideias em conversa, ainda sem tarefa: reporter `list`, E2E com `next start`, jobs em
+  paralelo.
 
 ## Pendências e lições
 
@@ -130,3 +152,12 @@ arquivos e a seção da etapa atual). Regras de layout L1 a L9 no `AGENTS.md`; c
 - E2E: ler a ordem das linhas logo depois de `reload` exige esperar o primeiro link da tabela (`order()` em
   `backlog.spec.ts`); `useEffect` com `setState` falha no lint (`react-hooks/set-state-in-effect`): chamar o callback
   dentro da action embrulhada em `useToastAction`.
+- **E2E nunca fixa o número da tarefa** (`T-1`, `T-3`): é da organização e depende do que rodou antes no CI; achar a
+  linha pelo título e usar `/^Reordenar T-\d+$/`. Medidas do navegador têm fração: comparar com `toBeCloseTo`.
+- React 19 limpa o formulário depois de `<form action>`, mesmo com erro: nos formulários que precisam manter o que a
+  pessoa digitou (Encerrar), usar `onSubmit` manual e `startTransition(() => formAction(data))`.
+- axe `dlitem`: `<dl role="group">` com `<div>` filho é recusado; embrulhar a `dl` num `div role="group"`.
+- `task-scope-scan` também recusa o texto de tipo indexado `X["sprint"]` fora dos arquivos permitidos: usar o alias
+  `SprintDetails`. `page-width-scan` exige que o `loading.tsx` de cada rota nova use `PageContainer` com a mesma variante.
+- Nos helpers de E2E, a tabela fica oculta no celular (`display:none`, ignorada por `getByRole`): usar
+  `locator("tr, li")` quando o helper precisa funcionar nos dois projetos.

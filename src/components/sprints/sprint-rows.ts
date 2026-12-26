@@ -10,7 +10,8 @@ const NO_ACTIONS: TaskRow["can"] = {
 /**
  * Ajusta as linhas da lista para a página da sprint, sem alterar a entrada: marca a tarefa aberta que vence
  * depois do último dia da sprint (`warnDue`: só enquanto a sprint está aberta), marca as incluídas depois do
- * início e, em sprint encerrada ou cancelada (`readOnly`), tira toda permissão de edição.
+ * início, tira o selo da sprint (a página já é dela) e, em sprint encerrada ou cancelada (`readOnly`), tira
+ * toda permissão de edição.
  */
 export function prepareSprintGroups(
   groups: TaskGroup[],
@@ -25,6 +26,8 @@ export function prepareSprintGroups(
   const added = new Set(options.addedAfterStart);
   const adjust = (row: TaskRow): TaskRow => ({
     ...row,
+    // Todas as linhas são desta sprint: o selo com o nome dela só repetiria o título da página.
+    sprint: null,
     can: options.readOnly ? NO_ACTIONS : row.can,
     dueAfterSprintEnd:
       options.warnDue &&

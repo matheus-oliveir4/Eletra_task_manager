@@ -32,9 +32,11 @@ import { getTaskAccess, visibleTasksWhere } from "@/server/authz/task-access";
 import { db } from "@/server/db";
 import { DomainError } from "@/server/errors";
 import {
+  getTaskSprintInfo,
   listPlannableSprints,
   sprintSettledAt,
   type SprintSummary,
+  type TaskSprintInfo,
 } from "@/server/sprints/queries";
 import { storedFieldValue } from "@/server/tasks/fields";
 import { groupSums, type ListColumn } from "@/server/tasks/list-columns";
@@ -763,6 +765,8 @@ export type TaskDetail = {
   dependencies: TaskDependencyEntry[];
   /** Vazia para quem não liga tarefas. */
   dependencyOptions: DependencyOption[];
+  /** Sprint atual, histórico e opções de troca (6a). */
+  sprint: TaskSprintInfo;
   project: { id: string; name: string; archived: boolean };
   permission: ProjectPermission;
   statuses: TaskStatusRef[];
@@ -985,6 +989,25 @@ export async function getTaskDetail(
       ).reverse()
     : [];
 
+  // Trocar de sprint é planejar (Editar no projeto): só tarefa principal, ativa e ainda aberta.
+  const sprintCategory = task.status.category;
+  const sprint = await getTaskSprintInfo({
+    taskId: task.id,
+    projectId: project.id,
+    organizationId: actor.organizationId,
+    applicable: task.depth === 0,
+    canChange:
+      task.depth === 0 &&
+      !task.archivedAt &&
+      sprintCategory !== "DONE" &&
+      sprintCategory !== "CANCELED" &&
+      can(actor, "sprint.plan", {
+        permission,
+        archived: Boolean(project.archivedAt),
+        isOwner: false,
+      }),
+  });
+
   const memberIds = new Set(members.map((member) => member.id));
   const person = (user: Ref): TaskPerson => ({
     id: user.id,
@@ -1113,6 +1136,7 @@ export async function getTaskDetail(
     fields,
     dependencies,
     dependencyOptions,
+    sprint,
     project: {
       id: project.id,
       name: project.name,

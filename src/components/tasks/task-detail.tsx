@@ -33,6 +33,7 @@ import {
   TaskProperties,
   type PropertyRow,
 } from "@/components/tasks/task-properties";
+import { TaskSprintField } from "@/components/tasks/task-sprint-field";
 import { TaskTabs } from "@/components/tasks/task-tabs";
 import { TaskTimeline } from "@/components/tasks/task-timeline";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -186,6 +187,24 @@ export function TaskDetail({
         ? `${task.list.name}${task.list.archived ? " (arquivada)" : ""}`
         : (parent?.title ?? missing),
     },
+    // Subtarefa não participa de sprint; para as demais o campo aparece sempre, mesmo no backlog.
+    ...(task.sprint.applicable
+      ? [
+          {
+            id: "sprint",
+            label: "Sprint",
+            control: task.sprint.canChange,
+            value: (
+              <TaskSprintField
+                projectId={projectId}
+                taskId={task.id}
+                sprint={task.sprint}
+                timeZone={timeZone}
+              />
+            ),
+          },
+        ]
+      : []),
     {
       id: "inicio",
       label: "Início",

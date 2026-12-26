@@ -186,6 +186,13 @@ function detail(extra: Partial<TaskDetail> = {}): TaskDetail {
     fields: [],
     dependencies: [],
     dependencyOptions: [],
+    sprint: {
+      applicable: true,
+      current: null,
+      history: [],
+      options: [],
+      canChange: false,
+    },
     project: { id: "p1", name: "Subestação Norte", archived: false },
     permission: { level: "EDIT", finance: false },
     statuses: [todo],
@@ -1035,6 +1042,46 @@ describe("/projetos/[id]/tarefas/[numero]", () => {
     expect(
       screen.getByRole("heading", { name: "Tarefa não encontrada" }),
     ).toBeInTheDocument();
+  });
+
+  it("Detalhes traz o campo Sprint: a atual com link, ou Backlog; subtarefa não tem o campo", async () => {
+    getTaskTimeline.mockResolvedValue([]);
+    getTaskDetail.mockResolvedValue(
+      detail({
+        sprint: {
+          applicable: true,
+          current: { id: "sp1", name: "Sprint Alfa", status: "ACTIVE" },
+          history: [],
+          options: [],
+          canChange: false,
+        },
+      }),
+    );
+    render(await TaskPage(params("p1", "12")));
+    expect(screen.getByText("Sprint")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Sprint Alfa" })).toHaveAttribute(
+      "href",
+      "/projetos/p1/sprints/sp1",
+    );
+    cleanup();
+    getTaskDetail.mockResolvedValue(detail());
+    render(await TaskPage(params("p1", "12")));
+    expect(screen.getByText("Sprint")).toBeInTheDocument();
+    expect(screen.getByText("Backlog")).toBeInTheDocument();
+    cleanup();
+    getTaskDetail.mockResolvedValue(
+      detail({
+        sprint: {
+          applicable: false,
+          current: null,
+          history: [],
+          options: [],
+          canChange: false,
+        },
+      }),
+    );
+    render(await TaskPage(params("p1", "12")));
+    expect(screen.queryByText("Sprint")).toBeNull();
   });
 
   it("título: número, tarefa e projeto; sem acesso ou número inválido, genérico", async () => {

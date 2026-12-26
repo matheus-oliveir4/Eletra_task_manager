@@ -9,6 +9,10 @@ import {
   signedInUser,
 } from "./helpers";
 
+// O número da tarefa é da organização inteira (T-1 só em banco vazio): acha a linha pelo título.
+const rowOf = (page: Page, title: string) =>
+  page.getByRole("row").filter({ hasText: title });
+
 const order = async (page: Page) => {
   const links = page.getByRole("table").locator("a[data-tarefa]");
   await links.first().waitFor();
@@ -61,7 +65,9 @@ test("backlog: ver, reordenar, filtrar e incluir numa sprint; quem só vê não 
   ).toContainText("Sem estimativa");
 
   // Reordenar pelo menu e conferir que persiste ao recarregar.
-  await page.getByRole("button", { name: "Reordenar T-3" }).click();
+  await rowOf(page, "Terceira demanda")
+    .getByRole("button", { name: /^Reordenar T-\d+$/ })
+    .click();
   await page.getByRole("menuitem", { name: "Mover para o topo" }).click();
   await expect
     .poll(() => order(page))
@@ -72,7 +78,9 @@ test("backlog: ver, reordenar, filtrar e incluir numa sprint; quem só vê não 
     "Primeira demanda",
     "Segunda demanda",
   ]);
-  await page.getByRole("button", { name: "Reordenar T-3" }).click();
+  await rowOf(page, "Terceira demanda")
+    .getByRole("button", { name: /^Reordenar T-\d+$/ })
+    .click();
   await expect(page.getByRole("menuitem", { name: "Subir" })).toBeDisabled();
   await page.keyboard.press("Escape");
 
@@ -87,7 +95,9 @@ test("backlog: ver, reordenar, filtrar e incluir numa sprint; quem só vê não 
     page.getByRole("list", { name: "Filtros ativos" }),
   ).toContainText("Marcador: Sem responsável");
   // Com filtro, a ordem do backlog inteiro não se mexe.
-  await page.getByRole("button", { name: "Reordenar T-1" }).click();
+  await rowOf(page, "Primeira demanda")
+    .getByRole("button", { name: /^Reordenar T-\d+$/ })
+    .click();
   await expect(
     page.getByText("Limpe os filtros para reordenar."),
   ).toBeVisible();
@@ -101,7 +111,9 @@ test("backlog: ver, reordenar, filtrar e incluir numa sprint; quem só vê não 
   // Incluir numa sprint tira a tarefa do backlog.
   await createSprintViaUi(page, id, { name: "Sprint do Backlog" });
   await page.goto(`/projetos/${id}/backlog`);
-  await page.getByRole("checkbox", { name: "Selecionar T-2" }).click();
+  await rowOf(page, "Segunda demanda")
+    .getByRole("checkbox", { name: /^Selecionar T-\d+$/ })
+    .click();
   await expect(page.getByRole("status")).toContainText("1 tarefa selecionada");
   await page.getByRole("button", { name: "Adicionar à sprint…" }).click();
   await page.getByRole("button", { name: /Sprint do Backlog/ }).click();

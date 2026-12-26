@@ -93,10 +93,29 @@ arquivos e a seção da etapa atual). Regras de layout L1 a L9 no `AGENTS.md`; c
 | 16 | Migration em `eletra_hml` com backup; validação no Preview | Etapa 1 (backup `eletra_hml_20261219T135054Z.dump`), validação da pessoa em 2026-12-25 |
 
 - **Ficou para a 06b:** capacidade, dias úteis e feriados; sobreposição entre pessoas; retrospectiva; pontos;
-  subtarefa em outro ciclo; progresso por esforço; reabrir sprint. Pendências menores da 06a: link de tarefa na página
-  da sprint abre a página (não o painel); sem `error.tsx` por rota; sem criação de sprint na página dela; troca de
-  sprint na tarefa não atômica; capturas de celular não conferidas a olho (só o teste de rolagem).
-- **Próximo passo:** conferir o CI do fechamento (UM `gh run view`) e **perguntar à pessoa se segue para a 06b**.
+  subtarefa em outro ciclo; progresso por esforço; reabrir sprint.
+- 2026-12-25: **pendências menores da 06a resolvidas** (commits `3944754`, `b3a30ba` e o de "Nova sprint"; sem
+  migration, sem mudança de schema):
+  1. troca de sprint na tarefa é **atômica**: `moveTaskToSprintAction` (`moveTaskToSprint` em
+     `src/server/sprints/mutations.ts`, schema `moveTaskSprintSchema`), uma transação que trava as duas sprints em ordem
+     de id, fecha a participação na origem (RETURNED) e abre no destino; se o destino recusar, a tarefa fica onde
+     estava. O núcleo de incluir e remover virou `includeTasks`/`excludeTasks`, compartilhado com as actions antigas.
+     `TaskSprintField` usa a troca só quando há sprint atual e destino; backlog↔sprint continua com as actions simples;
+  2. a tarefa abre em **painel lateral** a partir da página da sprint: slot `@painel` em `sprints/[sprintId]` com a rota
+     `(..)(..)tarefas/[numero]` e `layout.tsx` com `TaskOrderProvider` (anterior/próxima na ordem da sprint); o corpo do
+     painel é o componente `TaskPanel` (`tarefas/task-panel.tsx`), usado também pelo painel da lista. A exceção L5
+     da página da sprint saiu de `docs/design/layout.md` (a tela Encerrar não tem links de tarefa);
+  3. `error.tsx` em `backlog/` e `sprints/` (cobre a lista, a página da sprint e o Encerrar), com `ErrorFallback`
+     ganhando o link opcional "Voltar ao projeto" (prop `back`);
+  4. **Nova sprint** também na página da sprint (botão `outline` no cabeçalho, `getSprintPage().can.create`);
+  5. capturas de celular (Backlog, Sprints, página da sprint, Encerrar e painel da tarefa) conferidas a olho em 390 px:
+     sem rolagem horizontal, botões quebram de linha, cartões e painel legíveis; nada a corrigir.
+  Verificação: lint, typecheck, format:check e build verdes; 86 arquivos de teste (818 testes) de unit, componentes,
+  varreduras e integração de sprints; E2E `sprints` (4), `backlog` (3), `responsive` (mobile, 25), `a11y` das telas
+  de backlog e painel, e os de painel, edição na lista, quadro e Ctrl+K em `tasks`. Resta da 06a só o que está no
+  fechamento já feito (nenhuma pendência menor aberta).
+- **Próximo passo:** conferir o CI do push (UM `gh run view`) e **perguntar à pessoa se segue para a 06b**.
+
 ## Pendências e lições
 
 - `prisma format` não nomeia relações inversas quando um modelo (aqui `User`) tem várias relações com o mesmo
@@ -149,3 +168,7 @@ arquivos e a seção da etapa atual). Regras de layout L1 a L9 no `AGENTS.md`; c
   `SprintDetails`. `page-width-scan` exige que o `loading.tsx` de cada rota nova use `PageContainer` com a mesma variante.
 - Nos helpers de E2E, a tabela fica oculta no celular (`display:none`, ignorada por `getByRole`): usar
   `locator("tr, li")` quando o helper precisa funcionar nos dois projetos.
+- Painel lateral a partir de outra rota: a rota interceptada só funciona com o slot `@painel` no layout da rota de
+  origem; `(..)(..)tarefas/[numero]` dentro de `sprints/[sprintId]/@painel` conta segmentos de rota (não slots). Em E2E,
+  com o painel aberto a página de trás sai da árvore de acessibilidade: conferir com `includeHidden` e `toBeAttached`.
+- Playwright `-g` com acento ou `|` quebra no `cmd //c` do Git Bash: usar `-g gina.da.sprint` ou rodar o arquivo inteiro.

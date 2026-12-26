@@ -231,3 +231,130 @@ test("página da sprint: aviso de vencimento, iniciar com confirmação, adicion
   await a.context.close();
   await b.context.close();
 });
+
+test("encerrar e cancelar: decidir cada pendência, ver o resultado e proteger quem só vê", async ({
+  browser,
+}, testInfo) => {
+  test.setTimeout(300_000);
+  const retry = testInfo.retry;
+  const owner = person("E2E6105", retry, "Ana Gestora Encerrar");
+  const viewer = person("E2E6106", retry, "Caio Leitor Encerrar");
+  const space = `Espaço Encerrar Sprint R${retry}`;
+
+  const a = await signedInUser(browser, owner, "MEMBER");
+  const b = await signedInUser(browser, viewer, "MEMBER");
+  await createSpaceViaMaster(browser, space);
+  const id = await createProjectViaUi(
+    a.page,
+    `Projeto Encerrar Sprint R${retry}`,
+    space,
+  );
+  await shareWithPerson(a.page, id, viewer, "VIEW");
+  const page = a.page;
+  await createTaskViaUi(page, id, { title: "Para devolver" });
+  await createTaskViaUi(page, id, { title: "Para transferir" });
+  // Fim no passado: depois de iniciada, a sprint fica "Vencida".
+  await createSprintViaUi(page, id, {
+    name: "Sprint Atual",
+    startDate: "2025-01-06",
+    endDate: "2025-01-17",
+  });
+  await createSprintViaUi(page, id, { name: "Sprint Próxima" });
+
+  await page.goto(`/projetos/${id}/backlog`);
+  for (const title of ["Para devolver", "Para transferir"])
+    await page
+      .getByRole("row")
+      .filter({ hasText: title })
+      .getByRole("checkbox")
+      .click();
+  await page.getByRole("button", { name: "Adicionar à sprint…" }).click();
+  await page.getByRole("button", { name: /Sprint Atual/ }).click();
+  await expect(page.getByRole("table").locator("a[data-tarefa]")).toHaveCount(
+    0,
+  );
+
+  await page.goto(`/projetos/${id}/sprints`);
+  await page.getByRole("link", { name: "Sprint Atual" }).first().click();
+  await page.getByRole("button", { name: "Iniciar sprint" }).click();
+  await expect(page.getByText("Em andamento")).toBeVisible();
+  await expect(page.getByText("Vencida")).toBeVisible();
+
+  // Encerrar: o botão espera todas as decisões e o resumo.
+  await page.getByRole("link", { name: "Encerrar sprint" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(
+    "Encerrar sprint",
+  );
+  const summary = page.getByRole("group", { name: "Resumo da sprint" });
+  await expect(summary).toContainText("Faltam2");
+  const close = page.getByRole("button", { name: "Encerrar sprint" });
+  await expect(close).toBeDisabled();
+  const pendingRow = (title: string) =>
+    page
+      .getByRole("list", { name: "Pendências" })
+      .getByRole("listitem")
+      .filter({ hasText: title });
+  await pendingRow("Para devolver").getByRole("combobox").click();
+  await page.getByRole("option", { name: "Voltar ao backlog" }).click();
+  await pendingRow("Para transferir").getByRole("combobox").click();
+  await page
+    .getByRole("option", { name: "Transferir para Sprint Próxima" })
+    .click();
+  await expect(close).toBeDisabled();
+  await page.getByLabel(/Resumo do ciclo/).fill("Entregamos metade.");
+  await expect(close).toBeEnabled();
+  await close.click();
+
+  // Volta à página da sprint, agora Encerrada e somente leitura, com o ciclo conciliado.
+  await expect(page).toHaveURL(new RegExp(`/sprints/[^/]+$`));
+  await expect(page.getByText("Encerrada", { exact: true })).toBeVisible();
+  await expect(page.getByText("Vencida")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Encerrar sprint" })).toHaveCount(
+    0,
+  );
+  await expect(page.getByRole("button", { name: "Mais ações" })).toHaveCount(0);
+  await expect(page.getByRole("checkbox")).toHaveCount(0);
+  await expect(page.getByRole("table")).toContainText("Para devolver");
+  await expect(page.getByRole("table")).toContainText("Para transferir");
+  await page.getByText("Objetivo e período").click();
+  await expect(page.getByText("Entregamos metade.")).toBeVisible();
+
+  // A devolvida voltou ao backlog; a transferida está na outra sprint.
+  await page.goto(`/projetos/${id}/backlog`);
+  await expect(page.getByRole("table")).toContainText("Para devolver");
+  await expect(page.getByRole("table")).not.toContainText("Para transferir");
+  await page.goto(`/projetos/${id}/sprints`);
+  await page.getByRole("link", { name: "Sprint Próxima" }).first().click();
+  await expect(page.getByRole("table")).toContainText("Para transferir");
+  await expect(
+    page.getByRole("group", { name: "Indicadores da sprint" }),
+  ).toContainText("0 de 1 concluídas");
+
+  // Cancelar uma planejada usa a mesma tela, com o resumo opcional.
+  await page.getByRole("button", { name: "Mais ações" }).click();
+  await page.getByRole("menuitem", { name: "Cancelar sprint" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(
+    "Cancelar sprint",
+  );
+  await expect(page.getByText("ainda não começou")).toBeVisible();
+  const cancel = page.getByRole("button", { name: "Cancelar sprint" });
+  await expect(cancel).toBeDisabled();
+  await page.getByRole("button", { name: "Voltar todas ao backlog" }).click();
+  await expect(cancel).toBeEnabled();
+  await cancel.click();
+  await expect(page.getByText("Cancelada", { exact: true })).toBeVisible();
+  await page.goto(`/projetos/${id}/backlog`);
+  await expect(page.getByRole("table")).toContainText("Para transferir");
+
+  // Quem só vê não chega à tela de encerrar.
+  await b.page.goto(`/projetos/${id}/sprints`);
+  await b.page.getByRole("link", { name: "Sprint Atual" }).first().click();
+  const sprintUrl = b.page.url();
+  await b.page.goto(`${sprintUrl}/encerrar`);
+  await expect(
+    b.page.getByRole("heading", { name: "Sprint não encontrada" }),
+  ).toBeVisible();
+
+  await a.context.close();
+  await b.context.close();
+});

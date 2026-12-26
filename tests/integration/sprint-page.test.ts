@@ -9,7 +9,7 @@ vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 import { parseTaskListFilters } from "@/lib/validation/tasks";
 import { db } from "@/server/db";
 import { DomainError } from "@/server/errors";
-import { getSprintPage } from "@/server/sprints/queries";
+import { getCloseSprintPage, getSprintPage } from "@/server/sprints/queries";
 import { listTasks } from "@/server/tasks/queries";
 import {
   createOrganization,
@@ -226,5 +226,79 @@ describe("getSprintPage (Task 5.2)", () => {
       result.groups.flatMap((group) => group.rows.map((row) => row.title)),
     ).toEqual(expect.arrayContaining(["Concluída", "Devolvida"]));
     expect(result.total).toBe(2);
+  });
+});
+
+describe("getCloseSprintPage (Task 5.3)", () => {
+  it("resume o ciclo e lista só as pendências; concluída e cancelada fecham sozinhas", async () => {
+    const sprint = await w.sprint("Sprint A");
+    const done = await w.task("Feita", { statusName: "Concluído" });
+    const canceled = await w.task("Cancelada", { statusName: "Cancelado" });
+    const open = await w.task("Aberta");
+    const blocked = await w.task("Travada");
+    await db.task.update({
+      where: { id: blocked.id },
+      data: {
+        blockedAt: new Date(),
+        blockedReason: "Falta peça",
+        blockedById: w.manager.id,
+      },
+    });
+    for (const task of [done, canceled, open, blocked])
+      await w.join(task.id, sprint.id, true);
+
+    const page = await getCloseSprintPage(w.actor, w.project.id, sprint.id);
+
+    expect(page.counts).toEqual({
+      completed: 1,
+      canceled: 1,
+      blocked: 1,
+      pending: 2,
+    });
+    expect(page.pending.map((task) => task.title)).toEqual([
+      "Aberta",
+      "Travada",
+    ]);
+    expect(page.pending.find((task) => task.title === "Travada")).toMatchObject(
+      { blocked: true, status: expect.any(String) },
+    );
+    expect(page.sprint).toMatchObject({
+      id: sprint.id,
+      status: "ACTIVE",
+      version: 1,
+    });
+    expect(page.can.manage).toBe(true);
+  });
+
+  it("destinos da transferência: só outras sprints Planejadas do mesmo projeto", async () => {
+    const sprint = await w.sprint("Atual", "ACTIVE");
+    await w.sprint("Planejada B", "PLANNED");
+    await w.sprint("Ativa C", "ACTIVE");
+    await w.sprint("Encerrada D", "CLOSED");
+    await w.sprint("Planejada alheia", "PLANNED", w.other.id);
+
+    const page = await getCloseSprintPage(w.actor, w.project.id, sprint.id);
+
+    expect(page.targets.map((target) => target.name)).toEqual(["Planejada B"]);
+  });
+
+  it("quem só visualiza recebe a página sem permissão de gerir", async () => {
+    const sprint = await w.sprint("Sprint A");
+
+    const page = await getCloseSprintPage(
+      w.viewerActor,
+      w.project.id,
+      sprint.id,
+    );
+
+    expect(page.can.manage).toBe(false);
+  });
+
+  it("sprint de outro projeto: não encontrada", async () => {
+    const foreign = await w.sprint("Alheia", "PLANNED", w.other.id);
+
+    await expect(
+      getCloseSprintPage(w.actor, w.project.id, foreign.id),
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
   });
 });

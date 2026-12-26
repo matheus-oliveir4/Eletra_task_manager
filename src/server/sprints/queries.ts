@@ -251,6 +251,114 @@ export async function getSprintPage(
   };
 }
 
+export type CloseSprintPage = {
+  project: { id: string; name: string; archived: boolean };
+  sprint: {
+    id: string;
+    name: string;
+    status: SprintStatus;
+    version: number;
+    timeZone: string;
+  };
+  /** Concluídas e canceladas fecham sozinhas; bloqueadas são pendências que pedem atenção. */
+  counts: {
+    completed: number;
+    canceled: number;
+    blocked: number;
+    pending: number;
+  };
+  /** Tarefas que ainda precisam de decisão (voltar ao backlog ou transferir). */
+  pending: Array<{
+    id: string;
+    number: number;
+    title: string;
+    assignee: string | null;
+    status: string;
+    blocked: boolean;
+  }>;
+  /** Destinos possíveis da transferência: outras sprints Planejadas do projeto. */
+  targets: SprintSummary[];
+  can: { manage: boolean };
+};
+
+/** R5: dados da tela de encerrar ou cancelar a sprint; de outro projeto ou sem acesso, NOT_FOUND. */
+export async function getCloseSprintPage(
+  actor: Actor,
+  projectId: string,
+  sprintId: string,
+): Promise<CloseSprintPage> {
+  const { project, permission } = await getProjectAccess(actor, projectId);
+  const archived = Boolean(project.archivedAt);
+  authorize(actor, "sprint.view", { permission, archived, isOwner: false });
+  const [org, sprint, plannable] = await Promise.all([
+    db.organization.findUniqueOrThrow({
+      where: { id: actor.organizationId },
+      select: { timezone: true },
+    }),
+    db.sprint.findFirst({
+      where: {
+        id: sprintId,
+        projectId: project.id,
+        organizationId: actor.organizationId,
+      },
+      include: {
+        tasks: {
+          where: { removedAt: null, task: visibleTasksWhere(actor) },
+          orderBy: { task: { number: "asc" } },
+          select: {
+            task: {
+              select: {
+                id: true,
+                number: true,
+                title: true,
+                blockedAt: true,
+                assignee: { select: { name: true } },
+                status: { select: { name: true, category: true } },
+              },
+            },
+          },
+        },
+      },
+    }),
+    listPlannableSprints(project.id, actor.organizationId),
+  ]);
+  if (!sprint) throw notFound();
+  const tasks = sprint.tasks.map((link) => link.task);
+  const finished = (category: string) =>
+    category === "DONE" || category === "CANCELED";
+  const pending = tasks.filter((task) => !finished(task.status.category));
+  const target = { permission, archived, isOwner: sprint.ownerId === actor.id };
+  return {
+    project: { id: project.id, name: project.name, archived },
+    sprint: {
+      id: sprint.id,
+      name: sprint.name,
+      status: sprint.status,
+      version: sprint.version,
+      timeZone: org.timezone,
+    },
+    counts: {
+      completed: tasks.filter((task) => task.status.category === "DONE").length,
+      canceled: tasks.filter((task) => task.status.category === "CANCELED")
+        .length,
+      blocked: pending.filter((task) => task.blockedAt !== null).length,
+      pending: pending.length,
+    },
+    pending: pending.map((task) => ({
+      id: task.id,
+      number: task.number,
+      title: task.title,
+      assignee: task.assignee?.name ?? null,
+      status: task.status.name,
+      blocked: task.blockedAt !== null,
+    })),
+    targets: plannable.filter(
+      (item) => item.status === "PLANNED" && item.id !== sprint.id,
+    ),
+    can: { manage: can(actor, "sprint.manage", target) },
+  };
+}
+
 /**
  * Instante em que o ciclo da sprint foi conciliado (encerrada ou cancelada); null enquanto está aberta ou
  * se a sprint não é do projeto. Vale para o filtro da lista: as participações do ciclo fecham nesse instante.
